@@ -1,0 +1,322 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"] // Enables Prisma support for PostgreSQL extensions, including PostGIS.
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [pgcrypto, postgis]
+}
+
+enum UserRole {
+  USER
+  SHOP_OWNER
+  ADMIN
+}
+
+enum AuthProvider {
+  LOCAL   // Email and password authentication.
+  GOOGLE  // Reserved for future Google OAuth integration.
+  PHONE   // Reserved for future phone-based OTP authentication.
+}
+
+enum ShopOriginType {
+  ADMIN_SEEDED       // Initial set of 75 shops sourced from @bemycoffee.hn.
+  OWNER_SUBMITTED    // Shop submitted by its owner.
+}
+
+enum ShopStatus {
+  DRAFT
+  PENDING_REVIEW
+  NEEDS_REVISION
+  PUBLISHED
+  REJECTED
+  TEMPORARILY_CLOSED
+  ARCHIVED
+}
+
+enum ModerationRequestType {
+  NEW_SHOP_SUBMISSION // An owner submits a new shop.
+  CLAIM_EXISTING_SHOP // An owner requests ownership of an existing seeded shop.
+  UPDATE_SHOP_INFO    // An owner submits updates to a shop's operational details.
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum WifiQuality {
+  GOOD
+  MEDIUM
+  POOR
+  NONE
+}
+
+enum SeatingComfort {
+  HIGH_TABLE_WORK
+  ERGONOMIC_SOFA_AND_DESK
+  ERGONOMIC_MIXED
+  HIGH_TABLE_AND_ATTIC
+  BALCONY_AND_INDOOR
+  BAR_AND_GARDEN
+  BAR_AND_COMPACT
+  COMPACT_COZY
+  LOW_CHILL_CHAIR
+}
+
+enum PowerOutletLevel {
+  MANY
+  MEDIUM
+  FEW
+  NONE
+}
+
+enum NoiseLevel {
+  QUIET
+  MODERATE
+  LIVELY
+}
+
+
+
+
+model User {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String       @unique @db.VarChar(255)
+  phone               String?      @unique @db.VarChar(20)
+  passwordHash        String?      @map("password_hash") @db.VarChar(255) // Nullable to support OAuth-based accounts without a password.
+  fullName            String       @map("full_name") @db.VarChar(150)
+  avatarUrl           String?      @map("avatar_url")
+  role                UserRole     @default(USER)
+  authProvider        AuthProvider @default(LOCAL) @map("auth_provider")
+  googleId            String?      @unique @map("google_id")
+  phoneVerified       Boolean      @default(false) @map("phone_verified")
+
+  // Business details used by shop-owner accounts.
+  businessName        String?      @map("business_name") @db.VarChar(255)
+  socialOrLicenseUrl  String?      @map("social_or_license_url")
+  isVerifiedOwner     Boolean      @default(false) @map("is_verified_owner")
+
+  // Stores a hashed refresh token to support secure sign-out and access-token renewal.
+  hashedRefreshToken  String?      @map("hashed_refresh_token")
+
+  isActive            Boolean      @default(true) @map("is_active")
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+
+  // Relations
+  tasteProfile        UserTasteProfile?
+  ownedShops          CoffeeShop[]            @relation("ShopOwnerRelation")
+  approvedShops       CoffeeShop[]            @relation("ShopAdminApprover")
+  moderationRequests  ShopModerationRequest[] @relation("RequesterRelation")
+  reviewedRequests    ShopModerationRequest[] @relation("AdminReviewerRelation")
+  auditLogs           ModerationAuditLog[]
+  reviews             ExperienceReview[]
+  interactions        UserShopInteraction[]
+
+  @@map("users")
+}
+
+model UserTasteProfile {
+  userId              String   @id @map("user_id") @db.Uuid
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredDistricts  String[] @default([]) @map("preferred_districts")
+  preferredStyles     String[] @default([]) @map("preferred_styles")
+  favoriteDrinks      String[] @default([]) @map("favorite_drinks")
+  needsCarParking     Boolean  @default(false) @map("needs_car_parking")
+  needsWorkTable      Boolean  @default(false) @map("needs_work_table")
+  needsPetFriendly    Boolean  @default(false) @map("needs_pet_friendly")
+  maxPricePreference  Int      @default(100000) @map("max_price_preference")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@map("user_taste_profiles")
+}
+
+model StyleTag {
+  id          Int             @id @default(autoincrement())
+  code        String          @unique @db.VarChar(50)
+  nameVi      String          @map("name_vi") @db.VarChar(100)
+  iconName    String?         @map("icon_name") @db.VarChar(50)
+  markerColor String          @default("#6F4E37") @map("marker_color") @db.VarChar(20)
+  shops       CoffeeShopTag[]
+
+  @@map("style_tags")
+}
+
+model CoffeeShop {
+  id                        String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId                   String?                               @map("owner_id") @db.Uuid
+  owner                     User?                                 @relation("ShopOwnerRelation", fields: [ownerId], references: [id], onDelete: SetNull)
+  approvedByAdminId         String?                               @map("approved_by_admin_id") @db.Uuid
+  approvedByAdmin           User?                                 @relation("ShopAdminApprover", fields: [approvedByAdminId], references: [id], onDelete: SetNull)
+
+  name                      String                                @db.VarChar(255)
+  slug                      String                                @unique @db.VarChar(255)
+  addressLine               String                                @map("address_line")
+  district                  String                                @db.VarChar(100)
+  alleyDirectionsNote       String?                               @map("alley_directions_note")
+
+  // Stores coordinates for Prisma CRUD operations and a geography point for PostGIS spatial queries.
+  latitude                  Float
+  longitude                 Float
+  location                  Unsupported("geography(Point, 4326)")?
+
+  // Opening hours and amenities.
+  openingHours              String                                @map("opening_hours") @db.VarChar(150)
+  openTime                  String                                @default("07:30") @map("open_time") @db.VarChar(10)
+  closeTime                 String                                @default("22:00") @map("close_time") @db.VarChar(10)
+  closedDays                String[]                              @default([]) @map("closed_days")
+  isOpen247                 Boolean                               @default(false) @map("is_open_24_7")
+  priceMin                  Int                                   @default(30000) @map("price_min")
+  priceMax                  Int                                   @default(70000) @map("price_max")
+  wifiPassword              String?                               @map("wifi_password") @db.VarChar(100)
+  wifiQuality               WifiQuality                           @default(GOOD) @map("wifi_quality")
+  hasAc                     Boolean                               @default(true) @map("has_ac")
+  hasCarParking             Boolean                               @default(false) @map("has_car_parking")
+  isPetFriendly             Boolean                               @default(false) @map("is_pet_friendly")
+  allowOutdoorSmoking       Boolean                               @default(true) @map("allow_outdoor_smoking")
+  hasPastryOrFood           Boolean                               @default(false) @map("has_pastry_or_food")
+  parkingInfo               String?                               @map("parking_info")
+
+  // Workspace ergonomics and ambience.
+  seatingComfort            SeatingComfort                        @default(ERGONOMIC_MIXED) @map("seating_comfort")
+  powerOutlets              PowerOutletLevel                      @default(MEDIUM) @map("power_outlets")
+  noiseLevel                NoiseLevel                            @default(QUIET) @map("noise_level")
+
+  // Experience scores, weighted toward drinks (45%), service (35%), and space (20%).
+  editorialDrinkScore       Float                                 @default(8.5) @map("editorial_drink_score")
+  editorialServiceScore     Float                                 @default(8.5) @map("editorial_service_score")
+  editorialSpaceScore       Float                                 @default(8.5) @map("editorial_space_score")
+  communityDrinkAvg         Float                                 @default(0.0) @map("community_drink_avg")
+  communityServiceAvg       Float                                 @default(0.0) @map("community_service_avg")
+  communitySpaceAvg         Float                                 @default(0.0) @map("community_space_avg")
+  totalReviewsCount         Int                                   @default(0) @map("total_reviews_count")
+  overallExperienceScore    Float                                 @default(8.5) @map("overall_experience_score")
+
+  // Markdown content displayed in the map's bottom sheet.
+  shortSummary              String                                @map("short_summary") @db.VarChar(300)
+  editorialMarkdown         String                                @map("editorial_markdown")
+  ownerAnnouncementMarkdown String?                               @map("owner_announcement_markdown")
+  sourceReferenceUrl        String?                               @map("source_reference_url")
+  coverImageUrl             String?                               @map("cover_image_url")
+  galleryImages             String[]                              @default([]) @map("gallery_images")
+
+  originType                ShopOriginType                        @default(ADMIN_SEEDED) @map("origin_type")
+  status                    ShopStatus                            @default(PUBLISHED)
+  publishedAt               DateTime?                             @map("published_at") @db.Timestamptz()
+  createdAt                 DateTime                              @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt                 DateTime                              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  // Relations
+  tags                      CoffeeShopTag[]
+  menuItems                 ShopMenuItem[]
+  moderationRequests        ShopModerationRequest[]
+  reviews                   ExperienceReview[]
+  interactions              UserShopInteraction[]
+
+  @@index([status, district, overallExperienceScore(sort: Desc)], name: "idx_shops_published_score")
+  @@index([location], name: "idx_shops_location_gist", type: Gist)
+  @@map("coffee_shops")
+}
+
+model CoffeeShopTag {
+  shopId         String     @map("shop_id") @db.Uuid
+  tagId          Int        @map("tag_id")
+  isPrimaryStyle Boolean    @default(false) @map("is_primary_style")
+  shop           CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  tag            StyleTag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, tagId])
+  @@map("coffee_shop_tags")
+}
+
+model ShopMenuItem {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId      String     @map("shop_id") @db.Uuid
+  shop        CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String     @db.VarChar(200)
+  category    String     @db.VarChar(50) // Supported values include COFFEE, MATCHA_TEA, PASTRY_BRUNCH, and SIGNATURE.
+  price       Int?
+  description String?
+  isMustTry   Boolean    @default(true) @map("is_must_try")
+  imageUrl    String?    @map("image_url")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("shop_menu_items")
+}
+
+model ShopModerationRequest {
+  id                        String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterId               String                @map("requester_id") @db.Uuid
+  requester                 User                  @relation("RequesterRelation", fields: [requesterId], references: [id], onDelete: Cascade)
+  targetShopId              String?               @map("target_shop_id") @db.Uuid
+  targetShop                CoffeeShop?           @relation(fields: [targetShopId], references: [id], onDelete: Cascade)
+  requestType               ModerationRequestType @map("request_type")
+  submittedPayload          Json                  @map("submitted_payload")
+
+  adminReviewerId           String?               @map("admin_reviewer_id") @db.Uuid
+  adminReviewer             User?                 @relation("AdminReviewerRelation", fields: [adminReviewerId], references: [id], onDelete: SetNull)
+  status                    ModerationStatus      @default(PENDING)
+  adminQualityNotes         String?               @map("admin_quality_notes")
+  rejectionOrRevisionReason String?               @map("rejection_or_revision_reason")
+  reviewedAt                DateTime?             @map("reviewed_at") @db.Timestamptz()
+  createdAt                 DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt                 DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  auditLogs                 ModerationAuditLog[]
+
+  @@index([status, createdAt(sort: Asc)], name: "idx_moderation_pending")
+  @@map("shop_moderation_requests")
+}
+
+model ModerationAuditLog {
+  id             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId      String                 @map("request_id") @db.Uuid
+  request        ShopModerationRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actorId        String                 @map("actor_id") @db.Uuid
+  actor          User                   @relation(fields: [actorId], references: [id])
+  previousStatus ModerationStatus?      @map("previous_status")
+  newStatus      ModerationStatus       @map("new_status")
+  comment        String?
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("moderation_audit_logs")
+}
+
+model ExperienceReview {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId          String     @map("shop_id") @db.Uuid
+  shop            CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  userId          String     @map("user_id") @db.Uuid
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  drinkRating     Float      @map("drink_rating")
+  serviceRating   Float      @map("service_rating")
+  spaceRating     Float      @map("space_rating")
+  orderedItems    String[]   @default([]) @map("ordered_items")
+  visitPurpose    String?    @map("visit_purpose") @db.VarChar(50)
+  reviewMarkdown  String     @map("review_markdown")
+  photos          String[]   @default([])
+  isVerifiedVisit Boolean    @default(false) @map("is_verified_visit")
+  status          String     @default("PUBLISHED") @db.VarChar(20)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("experience_reviews")
+}
+
+model UserShopInteraction {
+  id              BigInt     @id @default(autoincrement())
+  userId          String     @map("user_id") @db.Uuid
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopId          String     @map("shop_id") @db.Uuid
+  shop            CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  interactionType String     @map("interaction_type") @db.VarChar(30)
+  dwellTimeSec    Int        @default(0) @map("dwell_time_seconds")
+  userLat         Float?     @map("user_lat")
+  userLng         Float?     @map("user_lng")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("user_shop_interactions")
+}
