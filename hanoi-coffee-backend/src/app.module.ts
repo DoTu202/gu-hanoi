@@ -2,13 +2,17 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ShopsModule } from './modules/shops/shops.module.js';
+import { ModerationModule } from './modules/moderation/moderation.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
     PrismaModule,
-    AuthModule
+    AuthModule,
+    ShopsModule,
+    ModerationModule
   ]
 })
 export class AppModule {}

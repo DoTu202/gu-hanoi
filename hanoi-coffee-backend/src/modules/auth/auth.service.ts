@@ -126,7 +126,7 @@ export class AuthService {
       this.jwtService.signAsync(payload, {
         secret:
           process.env.JWT_ACCESS_SECRET || 'hanoi_coffee_access_secret_2026',
-        expiresIn: '1d', // Để 1 ngày trong môi trường dev cho tiện test
+        expiresIn: '1d', //1 day for development environment
       }),
       this.jwtService.signAsync(payload, {
         secret:
