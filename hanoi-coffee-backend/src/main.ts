@@ -23,3 +23,4 @@ async function bootstrap() {
   logger.log(`Backend đang chạy tại: http://localhost:${port}/api/v1`);
 }
 bootstrap();
+

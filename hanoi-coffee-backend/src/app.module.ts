@@ -4,6 +4,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ShopsModule } from './modules/shops/shops.module.js';
 import { ModerationModule } from './modules/moderation/moderation.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -12,7 +13,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PrismaModule,
     AuthModule,
     ShopsModule,
-    ModerationModule
+    ModerationModule,
+    ReviewsModule
   ]
 })
 export class AppModule {}
