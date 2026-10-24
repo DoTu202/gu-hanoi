@@ -66,7 +66,7 @@ describe('Auth API (e2e)', () => {
   it('POST /api/v1/auth/register → 400 khi thiếu field bắt buộc', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: 'no-password@test.com' }) // thiếu password, fullName, role
+      .send({ email: 'no-password@test.com' })
       .expect(400);
   });
 

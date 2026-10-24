@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -10,21 +11,22 @@ import {
   Prisma,
   ShopOriginType,
   ShopStatus,
+  UserRole,
 } from '@prisma/client';
 import {
   SubmitNewShopDto,
   ClaimExistingShopDto,
+  UpdateShopInfoRequestDto,
   AdminApproveRequestDto,
   AdminRejectRequestDto,
+  AdminDirectCreateShopDto,
+  AdminUpdateShopStatusDto,
 } from './dto/moderation.dto.js';
 
 @Injectable()
 export class ModerationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * 1. CHỦ QUÁN: Gửi hồ sơ đăng ký quán mới lên hàng đợi xét duyệt
-   */
   async submitNewShop(requesterId: string, dto: SubmitNewShopDto) {
     const existingSlug = await this.prisma.coffeeShop.findUnique({
       where: { slug: dto.slug },
@@ -45,9 +47,6 @@ export class ModerationService {
     });
   }
 
-  /**
-   * 2. CHỦ QUÁN: Gửi yêu cầu nhận quyền sở hữu (Claim) 1 trong 75 quán đã có sẵn
-   */
   async submitClaimShop(
     requesterId: string,
     targetShopId: string,
@@ -73,9 +72,52 @@ export class ModerationService {
     });
   }
 
-  /**
-   * 3. CHỦ QUÁN: Xem danh sách các đơn mình đã gửi
-   */
+  // Retrieve all coffee shops owned/claimed by the authenticated merchant
+  async getMyOwnedShops(ownerId: string) {
+    return this.prisma.coffeeShop.findMany({
+      where: { ownerId },
+      include: {
+        menuItems: true,
+        tags: { include: { tag: true } },
+        _count: {
+          select: { reviews: true, interactions: true },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+  }
+
+  // Submit a moderation request for operational updates (wifi, hours, pricing, announcements)
+  async submitUpdateShopInfo(
+    requesterId: string,
+    requesterRole: UserRole,
+    shopId: string,
+    dto: UpdateShopInfoRequestDto,
+  ) {
+    const shop = await this.prisma.coffeeShop.findUnique({
+      where: { id: shopId },
+    });
+    if (!shop) {
+      throw new NotFoundException('Không tìm thấy quán cà phê cần cập nhật.');
+    }
+
+    if (requesterRole !== UserRole.ADMIN && shop.ownerId !== requesterId) {
+      throw new ForbiddenException(
+        'Bạn không phải là chủ sở hữu đã xác thực của quán này. Vui lòng gửi yêu cầu Claim quán trước.',
+      );
+    }
+
+    return this.prisma.shopModerationRequest.create({
+      data: {
+        requesterId,
+        targetShopId: shopId,
+        requestType: ModerationRequestType.UPDATE_SHOP_INFO,
+        submittedPayload: dto as unknown as Prisma.InputJsonValue,
+        status: ModerationStatus.PENDING,
+      },
+    });
+  }
+
   async getMyRequests(requesterId: string) {
     return this.prisma.shopModerationRequest.findMany({
       where: { requesterId },
@@ -86,9 +128,6 @@ export class ModerationService {
     });
   }
 
-  /**
-   * 4. ADMIN: Xem danh sách các yêu cầu đang chờ duyệt (PENDING)
-   */
   async listRequestsByStatus(
     status: ModerationStatus = ModerationStatus.PENDING,
   ) {
@@ -118,9 +157,6 @@ export class ModerationService {
     });
   }
 
-  /**
-   * 5. ADMIN: Phê duyệt yêu cầu (Chạy toàn bộ trong Prisma Interactive Transaction)
-   */
   async approveRequest(
     requestId: string,
     adminId: string,
@@ -141,15 +177,18 @@ export class ModerationService {
     return this.prisma.$transaction(async (tx) => {
       let publishedShopId = request.targetShopId;
 
-      // TRƯỜNG HỢP A: Duyệt quán mới -> Tạo bản ghi coffee_shops + cập nhật tọa độ PostGIS
+      // Branch 1: Approve new shop submission (creates coffee_shops record, PostGIS location, and signature items)
       if (request.requestType === ModerationRequestType.NEW_SHOP_SUBMISSION) {
+        const dScore = dto.drinkScore ?? 8.8;
+        const sScore = dto.serviceScore ?? 8.8;
+        const spScore = dto.spaceScore ?? 8.8;
         const overallScore = Number(
-          (
-            dto.drinkScore * 0.45 +
-            dto.serviceScore * 0.35 +
-            dto.spaceScore * 0.2
-          ).toFixed(1),
+          (dScore * 0.45 + sScore * 0.35 + spScore * 0.2).toFixed(1),
         );
+
+        const markdown =
+          dto.editorialMarkdown ||
+          `### Trải Nghiệm Tại ${payload.name}\n- **Địa chỉ:** ${payload.addressLine}, Quận ${payload.district}\n- **Điểm nhấn:** ${payload.shortSummary}`;
 
         const createdShop = await tx.coffeeShop.create({
           data: {
@@ -169,12 +208,12 @@ export class ModerationService {
             wifiPassword: payload.wifiPassword || null,
             hasCarParking: Boolean(payload.hasCarParking),
             isPetFriendly: Boolean(payload.isPetFriendly),
-            editorialDrinkScore: dto.drinkScore,
-            editorialServiceScore: dto.serviceScore,
-            editorialSpaceScore: dto.spaceScore,
+            editorialDrinkScore: dScore,
+            editorialServiceScore: sScore,
+            editorialSpaceScore: spScore,
             overallExperienceScore: overallScore,
             shortSummary: payload.shortSummary,
-            editorialMarkdown: dto.editorialMarkdown,
+            editorialMarkdown: markdown,
             originType: ShopOriginType.OWNER_SUBMITTED,
             status: ShopStatus.PUBLISHED,
             publishedAt: new Date(),
@@ -183,15 +222,34 @@ export class ModerationService {
 
         publishedShopId = createdShop.id;
 
-        // Ghi tọa độ không gian PostGIS (Kinh độ lng trước, Vĩ độ lat sau!)
+        // Set PostGIS spatial point (Longitude first, Latitude second)
         await tx.$executeRaw`
           UPDATE coffee_shops
           SET location = ST_SetSRID(ST_MakePoint(${Number(payload.lng)}, ${Number(payload.lat)}), 4326)::geography
           WHERE id = ${createdShop.id}::uuid;
         `;
+
+        if (
+          Array.isArray(payload.signatureDrinks) &&
+          payload.signatureDrinks.length > 0
+        ) {
+          await tx.shopMenuItem.createMany({
+            data: payload.signatureDrinks.map((drinkName: string) => ({
+              shopId: createdShop.id,
+              name: drinkName,
+              category: 'SIGNATURE',
+              price: Math.round(
+                (Number(payload.priceMin || 40000) +
+                  Number(payload.priceMax || 65000)) /
+                  2,
+              ),
+              isMustTry: true,
+            })),
+          });
+        }
       }
 
-      // TRƯỜNG HỢP B: Duyệt nhận chủ quyền quán đã có sẵn (CLAIM_EXISTING_SHOP)
+      // Branch 2: Approve shop ownership claim (assigns ownerId and flags user as verified owner)
       if (
         request.requestType === ModerationRequestType.CLAIM_EXISTING_SHOP &&
         request.targetShopId
@@ -206,7 +264,76 @@ export class ModerationService {
         });
       }
 
-      // Cập nhật trạng thái đơn sang APPROVED
+      // Branch 3: Approve operational information update (updates shop operational fields and refreshes signature drinks)
+      if (
+        request.requestType === ModerationRequestType.UPDATE_SHOP_INFO &&
+        request.targetShopId
+      ) {
+        const currentShop = await tx.coffeeShop.findUnique({
+          where: { id: request.targetShopId },
+        });
+
+        if (currentShop) {
+          const nextOpenTime = payload.openTime ?? currentShop.openTime;
+          const nextCloseTime = payload.closeTime ?? currentShop.closeTime;
+
+          await tx.coffeeShop.update({
+            where: { id: request.targetShopId },
+            data: {
+              openTime: nextOpenTime,
+              closeTime: nextCloseTime,
+              openingHours: `${nextOpenTime} - ${nextCloseTime}`,
+              ...(payload.closedDays !== undefined && {
+                closedDays: payload.closedDays,
+              }),
+              ...(payload.priceMin !== undefined && {
+                priceMin: Number(payload.priceMin),
+              }),
+              ...(payload.priceMax !== undefined && {
+                priceMax: Number(payload.priceMax),
+              }),
+              ...(payload.wifiPassword !== undefined && {
+                wifiPassword: payload.wifiPassword,
+              }),
+              ...(payload.hasCarParking !== undefined && {
+                hasCarParking: Boolean(payload.hasCarParking),
+              }),
+              ...(payload.isPetFriendly !== undefined && {
+                isPetFriendly: Boolean(payload.isPetFriendly),
+              }),
+              ...(payload.parkingInfo !== undefined && {
+                parkingInfo: payload.parkingInfo,
+              }),
+              ...(payload.ownerAnnouncementMarkdown !== undefined && {
+                ownerAnnouncementMarkdown: payload.ownerAnnouncementMarkdown,
+              }),
+            },
+          });
+
+          if (
+            Array.isArray(payload.signatureDrinks) &&
+            payload.signatureDrinks.length > 0
+          ) {
+            await tx.shopMenuItem.deleteMany({
+              where: { shopId: request.targetShopId },
+            });
+            await tx.shopMenuItem.createMany({
+              data: payload.signatureDrinks.map((drinkName: string) => ({
+                shopId: request.targetShopId!,
+                name: drinkName,
+                category: 'SIGNATURE',
+                price: Math.round(
+                  (Number(payload.priceMin ?? currentShop.priceMin) +
+                    Number(payload.priceMax ?? currentShop.priceMax)) /
+                    2,
+                ),
+                isMustTry: true,
+              })),
+            });
+          }
+        }
+      }
+
       const updatedRequest = await tx.shopModerationRequest.update({
         where: { id: requestId },
         data: {
@@ -218,7 +345,7 @@ export class ModerationService {
         },
       });
 
-      // Ghi sổ Audit Log minh bạch
+      // Record audit log entry
       await tx.moderationAuditLog.create({
         data: {
           requestId,
@@ -227,7 +354,7 @@ export class ModerationService {
           newStatus: ModerationStatus.APPROVED,
           comment:
             dto.adminNotes ||
-            'Đã thẩm định đạt chuẩn chất lượng đồ uống và dịch vụ.',
+            `Successfully approved request [${request.requestType}].`,
         },
       });
 
@@ -235,9 +362,6 @@ export class ModerationService {
     });
   }
 
-  /**
-   * 6. ADMIN: Từ chối yêu cầu kèm lý do cụ thể cho Chủ quán
-   */
   async rejectRequest(
     requestId: string,
     adminId: string,
@@ -264,6 +388,7 @@ export class ModerationService {
         },
       });
 
+      // Record audit log entry
       await tx.moderationAuditLog.create({
         data: {
           requestId,
@@ -275,6 +400,100 @@ export class ModerationService {
       });
 
       return updated;
+    });
+  }
+
+  // Admin directly creates and publishes a coffee shop to the map (bypassing review queue)
+  async adminDirectCreateShop(adminId: string, dto: AdminDirectCreateShopDto) {
+    const existingSlug = await this.prisma.coffeeShop.findUnique({
+      where: { slug: dto.slug },
+    });
+    if (existingSlug) {
+      throw new BadRequestException(
+        `Slug "${dto.slug}" đã tồn tại trên bản đồ. Vui lòng chọn slug khác.`,
+      );
+    }
+
+    const overallScore = Number(
+      (
+        dto.drinkScore * 0.45 +
+        dto.serviceScore * 0.35 +
+        dto.spaceScore * 0.2
+      ).toFixed(1),
+    );
+
+    return this.prisma.$transaction(async (tx) => {
+      const createdShop = await tx.coffeeShop.create({
+        data: {
+          approvedByAdminId: adminId,
+          name: dto.name,
+          slug: dto.slug,
+          addressLine: dto.addressLine,
+          district: dto.district,
+          latitude: dto.lat,
+          longitude: dto.lng,
+          openingHours: `${dto.openTime} - ${dto.closeTime}`,
+          openTime: dto.openTime,
+          closeTime: dto.closeTime,
+          priceMin: dto.priceMin,
+          priceMax: dto.priceMax,
+          wifiPassword: dto.wifiPassword || null,
+          hasCarParking: Boolean(dto.hasCarParking),
+          isPetFriendly: Boolean(dto.isPetFriendly),
+          editorialDrinkScore: dto.drinkScore,
+          editorialServiceScore: dto.serviceScore,
+          editorialSpaceScore: dto.spaceScore,
+          overallExperienceScore: overallScore,
+          shortSummary: dto.shortSummary,
+          editorialMarkdown: dto.editorialMarkdown,
+          originType: ShopOriginType.ADMIN_SEEDED,
+          status: ShopStatus.PUBLISHED,
+          publishedAt: new Date(),
+        },
+      });
+
+      // Set PostGIS spatial point (Longitude first, Latitude second)
+      await tx.$executeRaw`
+        UPDATE coffee_shops
+        SET location = ST_SetSRID(ST_MakePoint(${Number(dto.lng)}, ${Number(dto.lat)}), 4326)::geography
+        WHERE id = ${createdShop.id}::uuid;
+      `;
+
+      if (dto.signatureDrinks && dto.signatureDrinks.length > 0) {
+        await tx.shopMenuItem.createMany({
+          data: dto.signatureDrinks.map((drinkName) => ({
+            shopId: createdShop.id,
+            name: drinkName,
+            category: 'SIGNATURE',
+            price: Math.round((dto.priceMin + dto.priceMax) / 2),
+            isMustTry: true,
+          })),
+        });
+      }
+
+      return createdShop;
+    });
+  }
+
+  // Admin fast-toggle shop visibility (e.g., TEMPORARILY_CLOSED for renovation, ARCHIVED)
+  async adminUpdateShopStatus(shopId: string, dto: AdminUpdateShopStatusDto) {
+    const shop = await this.prisma.coffeeShop.findUnique({
+      where: { id: shopId },
+    });
+    if (!shop) {
+      throw new NotFoundException('Không tìm thấy quán cà phê.');
+    }
+
+    return this.prisma.coffeeShop.update({
+      where: { id: shopId },
+      data: { status: dto.status },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        status: true,
+        updatedAt: true,
+      },
     });
   }
 }

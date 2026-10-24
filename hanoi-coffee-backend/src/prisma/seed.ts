@@ -138,11 +138,15 @@ async function main() {
     tagMap.set(item.code, tag.id);
   }
 
-  // 3. Đọc file prisma/seed_cfShops.json và nạp từng quán kèm tọa độ PostGIS
-  const jsonPath = path.join(process.cwd(), 'prisma', 'seed_cfShops.json');
-  if (!fs.existsSync(jsonPath)) {
+  // 3. Đọc file seed_cfShops.json và nạp từng quán kèm tọa độ PostGIS + hình ảnh
+  const candidatePaths = [
+    path.join(process.cwd(), 'src', 'prisma', 'seed_cfShops.json'),
+    path.join(process.cwd(), 'prisma', 'seed_cfShops.json'),
+  ];
+  const jsonPath = candidatePaths.find((p) => fs.existsSync(p));
+  if (!jsonPath) {
     throw new Error(
-      `Không tìm thấy file ${jsonPath}. Hãy đảm bảo bạn đã đặt file seed_cfShops.json trong thư mục prisma/`,
+      `Không tìm thấy file seed_cfShops.json trong thư mục src/prisma/ hoặc prisma/`,
     );
   }
 
@@ -166,12 +170,21 @@ async function main() {
       `- **Nguồn tham khảo:** [Xem bài gốc trên @bemycoffee.hn](${shop.source_url})`,
     ].join('\n');
 
+    const coverImageUrl: string | null = shop.cover_image_url || null;
+    const galleryImages: string[] = Array.isArray(shop.gallery_images)
+      ? shop.gallery_images
+      : coverImageUrl
+        ? [coverImageUrl]
+        : [];
+
     const createdShop = await prisma.coffeeShop.upsert({
       where: { slug: shop.slug },
       update: {
         latitude: shop.lat,
         longitude: shop.lng,
         overallExperienceScore: overallScore,
+        coverImageUrl,
+        galleryImages,
       },
       create: {
         approvedByAdminId: admin.id,
@@ -204,6 +217,8 @@ async function main() {
         shortSummary: shop.short_summary,
         editorialMarkdown: markdownReview,
         sourceReferenceUrl: shop.source_url,
+        coverImageUrl,
+        galleryImages,
         publishedAt: new Date(),
       },
     });
@@ -218,12 +233,13 @@ async function main() {
     // Xóa menu cũ (nếu chạy lại seed) và tạo lại danh sách món Signature
     await prisma.shopMenuItem.deleteMany({ where: { shopId: createdShop.id } });
     await prisma.shopMenuItem.createMany({
-      data: shop.signature_drinks.map((drinkName: string) => ({
+      data: shop.signature_drinks.map((drinkName: string, idx: number) => ({
         shopId: createdShop.id,
         name: drinkName,
         category: 'SIGNATURE',
         price: Math.round((shop.price_min + shop.price_max) / 2),
         isMustTry: true,
+        imageUrl: galleryImages[(idx + 1) % Math.max(galleryImages.length, 1)] || coverImageUrl,
       })),
     });
 

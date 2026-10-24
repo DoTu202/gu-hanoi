@@ -5,6 +5,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { ShopsModule } from './modules/shops/shops.module.js';
 import { ModerationModule } from './modules/moderation/moderation.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -14,7 +15,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     ShopsModule,
     ModerationModule,
-    ReviewsModule
-  ]
+    ReviewsModule,
+    ChatModule,
+  ],
 })
 export class AppModule {}

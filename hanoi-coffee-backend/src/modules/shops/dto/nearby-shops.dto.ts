@@ -1,4 +1,4 @@
-import { IsBoolean, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, IsString, Max, Min, IsEnum, IsInt } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
 export class NearbyShopsQueryDto {
@@ -19,15 +19,15 @@ export class NearbyShopsQueryDto {
   @IsNumber()
   @Min(100)
   @Max(25000)
-  radiusMeters?: number = 3000; // Mặc định quét bán kính 3km (3000m)
+  radiusMeters?: number = 3000; // Default search radius: 3,000m (3km)
 
   @IsOptional()
   @IsString()
-  district?: string; // "Ba Đình", "Hoàn Kiếm", "Tây Hồ,..."
+  district?: string; // Filter by district (e.g., "Ba Đình", "Hoàn Kiếm", "Tây Hồ")
 
   @IsOptional()
   @IsString()
-  styleCode?: string; // "SPECIALTY", "MATCHA_TEA", "WORK_STUDY,.."
+  styleCode?: string; // Filter by style tag code (e.g., "SPECIALTY", "MATCHA_TEA", "WORK_STUDY")
 
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
@@ -43,4 +43,43 @@ export class NearbyShopsQueryDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   needsWorkTable?: boolean;
+
+  @IsOptional()
+  @IsString()
+  keyword?: string;
+
+  // Filter for shops that are currently open
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  openNow?: boolean;
+}
+
+export enum InteractionActionType {
+  VIEW_MARKER = 'VIEW_MARKER',
+  READ_MARKDOWN = 'READ_MARKDOWN',
+  GET_DIRECTIONS = 'GET_DIRECTIONS',
+  SHARE = 'SHARE',
+}
+
+// Track user interaction signals on map markers and shop details
+export class RecordInteractionDto {
+  @IsEnum(InteractionActionType, {
+    message:
+      'interactionType chỉ chấp nhận: VIEW_MARKER, READ_MARKDOWN, GET_DIRECTIONS, SHARE',
+  })
+  interactionType: InteractionActionType;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  dwellTimeSec?: number = 0;
+
+  @IsOptional()
+  @IsNumber()
+  userLat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  userLng?: number;
 }

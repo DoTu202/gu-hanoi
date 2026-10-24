@@ -63,7 +63,7 @@ describe('ModerationService', () => {
     };
 
     it('tạo đơn đăng ký quán mới thành công', async () => {
-      mockPrisma.coffeeShop.findUnique.mockResolvedValue(null); // slug chưa tồn tại
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(null); // slug does not exist yet
       mockPrisma.shopModerationRequest.create.mockResolvedValue({
         id: 'req-1',
         status: ModerationStatus.PENDING,
@@ -141,7 +141,7 @@ describe('ModerationService', () => {
     it('ném NotFoundException khi request không còn PENDING', async () => {
       mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
         id: 'req-1',
-        status: ModerationStatus.APPROVED, // đã xử lý rồi
+        status: ModerationStatus.APPROVED, // already processed
       });
 
       await expect(service.approveRequest('req-1', 'admin-1', approvDto))

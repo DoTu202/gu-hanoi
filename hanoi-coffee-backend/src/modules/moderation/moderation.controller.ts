@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -14,28 +15,30 @@ import {
   ClaimExistingShopDto,
   AdminApproveRequestDto,
   AdminRejectRequestDto,
-} from './dto/moderation.dto.js'    ;
+  UpdateShopInfoRequestDto,
+  AdminDirectCreateShopDto,
+  AdminUpdateShopStatusDto,
+} from './dto/moderation.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import * as currentUserDecorator from '../../common/decorators/current-user.decorator.js';
 import { ModerationStatus, UserRole } from '@prisma/client';
+import * as currentUserDecorator from '../../common/decorators/current-user.decorator.js';
 
 @Controller()
-@UseGuards(JwtAuthGuard, RolesGuard) // LUÔN ĐẶT JwtAuthGuard TRƯỚC RolesGuard!
+@UseGuards(JwtAuthGuard, RolesGuard) // Always put JwtAuthGuard before RolesGuard
 export class ModerationController {
   constructor(private readonly moderationService: ModerationService) {}
 
-  // ==========================================================================
-  // CỤM API DÀNH CHO CHỦ QUÁN (SHOP_OWNER)
-  // ==========================================================================
+  // Merchant / Shop Owner Endpoints
 
   // POST /api/v1/merchant/submissions
   @Post('merchant/submissions')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
   async submitNewShop(
-    @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
-    @Body() dto: SubmitNewShopDto, 
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+    @Body() dto: SubmitNewShopDto,
   ) {
     return this.moderationService.submitNewShop(user.id, dto);
   }
@@ -44,23 +47,52 @@ export class ModerationController {
   @Post('merchant/shops/:shopId/claim')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
   async claimExistingShop(
-    @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
     @Param('shopId') shopId: string,
     @Body() dto: ClaimExistingShopDto,
   ) {
     return this.moderationService.submitClaimShop(user.id, shopId, dto);
   }
 
+  // GET /api/v1/merchant/my-shops
+  @Get('merchant/my-shops')
+  @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
+  async getMyOwnedShops(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+  ) {
+    return this.moderationService.getMyOwnedShops(user.id);
+  }
+
+  @Patch('merchant/shops/:shopId/update-request')
+  @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
+  async requestShopInfoUpdate(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+    @Param('shopId') shopId: string,
+    @Body() dto: UpdateShopInfoRequestDto,
+  ) {
+    return this.moderationService.submitUpdateShopInfo(
+      user.id,
+      user.role as UserRole,
+      shopId,
+      dto,
+    );
+  }
+
   // GET /api/v1/merchant/my-requests
   @Get('merchant/my-requests')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
-  async getMyRequests(@currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData) {
+  async getMyRequests(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+  ) {
     return this.moderationService.getMyRequests(user.id);
   }
 
-  // ==========================================================================
-  // CỤM API DÀNH RIÊNG CHO QUẢN TRỊ VIÊN (ADMIN)
-  // ==========================================================================
+
+  // Admin Moderation Endpoints
 
   // GET /api/v1/admin/moderation-requests?status=PENDING
   @Get('admin/moderation-requests')
@@ -76,7 +108,8 @@ export class ModerationController {
   @Roles(UserRole.ADMIN)
   async approve(
     @Param('id') requestId: string,
-    @currentUserDecorator.CurrentUser() admin: currentUserDecorator.ActiveUserData,
+    @currentUserDecorator.CurrentUser()
+    admin: currentUserDecorator.ActiveUserData,
     @Body() dto: AdminApproveRequestDto,
   ) {
     return this.moderationService.approveRequest(requestId, admin.id, dto);
@@ -87,9 +120,31 @@ export class ModerationController {
   @Roles(UserRole.ADMIN)
   async reject(
     @Param('id') requestId: string,
-    @currentUserDecorator.CurrentUser() admin: currentUserDecorator.ActiveUserData,
+    @currentUserDecorator.CurrentUser()
+    admin: currentUserDecorator.ActiveUserData,
     @Body() dto: AdminRejectRequestDto,
   ) {
     return this.moderationService.rejectRequest(requestId, admin.id, dto);
+  }
+
+  // Admin directly creates a coffee shop (bypasses review queue)
+  @Post('admin/shops')
+  @Roles(UserRole.ADMIN)
+  async adminCreateShop(
+    @currentUserDecorator.CurrentUser()
+    admin: currentUserDecorator.ActiveUserData,
+    @Body() dto: AdminDirectCreateShopDto,
+  ) {
+    return this.moderationService.adminDirectCreateShop(admin.id, dto);
+  }
+
+  // Admin fast-toggle shop status (PUBLISHED / TEMPORARILY_CLOSED / ARCHIVED)
+  @Patch('admin/shops/:shopId/status')
+  @Roles(UserRole.ADMIN)
+  async adminUpdateStatus(
+    @Param('shopId') shopId: string,
+    @Body() dto: AdminUpdateShopStatusDto,
+  ) {
+    return this.moderationService.adminUpdateShopStatus(shopId, dto);
   }
 }

@@ -22,7 +22,7 @@
     "power_outlets": "MEDIUM",
     "noise_level": "QUIET",
     "drink_score": 9.3,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 9.1,
     "styles": [
       "SPECIALTY",
@@ -33,7 +33,13 @@
       "Cold Brew hạt rang vừa"
     ],
     "short_summary": "Tiệm specialty hiện đại khu Trúc Bạch với cà phê đậm vị và gác mái tầng 3 nhìn xuống kênh thoáng mát.",
-    "source_url": "https://www.instagram.com/p/DebBdfOk-OY/"
+    "source_url": "https://www.instagram.com/p/DebBdfOk-OY/",
+    "cover_image_url": "https://file.hstatic.net/1000383842/article/dscf3811-2_copy_b86f19c4a14b43b8b3c783dfc412747e.jpg",
+    "gallery_images": [
+      "https://file.hstatic.net/1000383842/article/dscf3811-2_copy_b86f19c4a14b43b8b3c783dfc412747e.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://file.hstatic.net/1000383842/article/8548cbfd48b4ffeaa6a5_5cb3dccb40a3429c99f074a5cc34fa1a.jpg"
+    ]
   },
   {
     "id": 2,
@@ -69,7 +75,13 @@
       "Pour Over hạt rang tại quán"
     ],
     "short_summary": "Quán rang xay ngập hương cà phê, khách lịch sự không ồn ào, chất lượng đồ uống ổn định tuyệt đối.",
-    "source_url": "https://www.instagram.com/bemycoffee.hn/"
+    "source_url": "https://www.instagram.com/bemycoffee.hn/",
+    "cover_image_url": "https://cdn.hstatic.net/files/1000383842/article/927a6135-opq4431380119_c8d4ad9a38bf45e885e0326e8a066881_grande.jpg",
+    "gallery_images": [
+      "https://cdn.hstatic.net/files/1000383842/article/927a6135-opq4431380119_c8d4ad9a38bf45e885e0326e8a066881_grande.jpg",
+      "https://cdn.hstatic.net/products/1000383842/tira_4cecbc60381b4eefb091660f062df410_grande.png",
+      "https://file.hstatic.net/1000383842/article/bia_a7e1b74c46154d17b415acebf7320e51.jpg"
+    ]
   },
   {
     "id": 3,
@@ -95,7 +107,7 @@
     "noise_level": "QUIET",
     "drink_score": 9.2,
     "service_score": 9.3,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "SPECIALTY",
       "WORK_STUDY"
@@ -106,7 +118,13 @@
       "Latte"
     ],
     "short_summary": "Nằm trong căn nhà cổ 2 tầng rộng rãi phố Châu Long; cà phê chuẩn vị Là Việt, nhân viên lễ phép.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/posts/-l%C3%A0-vi%E1%BB%87t-coffee-s%E1%BB%91-26-ch%C3%A2u-long-ba-%C4%91%C3%ACnh-h%C3%A0-n%E1%BB%99i-700-2200-40000%C4%91-60000%C4%91%EF%B8%8Fpasswifi-l/1624716832342321/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/posts/-l%C3%A0-vi%E1%BB%87t-coffee-s%E1%BB%91-26-ch%C3%A2u-long-ba-%C4%91%C3%ACnh-h%C3%A0-n%E1%BB%99i-700-2200-40000%C4%91-60000%C4%91%EF%B8%8Fpasswifi-l/1624716832342321/",
+    "cover_image_url": "https://laviet.coffee/wp-content/uploads/2023/07/laviet-cover.jpg",
+    "gallery_images": [
+      "https://laviet.coffee/wp-content/uploads/2023/07/laviet-cover.jpg",
+      "https://laviet.coffee/wp-content/uploads/2026/09/DSCF6814-1024x683.png",
+      "https://laviet.coffee/wp-content/uploads/2026/08/TRAOCAYTHA1-XUANTRUONG-30-1024x683.jpg"
+    ]
   },
   {
     "id": 4,
@@ -145,7 +163,13 @@
       "Miso Coffee"
     ],
     "short_summary": "Quầy bar trải nghiệm 5 giác quan tại Long Biên; anh chủ chia sẻ kiến thức cà phê cực kỳ tâm huyết.",
-    "source_url": "https://www.instagram.com/p/DAKqybLTZxb/"
+    "source_url": "https://www.instagram.com/p/DAKqybLTZxb/",
+    "cover_image_url": "https://cdn.hstatic.net/files/1000383842/article/worldaeropress2016pic1-740x493_a36342cf834c45c3a5e2a27e789de570_grande.jpg",
+    "gallery_images": [
+      "https://cdn.hstatic.net/files/1000383842/article/worldaeropress2016pic1-740x493_a36342cf834c45c3a5e2a27e789de570_grande.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://file.hstatic.net/1000383842/article/bia_b66eaedec9624ba9aeabdf91f73cff13.jpg"
+    ]
   },
   {
     "id": 5,
@@ -181,7 +205,13 @@
       "Espresso"
     ],
     "short_summary": "Không gian 2 tầng trần cao thoáng đãng phố cổ, dàn máy pha chuyên nghiệp và đồ uống cà phê xuất sắc.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1472816174199055/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1472816174199055/",
+    "cover_image_url": "https://file.hstatic.net/1000383842/article/8548cbfd48b4ffeaa6a5_5cb3dccb40a3429c99f074a5cc34fa1a.jpg",
+    "gallery_images": [
+      "https://file.hstatic.net/1000383842/article/8548cbfd48b4ffeaa6a5_5cb3dccb40a3429c99f074a5cc34fa1a.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_berry_fruit_vanilla__2_1__1__2d14bf785c8a4f07ac49acdadd46935e.png",
+      "https://cdn.hstatic.net/files/1000383842/article/9f4b5965384ab514ec5b_e7783c389ba34e23944775df97f88428.jpg"
+    ]
   },
   {
     "id": 6,
@@ -207,7 +237,7 @@
     "noise_level": "QUIET",
     "drink_score": 9.5,
     "service_score": 9.3,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "SPECIALTY",
       "WORK_STUDY",
@@ -219,7 +249,13 @@
       "Fuji Matcha"
     ],
     "short_summary": "Quán lowkey sát Văn Miếu với 3 tầng học tập và rooftop tầng 6; Mulberry Cold Brew ngon xuất sắc.",
-    "source_url": "https://www.instagram.com/p/C6LAL-hvUQ6/"
+    "source_url": "https://www.instagram.com/p/C6LAL-hvUQ6/",
+    "cover_image_url": "https://file.hstatic.net/1000383842/article/bia_a7e1b74c46154d17b415acebf7320e51.jpg",
+    "gallery_images": [
+      "https://file.hstatic.net/1000383842/article/bia_a7e1b74c46154d17b415acebf7320e51.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_pink_guava_1_b8429768a2a54c4e90cfd075438025d3.png",
+      "https://file.hstatic.net/1000383842/article/bia_75e219194a2f43a0ba5685308c191c89.jpg"
+    ]
   },
   {
     "id": 7,
@@ -257,7 +293,13 @@
       "Bánh Croissant"
     ],
     "short_summary": "Cơ sở lớn nhất của Blackbird với trần cao ngập nắng, khách văn minh giữ yên lặng và Croissant cực ngon.",
-    "source_url": "https://www.instagram.com/p/CpEqAlAvPfx/"
+    "source_url": "https://www.instagram.com/p/CpEqAlAvPfx/",
+    "cover_image_url": "https://file.hstatic.net/1000383842/article/bia_b66eaedec9624ba9aeabdf91f73cff13.jpg",
+    "gallery_images": [
+      "https://file.hstatic.net/1000383842/article/bia_b66eaedec9624ba9aeabdf91f73cff13.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_burnt_caramel_signature_1_91c29e98b03b4d3cbcb80989abb1eb5e.png",
+      "https://theme.hstatic.net/1000383842/1001179249/14/home_slider_image_3.jpg?v=2811"
+    ]
   },
   {
     "id": 8,
@@ -294,7 +336,13 @@
       "Trà quế"
     ],
     "short_summary": "Tiệm cà phê tone cam biểu tượng trên phố nhỏ Chân Cầm yên tĩnh, thơm lừng mùi cà phê mới chiết xuất.",
-    "source_url": "https://www.instagram.com/p/Bj7SUkjFYTa/"
+    "source_url": "https://www.instagram.com/p/Bj7SUkjFYTa/",
+    "cover_image_url": "https://cdn.hstatic.net/files/1000383842/article/9f4b5965384ab514ec5b_e7783c389ba34e23944775df97f88428.jpg",
+    "gallery_images": [
+      "https://cdn.hstatic.net/files/1000383842/article/9f4b5965384ab514ec5b_e7783c389ba34e23944775df97f88428.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_tropical_coconut_1_91def2d7c5b04a9da2d5217183ed2b51.png",
+      "https://theme.hstatic.net/1000383842/1001179249/14/home_slider_image_4.jpg?v=2811"
+    ]
   },
   {
     "id": 9,
@@ -319,7 +367,7 @@
     "power_outlets": "MANY",
     "noise_level": "MODERATE",
     "drink_score": 9.1,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 9.1,
     "styles": [
       "SPECIALTY",
@@ -331,7 +379,13 @@
       "Cold Brew"
     ],
     "short_summary": "Không gian hiện đại trưng bày máy rang và dụng cụ pha chế chuyên nghiệp, chất lượng cà phê ổn định.",
-    "source_url": "https://www.instagram.com/p/C2grl36vAJl/"
+    "source_url": "https://www.instagram.com/p/C2grl36vAJl/",
+    "cover_image_url": "https://cdn.hstatic.net/files/1000383842/article/dscf5022-dai_dien_bai_viet_d58b2fe104ea46c4a6ff59201c11d0e9_grande.jpg",
+    "gallery_images": [
+      "https://cdn.hstatic.net/files/1000383842/article/dscf5022-dai_dien_bai_viet_d58b2fe104ea46c4a6ff59201c11d0e9_grande.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://file.hstatic.net/1000383842/article/dsc_1474_1fd0282c4fe74252babe26ea5cc0d781_grande.jpg"
+    ]
   },
   {
     "id": 10,
@@ -356,7 +410,7 @@
     "power_outlets": "MANY",
     "noise_level": "MODERATE",
     "drink_score": 9.1,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 9.2,
     "styles": [
       "SPECIALTY",
@@ -368,7 +422,13 @@
       "Bánh ngọt"
     ],
     "short_summary": "Cơ sở rộng lớn với bàn community 20 chỗ trên tầng 2, nhiều ổ điện và Wifi mạnh cho dân làm việc.",
-    "source_url": "https://www.instagram.com/p/C2grl36vAJl/"
+    "source_url": "https://www.instagram.com/p/C2grl36vAJl/",
+    "cover_image_url": "https://cdn.hstatic.net/files/1000383842/article/dscf7361_fcf49841727b4082a67a2860d5b64079_grande.jpg",
+    "gallery_images": [
+      "https://cdn.hstatic.net/files/1000383842/article/dscf7361_fcf49841727b4082a67a2860d5b64079_grande.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://file.hstatic.net/1000383842/article/dscf2464_2_2ee7b5e7c87843aab2e7d0b2ddf569df_grande.jpg"
+    ]
   },
   {
     "id": 11,
@@ -394,7 +454,7 @@
     "noise_level": "QUIET",
     "drink_score": 9.3,
     "service_score": 9.2,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "SPECIALTY",
       "HIDDEN_ALLEY",
@@ -406,7 +466,13 @@
       "Espresso"
     ],
     "short_summary": "Quán rang xay ẩn mình trong ngõ Nguyễn Chí Thanh cực kỳ yên bình, lý tưởng để tập trung làm việc.",
-    "source_url": "https://www.instagram.com/p/C2grl36vAJl/"
+    "source_url": "https://www.instagram.com/p/C2grl36vAJl/",
+    "cover_image_url": "https://file.hstatic.net/1000383842/article/bia_75e219194a2f43a0ba5685308c191c89.jpg",
+    "gallery_images": [
+      "https://file.hstatic.net/1000383842/article/bia_75e219194a2f43a0ba5685308c191c89.jpg",
+      "https://phela.vn/wp-content/uploads/2026/06/Phan-Xi-Pang-Phe-Phin-Dac-San-da-xay-768x768.jpg",
+      "https://laviet.coffee/wp-content/uploads/2026/09/DSCF6814-1024x683.png"
+    ]
   },
   {
     "id": 12,
@@ -431,7 +497,7 @@
     "power_outlets": "MEDIUM",
     "noise_level": "QUIET",
     "drink_score": 9.2,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 8.8,
     "styles": [
       "SPECIALTY",
@@ -442,7 +508,13 @@
       "Phin truyền thống đậm vị"
     ],
     "short_summary": "Chuyên sâu các dòng cà phê pha phin Việt Nam đậm đà; món Phin Bơ béo ngậy thơm lừng rất dễ uống.",
-    "source_url": "https://www.instagram.com/p/DTzPsRsExqg/"
+    "source_url": "https://www.instagram.com/p/DTzPsRsExqg/",
+    "cover_image_url": "https://theme.hstatic.net/1000383842/1001179249/14/home_slider_image_3.jpg?v=2811",
+    "gallery_images": [
+      "https://theme.hstatic.net/1000383842/1001179249/14/home_slider_image_3.jpg?v=2811",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+      "https://laviet.coffee/wp-content/uploads/2026/08/TRAOCAYTHA1-XUANTRUONG-30-1024x683.jpg"
+    ]
   },
   {
     "id": 13,
@@ -478,7 +550,13 @@
       "Cold Brew Dứa Chanh Leo"
     ],
     "short_summary": "Không gian 2 tầng mộc mạc ấm cúng bên Long Biên; chuyên cà phê phin Việt biến tấu và Cold Brew trái cây.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906104756729/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906104756729/",
+    "cover_image_url": "https://theme.hstatic.net/1000383842/1001179249/14/home_slider_image_4.jpg?v=2811",
+    "gallery_images": [
+      "https://theme.hstatic.net/1000383842/1001179249/14/home_slider_image_4.jpg?v=2811",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Chanh-vang-Moi-768x768.jpg",
+      "https://laviet.coffee/wp-content/uploads/2026/07/1784095350055_5877798898104403604_5877798898104403604_h-768x1024.jpg"
+    ]
   },
   {
     "id": 14,
@@ -503,7 +581,7 @@
     "power_outlets": "MANY",
     "noise_level": "QUIET",
     "drink_score": 9.2,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 8.9,
     "styles": [
       "SPECIALTY",
@@ -515,7 +593,13 @@
       "Pour Over"
     ],
     "short_summary": "Xưởng rang và quán cà phê yên tĩnh tại Ngọc Thụy, nằm trong top địa điểm ngồi làm việc quận Long Biên.",
-    "source_url": "https://www.instagram.com/p/C8dxWyatju5/"
+    "source_url": "https://www.instagram.com/p/C8dxWyatju5/",
+    "cover_image_url": "https://laviet.coffee/wp-content/uploads/2026/09/DSCF6814-1024x683.png",
+    "gallery_images": [
+      "https://laviet.coffee/wp-content/uploads/2026/09/DSCF6814-1024x683.png",
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+      "https://laviet.coffee/wp-content/uploads/2025/05/056e6e3afd5f4801114e.jpg"
+    ]
   },
   {
     "id": 15,
@@ -551,7 +635,13 @@
       "Matcha Latte"
     ],
     "short_summary": "Tuyển chọn bột matcha cấp độ nghi lễ trực tiếp từ vùng Wazuka (Kyoto), vị umami sâu và hậu vị mượt.",
-    "source_url": "https://www.instagram.com/p/DPNs_UXE4ZO/"
+    "source_url": "https://www.instagram.com/p/DPNs_UXE4ZO/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://phela.vn/wp-content/uploads/2021/07/14369-768x768.jpg"
+    ]
   },
   {
     "id": 16,
@@ -589,7 +679,13 @@
       "Tú Lệ"
     ],
     "short_summary": "Đầu tư R&D chuyên sâu về matcha và thức quà mùa thu Hà Nội; chia tách rõ khu trò chuyện và khu làm việc.",
-    "source_url": "https://www.instagram.com/p/DM9f0slTlEC/"
+    "source_url": "https://www.instagram.com/p/DM9f0slTlEC/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+      "https://cdn.hstatic.net/products/1000383842/tira_4cecbc60381b4eefb091660f062df410_grande.png",
+      "https://phela.vn/wp-content/uploads/2026/02/H2N01879-scaled.jpg"
+    ]
   },
   {
     "id": 17,
@@ -615,7 +711,7 @@
     "noise_level": "QUIET",
     "drink_score": 9.3,
     "service_score": 9.4,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "MATCHA_TEA",
       "WORK_STUDY"
@@ -626,7 +722,13 @@
       "Cà phê pha máy"
     ],
     "short_summary": "Không gian tối giản kiểu Nhật trên phố Lãn Ông; món Matcha Bắp cân bằng vị ngọt tự nhiên cực cuốn.",
-    "source_url": "https://www.instagram.com/p/DWvMzruE0Mv/"
+    "source_url": "https://www.instagram.com/p/DWvMzruE0Mv/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Chanh-vang-Moi-768x768.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Chanh-vang-Moi-768x768.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cheesse_5f3db8a48747404db3704491ce9644b6_grande.png",
+      "https://phela.vn/wp-content/uploads/2025/07/TAN01408-Enhanced-NR-scaled.jpeg"
+    ]
   },
   {
     "id": 18,
@@ -662,7 +764,13 @@
       "Matcha Coldwhisk"
     ],
     "short_summary": "Không gian zen mộc mạc giữa sân tập thể Vạn Bảo mát mẻ; bột matcha đậm vị nutty rõ nét.",
-    "source_url": "https://www.instagram.com/p/DX3TgRMnG3t/"
+    "source_url": "https://www.instagram.com/p/DX3TgRMnG3t/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2021/07/14369-768x768.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2021/07/14369-768x768.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://phela.vn/wp-content/uploads/2023/11/DSC00252-Edit-scaled.jpg"
+    ]
   },
   {
     "id": 19,
@@ -699,7 +807,13 @@
       "Latte"
     ],
     "short_summary": "Top quán matcha ngon tại Hà Nội với kỹ thuật đánh matcha siêu mịn, góc ngồi ngắm phố Văn Miếu yên bình.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1448712993276040/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1448712993276040/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/02/H2N01879-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/02/H2N01879-scaled.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_berry_fruit_vanilla__2_1__1__2d14bf785c8a4f07ac49acdadd46935e.png",
+      "https://phela.vn/wp-content/uploads/2023/06/405958141_738099028340493_8019905470587769300_n.jpg"
+    ]
   },
   {
     "id": 20,
@@ -724,7 +838,7 @@
     "power_outlets": "MEDIUM",
     "noise_level": "MODERATE",
     "drink_score": 9.2,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 9.4,
     "styles": [
       "MATCHA_TEA"
@@ -734,7 +848,13 @@
       "Shan Nhài Phong Lan"
     ],
     "short_summary": "Trà sáng tạo từ nguyên liệu vùng cao Tây Bắc, view trọn bốt Hàng Đậu và phố Phan Đình Phùng mở đến 24h.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1382861716527835/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1382861716527835/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2025/07/TAN01408-Enhanced-NR-scaled.jpeg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2025/07/TAN01408-Enhanced-NR-scaled.jpeg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_pink_guava_1_b8429768a2a54c4e90cfd075438025d3.png",
+      "https://phela.vn/wp-content/uploads/2026/05/IMG_9181.jpg"
+    ]
   },
   {
     "id": 21,
@@ -769,7 +889,13 @@
       "Ô Long Kem Trứng (Moka Pot)"
     ],
     "short_summary": "Tiên phong ứng dụng phương pháp Syphon, Nitro và Moka Pot vào trà Ô Long đặc sản Đà Lạt.",
-    "source_url": "https://www.instagram.com/p/CMMumagMfDd/"
+    "source_url": "https://www.instagram.com/p/CMMumagMfDd/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/06/phe-la-pham-ngoc-thach-1025x1536.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/06/phe-la-pham-ngoc-thach-1025x1536.jpg",
+      "https://phela.vn/wp-content/uploads/2026/06/Phan-Xi-Pang-Phe-Phin-Dac-San-da-xay-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2022/01/hang-cot-2-scaled.jpg"
+    ]
   },
   {
     "id": 22,
@@ -805,7 +931,13 @@
       "Trà Đoàn Viên"
     ],
     "short_summary": "Không gian 3 tầng nét Kinh Bắc đối diện CV Thống Nhất; nhân viên cực kỳ tinh tế che ô dắt khách sang đường.",
-    "source_url": "https://www.instagram.com/p/CeWB-NLv4Mk/"
+    "source_url": "https://www.instagram.com/p/CeWB-NLv4Mk/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/11/DSC00252-Edit-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/11/DSC00252-Edit-scaled.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_tropical_coconut_1_91def2d7c5b04a9da2d5217183ed2b51.png",
+      "https://phela.vn/wp-content/uploads/2025/09/DSC02898-scaled.jpg"
+    ]
   },
   {
     "id": 23,
@@ -830,8 +962,8 @@
     "power_outlets": "MANY",
     "noise_level": "QUIET",
     "drink_score": 9.1,
-    "service_score": 9.0,
-    "space_score": 9.0,
+    "service_score": 9,
+    "space_score": 9,
     "styles": [
       "MATCHA_TEA",
       "WORK_STUDY"
@@ -841,7 +973,13 @@
       "Lady Matcha kem trà nhài"
     ],
     "short_summary": "Tiệm trà phong cách Hong Kong đậm vị trà, 2 tầng nhiều bàn cao và ánh sáng tốt cho sinh viên làm việc.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906104756729/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906104756729/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/06/405958141_738099028340493_8019905470587769300_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/06/405958141_738099028340493_8019905470587769300_n.jpg",
+      "https://laviet.coffee/wp-content/uploads/2019/05/Prenn-23-768x768.png",
+      "https://phela.vn/wp-content/uploads/2026/08/SP__32-scaled.jpg"
+    ]
   },
   {
     "id": 24,
@@ -866,7 +1004,7 @@
     "power_outlets": "MEDIUM",
     "noise_level": "QUIET",
     "drink_score": 9.1,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 9.1,
     "styles": [
       "MATCHA_TEA",
@@ -877,7 +1015,13 @@
       "Dâu Parfait kem macaron"
     ],
     "short_summary": "Không gian sân vườn và sân thượng ngập nắng trên phố Nguyễn Bỉnh Khiêm yên tĩnh, nổi tiếng các món dâu tươi.",
-    "source_url": "https://www.instagram.com/p/CMHk-1esmCu/"
+    "source_url": "https://www.instagram.com/p/CMHk-1esmCu/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/05/IMG_9181.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/05/IMG_9181.jpg",
+      "https://laviet.coffee/wp-content/uploads/2018/10/Set_Product-1024x590.png",
+      "https://phela.vn/wp-content/uploads/2024/09/BH.jpg"
+    ]
   },
   {
     "id": 25,
@@ -902,7 +1046,7 @@
     "power_outlets": "MEDIUM",
     "noise_level": "QUIET",
     "drink_score": 8.9,
-    "service_score": 9.0,
+    "service_score": 9,
     "space_score": 9.4,
     "styles": [
       "MATCHA_TEA",
@@ -913,7 +1057,13 @@
       "Cà phê kem"
     ],
     "short_summary": "Tọa lạc sát mặt hồ Tây khu Quảng Khánh lộng gió, thích hợp thưởng trà chiều và ngắm hoàng hôn.",
-    "source_url": "https://www.instagram.com/reel/CpWvao7OH3y/"
+    "source_url": "https://www.instagram.com/reel/CpWvao7OH3y/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2025/09/DSC02898-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2025/09/DSC02898-scaled.jpg",
+      "https://phela.vn/wp-content/uploads/2026/06/Phan-Xi-Pang-Phe-Phin-Dac-San-da-xay-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg"
+    ]
   },
   {
     "id": 26,
@@ -937,7 +1087,7 @@
     "seating_comfort": "COMPACT_COZY",
     "power_outlets": "MEDIUM",
     "noise_level": "QUIET",
-    "drink_score": 9.0,
+    "drink_score": 9,
     "service_score": 9.1,
     "space_score": 8.9,
     "styles": [
@@ -949,7 +1099,13 @@
       "Trà sữa pha thủ công"
     ],
     "short_summary": "Tiệm trà nhỏ xinh ẩn mình trong ngõ Nguyễn Sơn yên bình, đồ uống chỉn chu và nhân viên thân thiện.",
-    "source_url": "https://www.instagram.com/reel/DDL-tJ1TmQo/"
+    "source_url": "https://www.instagram.com/reel/DDL-tJ1TmQo/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/08/SP__32-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/08/SP__32-scaled.jpg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg"
+    ]
   },
   {
     "id": 27,
@@ -986,7 +1142,13 @@
       "Cà phê"
     ],
     "short_summary": "Tượng đài brunch & bakery Pháp tại Tây Hồ; bánh lên men tự nhiên xuất sắc, bàn ghế cao rộng hợp làm việc.",
-    "source_url": "https://www.instagram.com/p/DWqKYDXkwko/"
+    "source_url": "https://www.instagram.com/p/DWqKYDXkwko/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-xuan-dieu_6624d772ac57f.jpeg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-xuan-dieu_6624d772ac57f.jpeg",
+      "https://sainthonore.com.vn/wp-content/uploads/2025/05/sainthonore-com-vn-33-scaled.jpg",
+      "https://sainthonore.com.vn/wp-content/uploads/2025/05/sainthonore-com-vn-34-scaled.jpg"
+    ]
   },
   {
     "id": 28,
@@ -1024,7 +1186,13 @@
       "Trà hoa quả thanh mát"
     ],
     "short_summary": "Tiệm bánh thủ công mặt tiền đỏ nổi bật phố Nguyễn Trường Tộ; bánh cân bằng vị chua thanh và ngọt hoàn hảo.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/-lan-h%E1%BA%A1-coffee-31-33-l%C3%A1ng-h%E1%BA%A1-30000d-60000d%EF%B8%8Fpass-wifi-free-nha-kh%C3%B4ng-c%C3%B3-pass-lun-/2045909802130827/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/-lan-h%E1%BA%A1-coffee-31-33-l%C3%A1ng-h%E1%BA%A1-30000d-60000d%EF%B8%8Fpass-wifi-free-nha-kh%C3%B4ng-c%C3%B3-pass-lun-/2045909802130827/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2026/10/sainthonore-com-vn-1-scaled.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2026/10/sainthonore-com-vn-1-scaled.jpg",
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+      "https://sainthonore.com.vn/wp-content/uploads/2026/10/sainthonore-com-vn-scaled.jpg"
+    ]
   },
   {
     "id": 29,
@@ -1061,7 +1229,13 @@
       "Mỳ Ý Núi Lửa"
     ],
     "short_summary": "Không gian 2 tầng cửa sổ lớn giữa phố Chùa Bộc; matcha bột Haru ngọt thanh và thực đơn brunch fusion độc đáo.",
-    "source_url": "https://www.instagram.com/p/DWqKYDXkwko/"
+    "source_url": "https://www.instagram.com/p/DWqKYDXkwko/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2025/05/sainthonore-com-vn-33-scaled.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2025/05/sainthonore-com-vn-33-scaled.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/sainthonore-com-vn-e1780560305874-1024x888.jpg"
+    ]
   },
   {
     "id": 30,
@@ -1086,8 +1260,8 @@
     "power_outlets": "MEDIUM",
     "noise_level": "MODERATE",
     "drink_score": 9.4,
-    "service_score": 9.0,
-    "space_score": 9.0,
+    "service_score": 9,
+    "space_score": 9,
     "styles": [
       "BAKERY_BRUNCH"
     ],
@@ -1097,7 +1271,13 @@
       "Cà phê"
     ],
     "short_summary": "Tiệm bánh Bagel được đánh giá top 1 Hà Nội với không gian 4 tầng rộng mát trong ngõ Đào Tấn.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2025/05/sainthonore-com-vn-34-scaled.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2025/05/sainthonore-com-vn-34-scaled.jpg",
+      "https://cdn.hstatic.net/products/1000383842/tira_4cecbc60381b4eefb091660f062df410_grande.png",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/sainthonore-com-vn-SdhErpYGnQ.jpg"
+    ]
   },
   {
     "id": 31,
@@ -1134,7 +1314,13 @@
       "Đồ uống trà & cà phê"
     ],
     "short_summary": "Tiệm pudding khung cửa sổ ngập nắng phố Trần Huy Liệu; nhân viên cực kỳ dễ thương và hiếu khách.",
-    "source_url": "https://www.instagram.com/bemycoffee.hn/"
+    "source_url": "https://www.instagram.com/bemycoffee.hn/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2026/10/sainthonore-com-vn-scaled.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2026/10/sainthonore-com-vn-scaled.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cheesse_5f3db8a48747404db3704491ce9644b6_grande.png",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/10/sainthonore-com-vn-22-scaled.jpg"
+    ]
   },
   {
     "id": 32,
@@ -1171,7 +1357,13 @@
       "Tiramisu"
     ],
     "short_summary": "Điểm sáng khu Hoàng Mai với các dòng bánh Burnt Cheesecake, Almond Croissant và Tiramisu ngon đồng đều.",
-    "source_url": "https://www.instagram.com/p/DI0SLDlz3BX/"
+    "source_url": "https://www.instagram.com/p/DI0SLDlz3BX/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/sainthonore-com-vn-e1780560305874-1024x888.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/sainthonore-com-vn-e1780560305874-1024x888.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://theme.hstatic.net/200000247827/1000692826/14/banner_img2.jpg?v=2121"
+    ]
   },
   {
     "id": 33,
@@ -1196,8 +1388,8 @@
     "power_outlets": "MEDIUM",
     "noise_level": "QUIET",
     "drink_score": 9.2,
-    "service_score": 9.0,
-    "space_score": 9.0,
+    "service_score": 9,
+    "space_score": 9,
     "styles": [
       "BAKERY_BRUNCH",
       "WORK_STUDY"
@@ -1207,7 +1399,13 @@
       "Trà lài quýt"
     ],
     "short_summary": "View góc phố Hai Bà Trưng yên tĩnh hợp làm việc; nổi bật với bánh chuối nhiều socola và trà lài quýt.",
-    "source_url": "https://www.instagram.com/p/Db9-aoKEx_y/"
+    "source_url": "https://www.instagram.com/p/Db9-aoKEx_y/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/sainthonore-com-vn-SdhErpYGnQ.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/sainthonore-com-vn-SdhErpYGnQ.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_berry_fruit_vanilla__2_1__1__2d14bf785c8a4f07ac49acdadd46935e.png",
+      "https://theme.hstatic.net/200000247827/1000692826/14/banner_img3.jpg?v=2121"
+    ]
   },
   {
     "id": 34,
@@ -1243,7 +1441,13 @@
       "Bánh ngọt"
     ],
     "short_summary": "Tiệm brunch & cafe giữa lòng phố cổ Nguyễn Siêu; món Cold Brew Chanh rất sảng khoái.",
-    "source_url": "https://www.instagram.com/p/C8JLZInPo2V/"
+    "source_url": "https://www.instagram.com/p/C8JLZInPo2V/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/10/sainthonore-com-vn-22-scaled.jpg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/10/sainthonore-com-vn-22-scaled.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_pink_guava_1_b8429768a2a54c4e90cfd075438025d3.png",
+      "https://theme.hstatic.net/200000247827/1000692826/14/slideshow_3.png?v=2121"
+    ]
   },
   {
     "id": 35,
@@ -1281,7 +1485,13 @@
       "English Breakfast"
     ],
     "short_summary": "Không gian 2 tầng kèm sân thượng cây xanh và ban công riêng từng tầng trên phố Tây Hồ yên tĩnh.",
-    "source_url": "https://www.instagram.com/p/CoG3k2hvf8H/"
+    "source_url": "https://www.instagram.com/p/CoG3k2hvf8H/",
+    "cover_image_url": "https://theme.hstatic.net/200000247827/1000692826/14/banner_img2.jpg?v=2121",
+    "gallery_images": [
+      "https://theme.hstatic.net/200000247827/1000692826/14/banner_img2.jpg?v=2121",
+      "https://cdn.hstatic.net/products/200000247827/bsn_burnt_caramel_signature_1_91c29e98b03b4d3cbcb80989abb1eb5e.png",
+      "https://theme.hstatic.net/200000247827/1000692826/14/slideshow_5.png?v=2121"
+    ]
   },
   {
     "id": 36,
@@ -1317,7 +1527,13 @@
       "Cà phê"
     ],
     "short_summary": "Kiến trúc nhà kính giếng trời ngập tràn ánh sáng trên phố Văn Cao, nổi tiếng với các dòng bánh Entremet.",
-    "source_url": "https://www.instagram.com/p/Ccsj888Ptqz/"
+    "source_url": "https://www.instagram.com/p/Ccsj888Ptqz/",
+    "cover_image_url": "https://theme.hstatic.net/200000247827/1000692826/14/banner_img1.jpg?v=2121",
+    "gallery_images": [
+      "https://theme.hstatic.net/200000247827/1000692826/14/banner_img1.jpg?v=2121",
+      "https://cdn.hstatic.net/products/200000247827/bsn_burnt_caramel_signature_1_91c29e98b03b4d3cbcb80989abb1eb5e.png",
+      "https://theme.hstatic.net/200000247827/1000692826/14/banner_img2.jpg?v=2121"
+    ]
   },
   {
     "id": 37,
@@ -1354,7 +1570,13 @@
       "Cà phê"
     ],
     "short_summary": "Xưởng kem và cà phê thủ công nằm trong căn nhà cổ phục dựng rộng rãi trên phố Trần Hưng Đạo.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906128090060/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906128090060/",
+    "cover_image_url": "https://theme.hstatic.net/200000247827/1000692826/14/banner_img3.jpg?v=2121",
+    "gallery_images": [
+      "https://theme.hstatic.net/200000247827/1000692826/14/banner_img3.jpg?v=2121",
+      "https://laviet.coffee/wp-content/uploads/2019/05/Prenn-23-768x768.png",
+      "https://sainthonore.com.vn/wp-content/uploads/2026/10/sainthonore-com-vn-1-scaled.jpg"
+    ]
   },
   {
     "id": 38,
@@ -1390,7 +1612,13 @@
       "Trà sữa nền trà êm"
     ],
     "short_summary": "Tối ưu hóa hoàn toàn thành phòng làm việc và họp nhóm yên tĩnh; nhân viên chăm sóc khách cực kỳ nhiệt tình.",
-    "source_url": "https://www.instagram.com/p/DbALZa5k0tF/"
+    "source_url": "https://www.instagram.com/p/DbALZa5k0tF/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2025/08/515015240_1143078651175860_9164403023265656237_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2025/08/515015240_1143078651175860_9164403023265656237_n.jpg",
+      "https://laviet.coffee/wp-content/uploads/2018/10/Set_Product-1024x590.png",
+      "https://phela.vn/wp-content/uploads/2021/07/186503387_161194879286573_4841292706754004551_n-scaled.jpg"
+    ]
   },
   {
     "id": 39,
@@ -1427,7 +1655,13 @@
       "Salad"
     ],
     "short_summary": "Sở hữu 2 sân vườn lớn và khu Working Space tách biệt có quy định giữ yên lặng nghiêm ngặt.",
-    "source_url": "https://www.instagram.com/p/C8dxWyatju5/"
+    "source_url": "https://www.instagram.com/p/C8dxWyatju5/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2025/05/495680205_1104435131706879_6320230143541550863_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2025/05/495680205_1104435131706879_6320230143541550863_n.jpg",
+      "https://phela.vn/wp-content/uploads/2026/06/Phan-Xi-Pang-Phe-Phin-Dac-San-da-xay-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2022/01/hang-cot-2-scaled.jpg"
+    ]
   },
   {
     "id": 40,
@@ -1463,7 +1697,13 @@
       "Bánh ngọt"
     ],
     "short_summary": "Tầng 1 có kệ sách lớn đọc tại chỗ, tầng 2 nhiều bàn cao làm việc đón nắng và góc ngồi ngoài trời phố Nguyễn Du.",
-    "source_url": "https://www.instagram.com/p/DFo3Fj0Tlpj/"
+    "source_url": "https://www.instagram.com/p/DFo3Fj0Tlpj/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/05/446633055_852029440280784_5070088369298444662_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/05/446633055_852029440280784_5070088369298444662_n.jpg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2024/01/423236495_775719724578423_298906375608205059_n.jpg"
+    ]
   },
   {
     "id": 41,
@@ -1498,7 +1738,13 @@
       "Cold Brew Chanh Vàng"
     ],
     "short_summary": "Mở cửa 24/7 cho sinh viên Bách - Kinh - Xây với phòng họp máy chiếu tầng 1 và khu làm việc tầng 7.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1472816174199055/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1472816174199055/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2021/07/186503387_161194879286573_4841292706754004551_n-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2021/07/186503387_161194879286573_4841292706754004551_n-scaled.jpg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Chanh-vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2022/05/z3370436043377_39fd720c6b241662c3eb0662703ccd09.jpg"
+    ]
   },
   {
     "id": 42,
@@ -1534,7 +1780,13 @@
       "Cà phê pha máy"
     ],
     "short_summary": "Không gian chỉn chu có bàn community làm việc; nhân viên luôn chủ động hỏi thăm và xin feedback khách hàng.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906128090060/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906128090060/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2022/01/hang-cot-2-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2022/01/hang-cot-2-scaled.jpg",
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2023/12/415942182_759639759519753_5109058950096003802_n-1.jpg"
+    ]
   },
   {
     "id": 43,
@@ -1570,7 +1822,13 @@
       "Cold Brew Khế (hạt Colombia)"
     ],
     "short_summary": "Mặt tiền rộng ngập ánh sáng tự nhiên tại KĐT Việt Hưng; Americano Cam và Cold Brew Khế ngon xuất sắc.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906128090060/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1433906128090060/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/01/423236495_775719724578423_298906375608205059_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/01/423236495_775719724578423_298906375608205059_n.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://phela.vn/wp-content/uploads/2023/04/345164351_224765480253018_284661011840576386_n.jpg"
+    ]
   },
   {
     "id": 44,
@@ -1605,7 +1863,13 @@
       "Nước ép Cóc Xí Muội"
     ],
     "short_summary": "Workspace yên tĩnh bậc nhất khu Hà Đông với bàn ghế êm ái ngồi lâu không mỏi lưng và giá đồ uống rất rẻ.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2022/05/z3370436043377_39fd720c6b241662c3eb0662703ccd09.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2022/05/z3370436043377_39fd720c6b241662c3eb0662703ccd09.jpg",
+      "https://cdn.hstatic.net/products/1000383842/tira_4cecbc60381b4eefb091660f062df410_grande.png",
+      "https://phela.vn/wp-content/uploads/2022/08/DSC00022-1.jpg"
+    ]
   },
   {
     "id": 45,
@@ -1629,7 +1893,7 @@
     "seating_comfort": "HIGH_TABLE_WORK",
     "power_outlets": "MANY",
     "noise_level": "QUIET",
-    "drink_score": 9.0,
+    "drink_score": 9,
     "service_score": 9.1,
     "space_score": 9.1,
     "styles": [
@@ -1641,7 +1905,13 @@
       "Croffle & Sandwich"
     ],
     "short_summary": "Điểm hẹn làm việc và gặp đối tác quen thuộc trên phố Hồ Giám yên tĩnh, phục vụ kèm bánh Croffle và Sandwich.",
-    "source_url": "https://www.instagram.com/p/C6DSCk7vf0v/"
+    "source_url": "https://www.instagram.com/p/C6DSCk7vf0v/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/12/415942182_759639759519753_5109058950096003802_n-1.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/12/415942182_759639759519753_5109058950096003802_n-1.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cheesse_5f3db8a48747404db3704491ce9644b6_grande.png",
+      "https://phela.vn/wp-content/uploads/2026/01/PT_06021-scaled.jpg"
+    ]
   },
   {
     "id": 46,
@@ -1677,7 +1947,13 @@
       "Cà phê & Matcha"
     ],
     "short_summary": "Toàn bộ không gian trang bị bàn cao học tập trong con Ngõ Giếng mát mẻ, tầng 3 có phòng riêng chạy deadline.",
-    "source_url": "https://www.instagram.com/p/DciBUDzEzOh/"
+    "source_url": "https://www.instagram.com/p/DciBUDzEzOh/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/04/345164351_224765480253018_284661011840576386_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/04/345164351_224765480253018_284661011840576386_n.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://phela.vn/wp-content/uploads/2025/10/574251098_1248206660663058_8183526203317243115_n.jpg"
+    ]
   },
   {
     "id": 47,
@@ -1701,7 +1977,7 @@
     "seating_comfort": "HIGH_TABLE_WORK",
     "power_outlets": "MANY",
     "noise_level": "QUIET",
-    "drink_score": 9.0,
+    "drink_score": 9,
     "service_score": 9.1,
     "space_score": 9.3,
     "styles": [
@@ -1713,7 +1989,13 @@
       "Bánh ngọt"
     ],
     "short_summary": "Hai mặt tiền rộng rãi với mặt sau nhìn ra hồ khu dân cư yên tĩnh, bàn ghế cao thoải mái để ngồi làm việc lâu.",
-    "source_url": "https://www.instagram.com/p/DFmR8ZDzH6r/"
+    "source_url": "https://www.instagram.com/p/DFmR8ZDzH6r/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2022/08/DSC00022-1.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2022/08/DSC00022-1.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_berry_fruit_vanilla__2_1__1__2d14bf785c8a4f07ac49acdadd46935e.png",
+      "https://phela.vn/wp-content/uploads/2025/06/PT_01668-Edit-scaled.jpg"
+    ]
   },
   {
     "id": 48,
@@ -1739,7 +2021,7 @@
     "noise_level": "MODERATE",
     "drink_score": 9.1,
     "service_score": 9.1,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "WORK_STUDY",
       "HIDDEN_ALLEY"
@@ -1749,7 +2031,13 @@
       "Trà Mắc Khăm Nho Xanh"
     ],
     "short_summary": "Hơi thở Industrial cá tính dưới chân khu tập thể Quỳnh Mai; đồ uống sáng tạo lạ miệng.",
-    "source_url": "https://www.instagram.com/p/DW8rhAvD1M8/"
+    "source_url": "https://www.instagram.com/p/DW8rhAvD1M8/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/01/PT_06021-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/01/PT_06021-scaled.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_pink_guava_1_b8429768a2a54c4e90cfd075438025d3.png",
+      "https://phela.vn/wp-content/uploads/2026/01/1-8-scaled.jpg"
+    ]
   },
   {
     "id": 49,
@@ -1785,7 +2073,13 @@
       "Trà trái cây"
     ],
     "short_summary": "Không gian workdate rộng rãi khu Hoàng Cầu với nhiều ổ điện, ô cửa sổ đón nắng và sân vườn cây xanh.",
-    "source_url": "https://www.instagram.com/p/C8dxWyatju5/"
+    "source_url": "https://www.instagram.com/p/C8dxWyatju5/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2025/10/574251098_1248206660663058_8183526203317243115_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2025/10/574251098_1248206660663058_8183526203317243115_n.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_burnt_caramel_signature_1_91c29e98b03b4d3cbcb80989abb1eb5e.png",
+      "https://phela.vn/wp-content/uploads/2025/06/DSC06468-scaled.jpg"
+    ]
   },
   {
     "id": 50,
@@ -1822,7 +2116,13 @@
       "Matcha"
     ],
     "short_summary": "Không gian làm việc hiện đại và yên tĩnh hàng đầu khu vực Cầu Giấy.",
-    "source_url": "https://www.instagram.com/p/C8dxWyatju5/"
+    "source_url": "https://www.instagram.com/p/C8dxWyatju5/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2025/06/PT_01668-Edit-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2025/06/PT_01668-Edit-scaled.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_tropical_coconut_1_91def2d7c5b04a9da2d5217183ed2b51.png",
+      "https://phela.vn/wp-content/uploads/2025/08/515015240_1143078651175860_9164403023265656237_n.jpg"
+    ]
   },
   {
     "id": 51,
@@ -1846,7 +2146,7 @@
     "seating_comfort": "HIGH_TABLE_WORK",
     "power_outlets": "MANY",
     "noise_level": "QUIET",
-    "drink_score": 9.0,
+    "drink_score": 9,
     "service_score": 9.1,
     "space_score": 9.1,
     "styles": [
@@ -1859,7 +2159,13 @@
       "Trà"
     ],
     "short_summary": "Tách biệt trên tầng 3 phố Đỗ Hành yên tĩnh, rất hợp cho freelancer và sinh viên ngồi tập trung làm việc.",
-    "source_url": "https://www.instagram.com/p/C8dxWyatju5/"
+    "source_url": "https://www.instagram.com/p/C8dxWyatju5/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/01/1-8-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/01/1-8-scaled.jpg",
+      "https://laviet.coffee/wp-content/uploads/2019/05/Prenn-23-768x768.png",
+      "https://phela.vn/wp-content/uploads/2025/05/495680205_1104435131706879_6320230143541550863_n.jpg"
+    ]
   },
   {
     "id": 52,
@@ -1895,7 +2201,13 @@
       "Bánh Focaccia nướng ô liu"
     ],
     "short_summary": "Biệt thự cổ sân vườn rộng giữa phố Ngô Văn Sở; từ bảo vệ đến nhân viên đều tư vấn và phục vụ điểm 10.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1498551111625561/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1498551111625561/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-hanoi-french-hospital_6624d76c38d58-scaled.jpeg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-hanoi-french-hospital_6624d76c38d58-scaled.jpeg",
+      "https://laviet.coffee/wp-content/uploads/2018/10/Set_Product-1024x590.png",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-g3-ciputra_6624d762abe0d.jpeg"
+    ]
   },
   {
     "id": 53,
@@ -1932,7 +2244,13 @@
       "Bánh ngọt tự làm"
     ],
     "short_summary": "Biệt thự 3 tầng có phòng lab nghiên cứu hạt và quầy bar trải nghiệm hạt Việt/ngoại; có TV thuyết trình tầng 2.",
-    "source_url": "https://www.instagram.com/p/DOSePW2k6-Y/"
+    "source_url": "https://www.instagram.com/p/DOSePW2k6-Y/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-mipec-long-bien_6624d7542254b.jpeg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-mipec-long-bien_6624d7542254b.jpeg",
+      "https://phela.vn/wp-content/uploads/2026/06/Phan-Xi-Pang-Phe-Phin-Dac-San-da-xay-768x768.jpg",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-l1-ciputra_6624d75dd2d26.jpeg"
+    ]
   },
   {
     "id": 54,
@@ -1970,7 +2288,13 @@
       "Cheesecake"
     ],
     "short_summary": "Biệt thự sân vườn rộng chia tầng 1 trò chuyện và tầng 2 bàn cao yên tĩnh làm việc, mở cửa cho thú cưng.",
-    "source_url": "https://www.instagram.com/bemycoffee.hn/"
+    "source_url": "https://www.instagram.com/bemycoffee.hn/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-ngoc-thuy_6624d74f3d5b5.jpeg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-ngoc-thuy_6624d74f3d5b5.jpeg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2026/08/DSC9803-scaled.jpg"
+    ]
   },
   {
     "id": 55,
@@ -2006,7 +2330,13 @@
       "Set Lunch cơm nhà"
     ],
     "short_summary": "Không gian mới tách biệt hoàn toàn với bếp, bàn ghế êm ái kèm khu vườn nhỏ phía sau, đồ uống ngon vượt kỳ vọng.",
-    "source_url": "https://www.instagram.com/bemycoffee.hn/"
+    "source_url": "https://www.instagram.com/bemycoffee.hn/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-g3-ciputra_6624d762abe0d.jpeg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-g3-ciputra_6624d762abe0d.jpeg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Chanh-vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2026/01/602332993_1288851399931917_8250767436533205803_n.jpg"
+    ]
   },
   {
     "id": 56,
@@ -2043,7 +2373,13 @@
       "Matcha"
     ],
     "short_summary": "Trần nhà siêu cao kèm khoảng sân sau lung linh khi lên đèn buổi tối; nhân viên chu đáo để ý nhiệt độ phòng cho khách.",
-    "source_url": "https://www.instagram.com/p/DSwSkCpE2Xi/"
+    "source_url": "https://www.instagram.com/p/DSwSkCpE2Xi/",
+    "cover_image_url": "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-l1-ciputra_6624d75dd2d26.jpeg",
+    "gallery_images": [
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-l1-ciputra_6624d75dd2d26.jpeg",
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2024/12/470196882_990713163079077_4348776071489956931_n.jpg"
+    ]
   },
   {
     "id": 57,
@@ -2078,7 +2414,13 @@
       "Bánh ngọt Jerry Bakery"
     ],
     "short_summary": "Biệt thự 3 tầng cực rộng có hồ nước và bãi đỗ được nhiều ô tô ngay quận Đống Đa.",
-    "source_url": "https://www.instagram.com/p/Ct5pkmivkbB/"
+    "source_url": "https://www.instagram.com/p/Ct5pkmivkbB/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/08/DSC9803-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/08/DSC9803-scaled.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://phela.vn/wp-content/uploads/2024/11/tan-son-nhi.jpg"
+    ]
   },
   {
     "id": 58,
@@ -2115,7 +2457,13 @@
       "Hot Choco"
     ],
     "short_summary": "Mô hình cà phê kết hợp tiệm hoa 2 tầng chỉn chu như studio; sử dụng hạt Ethiopia Shakiso hương cam quýt.",
-    "source_url": "https://www.instagram.com/p/C0GMNcgvebR/"
+    "source_url": "https://www.instagram.com/p/C0GMNcgvebR/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/01/602332993_1288851399931917_8250767436533205803_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/01/602332993_1288851399931917_8250767436533205803_n.jpg",
+      "https://cdn.hstatic.net/products/1000383842/tira_4cecbc60381b4eefb091660f062df410_grande.png",
+      "https://phela.vn/wp-content/uploads/2024/09/Go-Vap-768x960.jpg"
+    ]
   },
   {
     "id": 59,
@@ -2152,7 +2500,13 @@
       "Cà phê"
     ],
     "short_summary": "Khoảng sân vườn dưới tán cây roi bình yên và tĩnh lặng khu Âu Cơ - Tây Hồ.",
-    "source_url": "https://www.instagram.com/p/Cq4iFgHPwP5/"
+    "source_url": "https://www.instagram.com/p/Cq4iFgHPwP5/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/12/470196882_990713163079077_4348776071489956931_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/12/470196882_990713163079077_4348776071489956931_n.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cheesse_5f3db8a48747404db3704491ce9644b6_grande.png",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-hanoi-french-hospital_6624d76c38d58-scaled.jpeg"
+    ]
   },
   {
     "id": 60,
@@ -2190,7 +2544,13 @@
       "Brunch Bistro"
     ],
     "short_summary": "Không gian fine coffee & bistro sang trọng, yên tĩnh tại Tô Ngọc Vân với chất lượng hạt specialty cao cấp.",
-    "source_url": "https://www.instagram.com/p/C8dxWyatju5/"
+    "source_url": "https://www.instagram.com/p/C8dxWyatju5/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/11/tan-son-nhi.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/11/tan-son-nhi.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://sainthonore.com.vn/wp-content/uploads/2024/04/hn-saint-honore-mipec-long-bien_6624d7542254b.jpeg"
+    ]
   },
   {
     "id": 61,
@@ -2227,7 +2587,13 @@
       "Trà hoa quả"
     ],
     "short_summary": "Nép mình dưới tán cây xanh phố Hàm Long dễ chịu; giá đồ uống 45k-50k cực kỳ hợp lý và đầy đặn.",
-    "source_url": "https://www.instagram.com/p/DeV4FaAkxOn/"
+    "source_url": "https://www.instagram.com/p/DeV4FaAkxOn/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/09/Dong-Den-768x960.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/09/Dong-Den-768x960.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_berry_fruit_vanilla__2_1__1__2d14bf785c8a4f07ac49acdadd46935e.png",
+      "https://phela.vn/wp-content/uploads/2024/02/428611972_790203403130055_7542885982223846096_n-768x432.jpg"
+    ]
   },
   {
     "id": 62,
@@ -2263,7 +2629,13 @@
       "Matcha Latte"
     ],
     "short_summary": "Nằm trong ngõ Hàng Bún đậm vibe Hà Nội với 2 tầng rộng rãi và mặt tiền ngồi ngắm ngõ cực chill.",
-    "source_url": "https://www.instagram.com/p/DX3TgRMnG3t/"
+    "source_url": "https://www.instagram.com/p/DX3TgRMnG3t/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2022/10/web-768x1152.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2022/10/web-768x1152.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_pink_guava_1_b8429768a2a54c4e90cfd075438025d3.png",
+      "https://phela.vn/wp-content/uploads/2022/07/DSC07276-1-768x1152.jpg"
+    ]
   },
   {
     "id": 63,
@@ -2299,7 +2671,13 @@
       "Cheesecake Brownie"
     ],
     "short_summary": "Quán ngõ nhỏ nhìn ra cây khế và nhà cổ Hà Nội; ly đồ uống lớn đầy đặn, Cold Brew Chanh Vàng rất ngon.",
-    "source_url": "https://www.instagram.com/p/DbALZa5k0tF/"
+    "source_url": "https://www.instagram.com/p/DbALZa5k0tF/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/05/photo_2024-06-06_14-24-40-768x768.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/05/photo_2024-06-06_14-24-40-768x768.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_burnt_caramel_signature_1_91c29e98b03b4d3cbcb80989abb1eb5e.png",
+      "https://phela.vn/wp-content/uploads/2024/01/418728317_763563025794093_2020902672999529720_n-768x960.jpg"
+    ]
   },
   {
     "id": 64,
@@ -2335,7 +2713,13 @@
       "Espresso"
     ],
     "short_summary": "Ẩn sâu trong ngõ phố Lý Nam Đế yên ả; quầy bar phối màu ấn tượng và món Americano Lemonade cân bằng tuyệt vời.",
-    "source_url": "https://www.instagram.com/p/DYYxmK3nMgY/"
+    "source_url": "https://www.instagram.com/p/DYYxmK3nMgY/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/02/428611972_790203403130055_7542885982223846096_n-768x432.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/02/428611972_790203403130055_7542885982223846096_n-768x432.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_tropical_coconut_1_91def2d7c5b04a9da2d5217183ed2b51.png",
+      "https://phela.vn/wp-content/uploads/2023/12/415382255_756015816548814_3288373788915830475_n-768x960.jpg"
+    ]
   },
   {
     "id": 65,
@@ -2371,7 +2755,13 @@
       "Chocolate Bomb thủ công"
     ],
     "short_summary": "Lối đi nhỏ dẫn vào khoảng sân nhà cổ tĩnh lặng đối lập phố Thuốc Bắc; Cà phê Muối và Chocolate Bomb cực ngon.",
-    "source_url": "https://www.instagram.com/p/DDi93UtzFdn/"
+    "source_url": "https://www.instagram.com/p/DDi93UtzFdn/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2022/07/DSC07276-1-768x1152.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2022/07/DSC07276-1-768x1152.jpg",
+      "https://laviet.coffee/wp-content/uploads/2019/05/Prenn-23-768x768.png",
+      "https://phela.vn/wp-content/uploads/2023/12/411286095_747941457356250_3785606010684648913_n-1-768x512.jpg"
+    ]
   },
   {
     "id": 66,
@@ -2406,7 +2796,13 @@
       "Cà phê pha máy"
     ],
     "short_summary": "Quán gỗ 2 tầng ấm cúng trên phố Nguyễn Tri Phương yên tĩnh, có kệ cốc Snoopy cho khách tự chọn.",
-    "source_url": "https://www.instagram.com/p/DTzPsRsExqg/"
+    "source_url": "https://www.instagram.com/p/DTzPsRsExqg/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2024/01/418728317_763563025794093_2020902672999529720_n-768x960.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2024/01/418728317_763563025794093_2020902672999529720_n-768x960.jpg",
+      "https://laviet.coffee/wp-content/uploads/2018/10/Set_Product-1024x590.png",
+      "https://phela.vn/wp-content/uploads/2023/07/359445183_661678372649226_3489269845189090080_n-768x960.jpg"
+    ]
   },
   {
     "id": 67,
@@ -2432,7 +2828,7 @@
     "noise_level": "QUIET",
     "drink_score": 9.5,
     "service_score": 9.3,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "HIDDEN_ALLEY",
       "WORK_STUDY",
@@ -2444,7 +2840,13 @@
       "Sữa chua Hy Lạp Cookie Crush"
     ],
     "short_summary": "Quán hidden tầng 2 nhiều ổ điện làm việc; chuyên Cold Brew trái cây êm mượt và Sữa chua Hy Lạp nhà làm.",
-    "source_url": "https://www.instagram.com/p/Da4beHeE9hb/"
+    "source_url": "https://www.instagram.com/p/Da4beHeE9hb/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/12/415382255_756015816548814_3288373788915830475_n-768x960.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/12/415382255_756015816548814_3288373788915830475_n-768x960.jpg",
+      "https://phela.vn/wp-content/uploads/2026/06/Phan-Xi-Pang-Phe-Phin-Dac-San-da-xay-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2023/04/344314237_744318437183232_1084110105646280619_n-768x1024.jpg"
+    ]
   },
   {
     "id": 68,
@@ -2470,7 +2872,7 @@
     "noise_level": "QUIET",
     "drink_score": 9.1,
     "service_score": 9.2,
-    "space_score": 9.0,
+    "space_score": 9,
     "styles": [
       "HIDDEN_ALLEY",
       "WORK_STUDY"
@@ -2481,7 +2883,13 @@
       "Bánh ngọt"
     ],
     "short_summary": "Nằm trong ngõ sâu Đào Tấn mát mẻ, ánh sáng dịu mắt hợp ngồi học/làm việc cùng cà phê pha máy chất lượng.",
-    "source_url": "https://www.instagram.com/p/Da4beHeE9hb/"
+    "source_url": "https://www.instagram.com/p/Da4beHeE9hb/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/12/411286095_747941457356250_3785606010684648913_n-1-768x512.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/12/411286095_747941457356250_3785606010684648913_n-1-768x512.jpg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Cam-Vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2024/09/Dong-Den-768x960.jpg"
+    ]
   },
   {
     "id": 69,
@@ -2517,7 +2925,13 @@
       "Cold Brew Mơ Ta"
     ],
     "short_summary": "Quán cà phê lâu đời tại Hà Nội với diện mạo tối giản Nhật Bản mới, mở từ 6:30 sáng cùng Cold Brew Mơ Ta đáng thử.",
-    "source_url": "https://www.instagram.com/p/DYqySmKkxX3/"
+    "source_url": "https://www.instagram.com/p/DYqySmKkxX3/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/07/359445183_661678372649226_3489269845189090080_n-768x960.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/07/359445183_661678372649226_3489269845189090080_n-768x960.jpg",
+      "https://phela.vn/wp-content/uploads/2026/04/Phe-O-Long-Buoi-Chanh-vang-Moi-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2022/10/web-768x1152.jpg"
+    ]
   },
   {
     "id": 70,
@@ -2553,7 +2967,13 @@
       "Rượu vang buổi tối"
     ],
     "short_summary": "Ban ngày là không gian cà phê làm việc chỉn chu, tối lên đèn thành wine bar; Cà phê Bơ Đậu Phộng ngon bất ngờ.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/04/343423461_675603540995708_5890993508523230399_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/04/343423461_675603540995708_5890993508523230399_n.jpg",
+      "https://phela.vn/wp-content/uploads/2023/05/a%CC%89nh-vuo%CC%82ng-sp-matcha-latte_-768x768.jpg",
+      "https://phela.vn/wp-content/uploads/2026/10/RENO_TAGLINE-Resize-Cover-3-scaled.jpg"
+    ]
   },
   {
     "id": 71,
@@ -2589,7 +3009,13 @@
       "Cheesecake"
     ],
     "short_summary": "Quán nhỏ ấm cúng bên Ngọc Lâm mở cho thú cưng; món Cold Brew Kem Quất ngon đến mức phải xuýt xoa.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1568959257918079/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2023/03/338047329_891396015416262_428359205402613471_n-768x512.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2023/03/338047329_891396015416262_428359205402613471_n-768x512.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cafe_mu_i_dine_in_16c70ff087484425a53a8d32ec5009f1_grande.png",
+      "https://phela.vn/wp-content/uploads/2026/04/DIGITALKV-BST-CA-PHE_Cover-Fb-scaled.jpg"
+    ]
   },
   {
     "id": 72,
@@ -2625,7 +3051,13 @@
       "London Fog nóng"
     ],
     "short_summary": "Cửa nhỏ nhưng bên trong rộng và cực kỳ ấm cúng cho những ngày Hà Nội mưa lạnh; nhiều ổ điện và nhân viên chu đáo.",
-    "source_url": "https://www.instagram.com/p/C-__derP0kt/"
+    "source_url": "https://www.instagram.com/p/C-__derP0kt/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/01/482076471_1049616097188783_7864939632305776209_n.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/01/482076471_1049616097188783_7864939632305776209_n.jpg",
+      "https://cdn.hstatic.net/products/1000383842/tira_4cecbc60381b4eefb091660f062df410_grande.png",
+      "https://phela.vn/wp-content/uploads/2026/02/DIGITALKV-Mong-Mo-SCND_Cover-Fb-scaled.jpg"
+    ]
   },
   {
     "id": 73,
@@ -2660,7 +3092,13 @@
       "Cà phê & Trà"
     ],
     "short_summary": "Tone đỏ rượu ấm cúng với ghế sofa êm ái ngồi đến 00:00 đêm, thực đơn pha chế kết hợp độc đáo.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1567219418092063/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1567219418092063/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/10/RENO_TAGLINE-Resize-Cover-3-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/10/RENO_TAGLINE-Resize-Cover-3-scaled.jpg",
+      "https://cdn.hstatic.net/products/1000383842/cheesse_5f3db8a48747404db3704491ce9644b6_grande.png",
+      "https://phela.vn/wp-content/uploads/2026/10/Digital-Phe-La-Co-Hy_Cover-Fb-scaled.jpg"
+    ]
   },
   {
     "id": 74,
@@ -2696,7 +3134,13 @@
       "Cà phê & Rượu vang"
     ],
     "short_summary": "Mô hình cà phê kết hợp wine bar tại khu biệt thự Nguyễn Văn Lộc với nhiều sofa êm lưng ngồi làm việc.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1472816174199055/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1472816174199055/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/04/DIGITALKV-BST-CA-PHE_Cover-Fb-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/04/DIGITALKV-BST-CA-PHE_Cover-Fb-scaled.jpg",
+      "https://cdn.hstatic.net/files/1000383842/article/qua_chanh_vang_thaiyen_cafe-small_463d282b815e460fbb1e4ea8a38339d9_grande.jpg",
+      "https://phela.vn/wp-content/uploads/2023/04/343423461_675603540995708_5890993508523230399_n.jpg"
+    ]
   },
   {
     "id": 75,
@@ -2735,6 +3179,12 @@
       "Cocktail buổi tối"
     ],
     "short_summary": "Không gian gỗ ấm áp yên tĩnh làm việc ban ngày và biến thành quán cocktail thư giãn khi lên đèn.",
-    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1507832770697395/"
+    "source_url": "https://www.facebook.com/bemycoffee.hn/photos/1507832770697395/",
+    "cover_image_url": "https://phela.vn/wp-content/uploads/2026/02/DIGITALKV-Mong-Mo-SCND_Cover-Fb-scaled.jpg",
+    "gallery_images": [
+      "https://phela.vn/wp-content/uploads/2026/02/DIGITALKV-Mong-Mo-SCND_Cover-Fb-scaled.jpg",
+      "https://cdn.hstatic.net/products/200000247827/bsn_berry_fruit_vanilla__2_1__1__2d14bf785c8a4f07ac49acdadd46935e.png",
+      "https://phela.vn/wp-content/uploads/2023/03/338047329_891396015416262_428359205402613471_n-768x512.jpg"
+    ]
   }
 ]

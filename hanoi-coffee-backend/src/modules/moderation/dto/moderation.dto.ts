@@ -1,3 +1,4 @@
+import { ShopStatus } from '@prisma/client';
 import {
   IsArray,
   IsBoolean,
@@ -7,6 +8,7 @@ import {
   IsString,
   Max,
   Min,
+  IsEnum
 } from 'class-validator';
 
 export class SubmitNewShopDto {
@@ -89,7 +91,92 @@ export class ClaimExistingShopDto {
   proofImages?: string[];
 }
 
+export class UpdateShopInfoRequestDto {
+  @IsOptional()
+  @IsString()
+  openTime?: string;
+
+  @IsOptional()
+  @IsString()
+  closeTime?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  closedDays?: string[]; // e.g., ["TUE", "WED"]
+
+  @IsOptional()
+  @IsNumber()
+  priceMin?: number;
+
+  @IsOptional()
+  @IsNumber()
+  priceMax?: number;
+
+  @IsOptional()
+  @IsString()
+  wifiPassword?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hasCarParking?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isPetFriendly?: boolean;
+
+  @IsOptional()
+  @IsString()
+  parkingInfo?: string;
+
+  @IsOptional()
+  @IsString()
+  ownerAnnouncementMarkdown?: string; // Seasonal announcements, discounts, or owner notes in Markdown
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  signatureDrinks?: string[];
+}
+
 export class AdminApproveRequestDto {
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(10)
+  drinkScore?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(10)
+  serviceScore?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(10)
+  spaceScore?: number;
+
+  @IsOptional()
+  @IsString()
+  editorialMarkdown?: string;
+
+  @IsOptional()
+  @IsString()
+  adminNotes?: string;
+}
+
+export class AdminRejectRequestDto {
+  @IsString()
+  @IsNotEmpty({
+    message: 'Vui lòng nêu rõ lý do từ chối hoặc yêu cầu bổ sung cho chủ quán',
+  })
+  rejectionReason: string;
+}
+
+// Admin directly creates and publishes a coffee shop straight to the map
+export class AdminDirectCreateShopDto extends SubmitNewShopDto {
   @IsNumber()
   @Min(1)
   @Max(10)
@@ -106,21 +193,15 @@ export class AdminApproveRequestDto {
   spaceScore: number;
 
   @IsString()
-  @IsNotEmpty({
-    message:
-      'Bài đánh giá Markdown của Admin không được để trống khi duyệt quán',
-  })
+  @IsNotEmpty({ message: 'Bài đánh giá Markdown không được để trống' })
   editorialMarkdown: string;
-
-  @IsOptional()
-  @IsString()
-  adminNotes?: string;
 }
 
-export class AdminRejectRequestDto {
-  @IsString()
-  @IsNotEmpty({
-    message: 'Vui lòng nêu rõ lý do từ chối hoặc yêu cầu bổ sung cho chủ quán',
+// Quick status toggle for admin (e.g., PUBLISHED, TEMPORARILY_CLOSED, ARCHIVED)
+export class AdminUpdateShopStatusDto {
+  @IsEnum(ShopStatus, {
+    message:
+      'Trạng thái quán phải thuộc: PUBLISHED, TEMPORARILY_CLOSED, ARCHIVED, DRAFT, PENDING_REVIEW',
   })
-  rejectionReason: string;
+  status: ShopStatus;
 }

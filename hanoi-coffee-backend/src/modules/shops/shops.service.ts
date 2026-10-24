@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
-import { NearbyShopsQueryDto } from './dto/nearby-shops.dto.js';
+import {
+  NearbyShopsQueryDto,
+  RecordInteractionDto,
+} from './dto/nearby-shops.dto.js';
 
 export interface NearbyShopRow {
   id: string;
@@ -14,6 +17,7 @@ export interface NearbyShopRow {
   openingHours: string;
   openTime: string;
   closeTime: string;
+  isOpenNow: boolean;
   priceMin: number;
   priceMax: number;
   wifiPassword: string | null;
@@ -39,9 +43,6 @@ export interface NearbyShopRow {
 export class ShopsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * 1. Lấy danh sách 7 nhóm phong cách (Style Tags) kèm số lượng quán đang hoạt động
-   */
   async getAllStyleTags() {
     return this.prisma.styleTag.findMany({
       include: {
@@ -53,21 +54,48 @@ export class ShopsService {
     });
   }
 
-  /**
-   * 2. Quét bản đồ PostGIS theo bán kính & xếp hạng gợi ý (Experience-First Recommendation)
-   */
   async findRecommendedNearbyShops(
     query: NearbyShopsQueryDto,
   ): Promise<NearbyShopRow[]> {
     const radius = query.radiusMeters ?? 3000;
-
-    // Điểm tọa độ GPS hiện tại của User (NHỚ: Kinh độ lng trước, Vĩ độ lat sau!)
     const userPointGeography = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
+
+    // SQL expression to determine if a shop is currently open based on Hanoi local time (Asia/Ho_Chi_Minh).
+    // Handles 24/7 shops, weekly closed days, and overnight business hours (close_time < open_time).
+    const isOpenNowSqlExpr = Prisma.sql`(
+      cs.is_open_24_7 = TRUE
+      OR (
+        NOT (UPPER(TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DY')) = ANY(cs.closed_days))
+        AND (
+          CASE
+            WHEN cs.close_time >= cs.open_time THEN
+              TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') BETWEEN cs.open_time AND cs.close_time
+            ELSE
+              (TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') >= cs.open_time
+               OR TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') <= cs.close_time)
+          END
+        )
+      )
+    )`;
 
     const conditions: Prisma.Sql[] = [
       Prisma.sql`cs.status = 'PUBLISHED'`,
       Prisma.sql`ST_DWithin(cs.location, ${userPointGeography}, ${radius})`,
     ];
+
+    // Comprehensive keyword search: matches against shop name, address, summary, or signature menu items
+    if (query.keyword && query.keyword.trim() !== '') {
+      const searchPattern = `%${query.keyword.trim()}%`;
+      conditions.push(Prisma.sql`(
+        cs.name ILIKE ${searchPattern}
+        OR cs.address_line ILIKE ${searchPattern}
+        OR cs.short_summary ILIKE ${searchPattern}
+        OR EXISTS (
+          SELECT 1 FROM shop_menu_items smi
+          WHERE smi.shop_id = cs.id AND smi.name ILIKE ${searchPattern}
+        )
+      )`);
+    }
 
     if (query.district) {
       conditions.push(Prisma.sql`cs.district = ${query.district}`);
@@ -82,6 +110,9 @@ export class ShopsService {
       conditions.push(
         Prisma.sql`cs.seating_comfort IN ('HIGH_TABLE_WORK', 'ERGONOMIC_SOFA_AND_DESK') AND cs.power_outlets = 'MANY'`,
       );
+    }
+    if (query.openNow === true) {
+      conditions.push(isOpenNowSqlExpr);
     }
     if (query.styleCode) {
       conditions.push(Prisma.sql`EXISTS (
@@ -105,6 +136,7 @@ export class ShopsService {
         cs.opening_hours AS "openingHours",
         cs.open_time AS "openTime",
         cs.close_time AS "closeTime",
+        ${isOpenNowSqlExpr} AS "isOpenNow",
         cs.price_min AS "priceMin",
         cs.price_max AS "priceMax",
         cs.wifi_password AS "wifiPassword",
@@ -120,12 +152,9 @@ export class ShopsService {
         cs.overall_experience_score::float8 AS "experienceScore",
         cs.short_summary AS "shortSummary",
         cs.cover_image_url AS "coverImageUrl",
-        -- Lấy mã phong cách chính và màu sắc Marker để vẽ lên bản đồ React Native
         primary_tag.code AS "primaryStyleCode",
         COALESCE(primary_tag.marker_color, '#6F4E37') AS "markerColor",
-        -- Tính khoảng cách thực tế (mét) và ép sang kiểu số nguyên ::int
         ROUND(ST_Distance(cs.location, ${userPointGeography})::numeric, 0)::int AS "distanceMeters",
-        -- Công thức chấm điểm Gợi Ý (75% Điểm Trải Nghiệm + 25% Ưu tiên khoảng cách gần)
         ROUND((
           (cs.overall_experience_score * 0.75) +
           (EXP(-0.0003 * ST_Distance(cs.location, ${userPointGeography})) * 10 * 0.25)
@@ -147,9 +176,6 @@ export class ShopsService {
     return shops;
   }
 
-  /**
-   * 3. Lấy chi tiết quán & bài đánh giá Markdown khi người dùng bấm vào Marker trên bản đồ
-   */
   async getShopDetailBySlug(slug: string) {
     const shop = await this.prisma.coffeeShop.findUnique({
       where: { slug },
@@ -181,5 +207,134 @@ export class ShopsService {
     }
 
     return shop;
+  }
+
+  // Toggle bookmark: saves or removes a coffee shop from the user's favorites
+  async toggleBookmarkShop(userId: string, shopId: string) {
+    const shop = await this.prisma.coffeeShop.findUnique({
+      where: { id: shopId },
+      select: { id: true, name: true, slug: true },
+    });
+
+    if (!shop) {
+      throw new NotFoundException('Không tìm thấy quán cà phê cần lưu.');
+    }
+
+    const existingBookmark = await this.prisma.userShopInteraction.findFirst({
+      where: {
+        userId,
+        shopId,
+        interactionType: 'BOOKMARK',
+      },
+    });
+
+    if (existingBookmark) {
+      await this.prisma.userShopInteraction.deleteMany({
+        where: {
+          userId,
+          shopId,
+          interactionType: 'BOOKMARK',
+        },
+      });
+      return {
+        bookmarked: false,
+        shopId,
+        shopName: shop.name,
+        message: `Đã bỏ lưu "${shop.name}" khỏi danh sách yêu thích.`,
+      };
+    }
+
+    const created = await this.prisma.userShopInteraction.create({
+      data: {
+        userId,
+        shopId,
+        interactionType: 'BOOKMARK',
+      },
+    });
+
+    return {
+      bookmarked: true,
+      interactionId: created.id.toString(), // Convert BigInt to string for safe JSON serialization
+      shopId,
+      shopName: shop.name,
+      message: `Đã lưu "${shop.name}" vào danh sách yêu thích!`,
+    };
+  }
+
+  // Retrieve all coffee shops bookmarked by the user
+  async getMyBookmarkedShops(userId: string) {
+    const bookmarks = await this.prisma.userShopInteraction.findMany({
+      where: {
+        userId,
+        interactionType: 'BOOKMARK',
+      },
+      include: {
+        shop: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            addressLine: true,
+            district: true,
+            latitude: true,
+            longitude: true,
+            openingHours: true,
+            priceMin: true,
+            priceMax: true,
+            overallExperienceScore: true,
+            shortSummary: true,
+            coverImageUrl: true,
+            tags: {
+              include: { tag: true },
+              orderBy: { isPrimaryStyle: 'desc' },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      count: bookmarks.length,
+      items: bookmarks.map((b) => ({
+        bookmarkId: b.id.toString(), // Convert BigInt to string for safe JSON serialization
+        savedAt: b.createdAt,
+        shop: b.shop,
+      })),
+    };
+  }
+
+  // Record user engagement signals (marker view, reading details, navigation/directions, sharing)
+  async recordUserInteraction(
+    userId: string,
+    shopId: string,
+    dto: RecordInteractionDto,
+  ) {
+    const shop = await this.prisma.coffeeShop.findUnique({
+      where: { id: shopId },
+      select: { id: true },
+    });
+    if (!shop) {
+      throw new NotFoundException('Không tìm thấy quán cà phê.');
+    }
+
+    const interaction = await this.prisma.userShopInteraction.create({
+      data: {
+        userId,
+        shopId,
+        interactionType: dto.interactionType,
+        dwellTimeSec: dto.dwellTimeSec ?? 0,
+        userLat: dto.userLat,
+        userLng: dto.userLng,
+      },
+    });
+
+    return {
+      recorded: true,
+      interactionId: interaction.id.toString(), // Convert BigInt to string for safe JSON serialization
+      interactionType: interaction.interactionType,
+      dwellTimeSec: interaction.dwellTimeSec,
+      createdAt: interaction.createdAt,
+    };
   }
 }

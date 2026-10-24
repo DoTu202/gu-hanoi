@@ -1,13 +1,18 @@
 import {
-  ConflictException,
   Injectable,
+  ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AuthProvider, UserRole } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { LoginDto, RegisterDto } from './dto/auth.dto.js';
+import {
+  RegisterDto,
+  LoginDto,
+  UpdateTasteProfileDto,
+  RefreshTokenDto,
+} from './dto/auth.dto.js';
+import { UserRole, AuthProvider } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
@@ -119,6 +124,105 @@ export class AuthService {
     });
   }
 
+  // Update user taste preferences (quick 10-second onboarding & personalized recommendation signals)
+  async updateMyTasteProfile(userId: string, dto: UpdateTasteProfileDto) {
+    return this.prisma.userTasteProfile.upsert({
+      where: { userId },
+      update: {
+        ...(dto.preferredDistricts !== undefined && {
+          preferredDistricts: dto.preferredDistricts,
+        }),
+        ...(dto.preferredStyles !== undefined && {
+          preferredStyles: dto.preferredStyles,
+        }),
+        ...(dto.favoriteDrinks !== undefined && {
+          favoriteDrinks: dto.favoriteDrinks,
+        }),
+        ...(dto.needsCarParking !== undefined && {
+          needsCarParking: dto.needsCarParking,
+        }),
+        ...(dto.needsWorkTable !== undefined && {
+          needsWorkTable: dto.needsWorkTable,
+        }),
+        ...(dto.needsPetFriendly !== undefined && {
+          needsPetFriendly: dto.needsPetFriendly,
+        }),
+        ...(dto.maxPricePreference !== undefined && {
+          maxPricePreference: dto.maxPricePreference,
+        }),
+      },
+      create: {
+        userId,
+        preferredDistricts: dto.preferredDistricts ?? ['Ba Đình', 'Hoàn Kiếm'],
+        preferredStyles: dto.preferredStyles ?? ['SPECIALTY', 'WORK_STUDY'],
+        favoriteDrinks: dto.favoriteDrinks ?? [],
+        needsCarParking: dto.needsCarParking ?? false,
+        needsWorkTable: dto.needsWorkTable ?? false,
+        needsPetFriendly: dto.needsPetFriendly ?? false,
+        maxPricePreference: dto.maxPricePreference ?? 100000,
+      },
+    });
+  }
+
+  // Issue a new token pair using a valid Refresh Token
+  async refreshTokens(dto: RefreshTokenDto) {
+    try {
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        email: string;
+        role: UserRole;
+      }>(dto.refreshToken, {
+        secret:
+          process.env.JWT_REFRESH_SECRET || 'hanoi_coffee_refresh_secret_2026',
+      });
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+      });
+
+      if (!user || !user.isActive || !user.hashedRefreshToken) {
+        throw new UnauthorizedException(
+          'Phiên đăng nhập đã hết hạn hoặc đã đăng xuất.',
+        );
+      }
+
+      const isRefreshTokenValid = await bcrypt.compare(
+        dto.refreshToken,
+        user.hashedRefreshToken,
+      );
+      if (!isRefreshTokenValid) {
+        throw new UnauthorizedException('Refresh Token không hợp lệ.');
+      }
+
+      const tokens = await this.issueTokens(user.id, user.email, user.role);
+      return {
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          role: user.role,
+        },
+        ...tokens,
+      };
+    } catch {
+      throw new UnauthorizedException(
+        'Refresh Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+      );
+    }
+  }
+
+  // Logout user and invalidate Refresh Token in database
+  async logout(userId: string) {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { hashedRefreshToken: null },
+    });
+    return {
+      success: true,
+      message: 'Đã đăng xuất thành công và hủy hiệu lực Refresh Token.',
+    };
+  }
+
   private async issueTokens(userId: string, email: string, role: UserRole) {
     const payload = { sub: userId, email, role };
 
@@ -126,7 +230,7 @@ export class AuthService {
       this.jwtService.signAsync(payload, {
         secret:
           process.env.JWT_ACCESS_SECRET || 'hanoi_coffee_access_secret_2026',
-        expiresIn: '1d', //1 day for development environment
+        expiresIn: '1d',
       }),
       this.jwtService.signAsync(payload, {
         secret:

@@ -1,0 +1,713 @@
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { ShopsService, NearbyShopRow } from '../shops/shops.service.js';
+import { AskAiAssistantDto, SendDirectMessageDto } from './dto/chat.dto.js';
+import { NearbyShopsQueryDto } from '../shops/dto/nearby-shops.dto.js';
+
+const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
+  {
+    district: 'Hoàn Kiếm',
+    aliases: ['hoàn kiếm', 'hoan kiem', 'phố cổ', 'pho co', 'nhà thờ', 'hồ gươm'],
+  },
+  {
+    district: 'Ba Đình',
+    aliases: ['ba đình', 'ba dinh', 'lăng bác', 'vạn bảo', 'liễu giai'],
+  },
+  {
+    district: 'Tây Hồ',
+    aliases: ['tây hồ', 'tay ho', 'hồ tây', 'ho tay', 'quảng an', 'tô ngọc vân'],
+  },
+  {
+    district: 'Đống Đa',
+    aliases: ['đống đa', 'dong da', 'chùa láng', 'đặng văn ngữ', 'thái hà'],
+  },
+  {
+    district: 'Hai Bà Trưng',
+    aliases: ['hai bà trưng', 'hai ba trung', 'triệu việt vương', 'bùi thị xuân'],
+  },
+  {
+    district: 'Long Biên',
+    aliases: ['long biên', 'long bien', 'ngọc thụy', 'vũ đức thận'],
+  },
+  {
+    district: 'Cầu Giấy',
+    aliases: ['cầu giấy', 'cau giay', 'trần duy hưng', 'nghĩa tân', 'dịch vọng'],
+  },
+  {
+    district: 'Hà Đông',
+    aliases: ['hà đông', 'ha dong', 'văn quán', 'mộ lao'],
+  },
+  {
+    district: 'Hoàng Mai',
+    aliases: ['hoàng mai', 'hoang mai', 'linh đàm', 'định công'],
+  },
+  {
+    district: 'Bắc Từ Liêm',
+    aliases: ['bắc từ liêm', 'bac tu liem', 'ngoại giao đoàn'],
+  },
+];
+
+const STYLE_PATTERNS: Array<{
+  code: string;
+  labelVi: string;
+  keywords: string[];
+}> = [
+  {
+    code: 'MATCHA_TEA',
+    labelVi: 'Ceremonial Matcha & Trà',
+    keywords: ['matcha', 'houjicha', 'kyoto', 'uji', 'trà đạo', 'whisk'],
+  },
+  {
+    code: 'BAKERY_BRUNCH',
+    labelVi: 'Bakery & Brunch',
+    keywords: [
+      'bánh',
+      'croissant',
+      'brunch',
+      'pastry',
+      'tiramisu',
+      'sourdough',
+      'ăn sáng',
+    ],
+  },
+  {
+    code: 'WORK_STUDY',
+    labelVi: 'Workdate & Deadline',
+    keywords: [
+      'làm việc',
+      'lam viec',
+      'deadline',
+      'học bài',
+      'đọc sách',
+      'laptop',
+      'yên tĩnh',
+      'yen tinh',
+      'workdate',
+    ],
+  },
+  {
+    code: 'VILLA_GARDEN',
+    labelVi: 'Biệt Thự & Sân Vườn',
+    keywords: [
+      'biệt thự',
+      'biet thu',
+      'sân vườn',
+      'san vuon',
+      'cây xanh',
+      'thoáng mát',
+      'ngoài trời',
+      'villa',
+    ],
+  },
+  {
+    code: 'HIDDEN_ALLEY',
+    labelVi: 'Hidden Ngõ Nhỏ',
+    keywords: ['ngõ nhỏ', 'hidden', 'ẩn mình', 'khu tập thể', 'vintage', 'núp hẻm'],
+  },
+  {
+    code: 'CAFE_WINE',
+    labelVi: 'Cafe & Wine Bar',
+    keywords: ['wine', 'rượu vang', 'cocktail', 'chill tối', 'hẹn hò tối'],
+  },
+  {
+    code: 'SPECIALTY',
+    labelVi: 'Specialty & Roastery',
+    keywords: [
+      'specialty',
+      'pour over',
+      'cold brew',
+      'arabica',
+      'roastery',
+      'rang xay',
+      'hand brew',
+      'espresso',
+      'ethiopia',
+    ],
+  },
+];
+
+const DRINK_KEYWORD_CANDIDATES = [
+  'cà phê muối',
+  'cà phê trứng',
+  'dirty',
+  'kombucha',
+  'latte',
+  'americano',
+  'bạc xỉu',
+  'phê nâu',
+  'flan',
+  'canelé',
+  'bagel',
+];
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+@Injectable()
+export class ChatService implements OnModuleInit {
+  private readonly logger = new Logger(ChatService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly shopsService: ShopsService,
+  ) {}
+
+  async onModuleInit() {
+    await this.ensureChatTables();
+  }
+
+  private async ensureChatTables() {
+    try {
+      await this.prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS "chat_conversations" (
+          "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+          "user_id" UUID NOT NULL,
+          "shop_id" UUID NOT NULL,
+          "last_message_text" TEXT,
+          "last_message_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          "unread_by_user" INTEGER NOT NULL DEFAULT 0,
+          "unread_by_owner" INTEGER NOT NULL DEFAULT 0,
+          "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT "chat_conversations_pkey" PRIMARY KEY ("id"),
+          CONSTRAINT "chat_conversations_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+          CONSTRAINT "chat_conversations_shop_id_fkey" FOREIGN KEY ("shop_id") REFERENCES "coffee_shops"("id") ON DELETE CASCADE ON UPDATE CASCADE
+        );
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE UNIQUE INDEX IF NOT EXISTS "uq_chat_user_shop" ON "chat_conversations"("user_id", "shop_id");
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE INDEX IF NOT EXISTS "idx_chat_conv_user_last" ON "chat_conversations"("user_id", "last_message_at" DESC);
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE INDEX IF NOT EXISTS "idx_chat_conv_shop_last" ON "chat_conversations"("shop_id", "last_message_at" DESC);
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS "chat_messages" (
+          "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+          "conversation_id" UUID NOT NULL,
+          "sender_id" UUID,
+          "sender_role" VARCHAR(30) NOT NULL DEFAULT 'USER',
+          "author_label" VARCHAR(150) NOT NULL,
+          "content" TEXT NOT NULL,
+          "is_read" BOOLEAN NOT NULL DEFAULT false,
+          "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT "chat_messages_pkey" PRIMARY KEY ("id"),
+          CONSTRAINT "chat_messages_conversation_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "chat_conversations"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+          CONSTRAINT "chat_messages_sender_id_fkey" FOREIGN KEY ("sender_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE
+        );
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE INDEX IF NOT EXISTS "idx_chat_msg_conv_time" ON "chat_messages"("conversation_id", "created_at" ASC);
+      `);
+    } catch (err) {
+      this.logger.warn(
+        `Không thể tự động kiểm tra bảng chat_conversations/chat_messages: ${String(err)}`,
+      );
+    }
+  }
+
+  async askAiAssistant(dto: AskAiAssistantDto) {
+    const rawPrompt = dto.prompt.trim();
+    const lower = rawPrompt.toLowerCase();
+
+    const query: NearbyShopsQueryDto = {
+      lat: dto.lat ?? 21.0285,
+      lng: dto.lng ?? 105.8542,
+      radiusMeters: dto.radiusMeters ?? 15000,
+    };
+
+    const detectedCriteria: string[] = [];
+
+    // 1. Detect District
+    for (const d of DISTRICT_PATTERNS) {
+      if (d.aliases.some((alias) => lower.includes(alias))) {
+        query.district = d.district;
+        detectedCriteria.push(`Quận ${d.district}`);
+        break;
+      }
+    }
+
+    // 2. Detect Amenities
+    if (
+      lower.includes('ô tô') ||
+      lower.includes('oto') ||
+      lower.includes('xe hơi') ||
+      lower.includes('đỗ xe')
+    ) {
+      query.hasCarParking = true;
+      detectedCriteria.push('Có chỗ đỗ ô tô');
+    }
+
+    if (
+      lower.includes('bàn cao') ||
+      lower.includes('ổ điện') ||
+      lower.includes('o dien') ||
+      lower.includes('laptop') ||
+      lower.includes('làm việc') ||
+      lower.includes('lam viec') ||
+      lower.includes('deadline')
+    ) {
+      query.needsWorkTable = true;
+      detectedCriteria.push('Bàn làm việc & Nhiều ổ điện');
+    }
+
+    if (
+      lower.includes('pet') ||
+      lower.includes('thú cưng') ||
+      lower.includes('chó') ||
+      lower.includes('mèo')
+    ) {
+      query.isPetFriendly = true;
+      detectedCriteria.push('Pet-friendly');
+    }
+
+    if (
+      lower.includes('đang mở') ||
+      lower.includes('mở cửa') ||
+      lower.includes('giờ này')
+    ) {
+      query.openNow = true;
+      detectedCriteria.push('Đang mở cửa');
+    }
+
+    // 3. Detect Style Tag
+    for (const st of STYLE_PATTERNS) {
+      if (st.keywords.some((kw) => lower.includes(kw))) {
+        query.styleCode = st.code;
+        detectedCriteria.push(st.labelVi);
+        break;
+      }
+    }
+
+    // 4. Detect Drink Keyword
+    for (const drinkKw of DRINK_KEYWORD_CANDIDATES) {
+      if (lower.includes(drinkKw)) {
+        query.keyword = drinkKw;
+        detectedCriteria.push(`Món: ${drinkKw}`);
+        break;
+      }
+    }
+
+    let matchedShops: NearbyShopRow[] =
+      await this.shopsService.findRecommendedNearbyShops(query);
+    let usedRelaxedFallback = false;
+
+    // Fallback: relax strict filters step-by-step if 0 results
+    if (matchedShops.length === 0 && query.keyword) {
+      const relaxed = { ...query, keyword: undefined };
+      matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
+      usedRelaxedFallback = true;
+    }
+    if (matchedShops.length === 0 && query.needsWorkTable && query.styleCode) {
+      const relaxed = { ...query, styleCode: undefined };
+      matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
+      usedRelaxedFallback = true;
+    }
+    if (matchedShops.length === 0 && query.district) {
+      const relaxed = { ...query, district: undefined };
+      matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
+      usedRelaxedFallback = true;
+    }
+
+    const topShops = matchedShops.slice(0, 4);
+
+    let replyText: string;
+    if (topShops.length === 0) {
+      replyText =
+        'Mình chưa tìm thấy quán khớp hoàn toàn với tất cả tiêu chí này. Bạn thử giảm bớt một điều kiện lọc (như đỗ ô tô hoặc quận cụ thể) để mình gợi ý thêm nhé!';
+    } else {
+      const criteriaSummary =
+        detectedCriteria.length > 0
+          ? `theo tiêu chí [${detectedCriteria.join(' • ')}]`
+          : 'dựa trên điểm Trải nghiệm & khoảng cách gần bạn nhất';
+      const top1 = topShops[0];
+      const relaxNotice = usedRelaxedFallback
+        ? ' (mình đã mở rộng nhẹ phạm vi lọc để chọn được quán chất lượng nhất cho bạn)'
+        : '';
+
+      replyText =
+        `Mình tìm thấy ${matchedShops.length} quán phù hợp ${criteriaSummary}${relaxNotice}. ` +
+        `Nổi bật nhất là **${top1.name}** (${top1.addressLine}, ${top1.district}) với điểm tổng ${top1.experienceScore}/10 ` +
+        `(Đồ uống ${top1.drinkScore} • Phục vụ ${top1.serviceScore} • Không gian ${top1.spaceScore}). Dưới đây là ${topShops.length} lựa chọn hàng đầu:`;
+    }
+
+    return {
+      prompt: rawPrompt,
+      detectedCriteria,
+      totalMatched: matchedShops.length,
+      replyText,
+      shops: topShops,
+    };
+  }
+
+  private async resolveShopByIdOrSlug(shopIdOrSlug: string) {
+    const isUuid = UUID_REGEX.test(shopIdOrSlug);
+    const shop = await this.prisma.coffeeShop.findFirst({
+      where: isUuid
+        ? { id: shopIdOrSlug, status: 'PUBLISHED' }
+        : { slug: shopIdOrSlug, status: 'PUBLISHED' },
+      include: {
+        tags: {
+          include: { tag: true },
+          orderBy: { isPrimaryStyle: 'desc' },
+        },
+        menuItems: {
+          orderBy: { isMustTry: 'desc' },
+          take: 5,
+        },
+      },
+    });
+
+    if (!shop) {
+      throw new NotFoundException(
+        `Không tìm thấy quán cà phê "${shopIdOrSlug}".`,
+      );
+    }
+    return shop;
+  }
+
+  private buildInitialShopGreeting(shop: {
+    name: string;
+    addressLine: string;
+    district: string;
+    openingHours: string;
+    shortSummary: string;
+    menuItems?: Array<{ name: string }>;
+  }): string {
+    const signatureNames = (shop.menuItems || [])
+      .slice(0, 2)
+      .map((m) => m.name)
+      .join(' & ');
+    const menuLine = signatureNames
+      ? ` Hôm nay quán đang có món signature **${signatureNames}** rất được yêu thích.`
+      : '';
+    return (
+      `Chào bạn! Mình là đại diện **${shop.name}** (${shop.addressLine}, Quận ${shop.district} • Mở cửa ${shop.openingHours}).` +
+      `${menuLine} Bạn cần hỏi chỗ đỗ xe, giữ bàn, ổ điện làm việc hay menu cứ nhắn quán nhé!`
+    );
+  }
+
+  private buildSmartOwnerReply(
+    userContent: string,
+    shop: {
+      name: string;
+      addressLine: string;
+      district: string;
+      alleyDirectionsNote: string | null;
+      openingHours: string;
+      priceMin: number;
+      priceMax: number;
+      wifiPassword: string | null;
+      wifiQuality: string;
+      hasCarParking: boolean;
+      parkingInfo: string | null;
+      isPetFriendly: boolean;
+      seatingComfort: string;
+      powerOutlets: string;
+      menuItems?: Array<{ name: string; price: number | null }>;
+    },
+  ): string {
+    const lower = userContent.toLowerCase();
+
+    if (
+      lower.includes('đỗ xe') ||
+      lower.includes('ô tô') ||
+      lower.includes('oto') ||
+      lower.includes('xe máy') ||
+      lower.includes('gửi xe')
+    ) {
+      const carStatus = shop.hasCarParking
+        ? 'Quán **có chỗ đỗ ô tô** thuận tiện'
+        : 'Hiện khu vực trước quán ưu tiên đỗ xe máy (ô tô nên gửi bãi lân cận)';
+      const detail = shop.parkingInfo
+        ? ` Chi tiết: ${shop.parkingInfo}.`
+        : '';
+      const alley = shop.alleyDirectionsNote
+        ? ` Chỉ dẫn đường vào: ${shop.alleyDirectionsNote}.`
+        : '';
+      return `Dạ về chỗ gửi xe tại **${shop.name}** (${shop.addressLine}): ${carStatus}.${detail}${alley}`;
+    }
+
+    if (
+      lower.includes('wifi') ||
+      lower.includes('làm việc') ||
+      lower.includes('ổ điện') ||
+      lower.includes('laptop') ||
+      lower.includes('bàn')
+    ) {
+      const wifiPass = shop.wifiPassword || 'Free tại quầy';
+      const outletText =
+        shop.powerOutlets === 'MANY'
+          ? 'rất nhiều ổ điện ở hầu hết các bàn'
+          : shop.powerOutlets === 'MEDIUM'
+            ? 'có ổ điện ở khu vực bàn dài & góc tường'
+            : 'số lượng ổ điện vừa phải';
+      return (
+        `Dạ tại **${shop.name}** có không gian ngồi làm việc thoải mái, ${outletText}. ` +
+        `Mật khẩu Wifi của quán là \`${wifiPass}\` (chất lượng kết nối: ${shop.wifiQuality}). Bạn mang laptop qua ngồi làm việc yên tâm nhé!`
+      );
+    }
+
+    if (
+      lower.includes('mấy giờ') ||
+      lower.includes('giờ mở') ||
+      lower.includes('đóng cửa') ||
+      lower.includes('mở cửa') ||
+      lower.includes('tối nay')
+    ) {
+      return (
+        `Dạ khung giờ hoạt động hàng ngày của **${shop.name}** là **${shop.openingHours}** ạ. ` +
+        `Hiện tại bàn trong nhà và khu vực quầy bar tại ${shop.addressLine}, ${shop.district} vẫn còn chỗ đẹp, mời bạn ghé chơi nhé!`
+      );
+    }
+
+    if (
+      lower.includes('menu') ||
+      lower.includes('món') ||
+      lower.includes('giá') ||
+      lower.includes('uống gì') ||
+      lower.includes('ngon')
+    ) {
+      const items = (shop.menuItems || [])
+        .map((m) =>
+          m.price
+            ? `${m.name} (${Math.round(m.price / 1000)}k)`
+            : m.name,
+        )
+        .join(', ');
+      const priceRange = `${Math.round(shop.priceMin / 1000)}k – ${Math.round(shop.priceMax / 1000)}k`;
+      return (
+        `Dạ mức giá đồ uống tại **${shop.name}** dao động từ **${priceRange}**. ` +
+        (items
+          ? `Các món Signature bạn nhất định nên thử là: **${items}**. `
+          : '') +
+        `Bạn thích vị đậm đà, thanh mát hay béo ngậy để barista tư vấn kỹ hơn ạ?`
+      );
+    }
+
+    if (
+      lower.includes('pet') ||
+      lower.includes('thú cưng') ||
+      lower.includes('chó') ||
+      lower.includes('mèo')
+    ) {
+      return shop.isPetFriendly
+        ? `Dạ **${shop.name}** hoàn toàn **Pet-friendly** ạ! Bạn có thể dẫn các bé thú cưng qua chơi cùng thoải mái nhé.`
+        : `Dạ hiện không gian trong nhà của **${shop.name}** khá ấm cúng nên hạn chế thú cưng, mong bạn thông cảm giúp quán nhé ạ!`;
+    }
+
+    return (
+      `Dạ cảm ơn bạn đã nhắn cho **${shop.name}** (${shop.addressLine}, ${shop.district})! ` +
+      `Quán mở cửa khung giờ **${shop.openingHours}**, giá từ ${Math.round(shop.priceMin / 1000)}k–${Math.round(shop.priceMax / 1000)}k. ` +
+      `Quán đã ghi nhận lời nhắn của bạn, khi tới quán bạn cứ báo nhân viên tại quầy để được hỗ trợ chu đáo nhất nhé!`
+    );
+  }
+
+  async getUserConversations(userId: string) {
+    let conversations = await this.prisma.chatConversation.findMany({
+      where: { userId },
+      include: {
+        shop: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            addressLine: true,
+            district: true,
+            openingHours: true,
+            coverImageUrl: true,
+            hasCarParking: true,
+            wifiPassword: true,
+            tags: {
+              include: { tag: true },
+              orderBy: { isPrimaryStyle: 'desc' },
+              take: 1,
+            },
+          },
+        },
+      },
+      orderBy: { lastMessageAt: 'desc' },
+    });
+
+    // Seed initial conversations for a new user so Direct Chat has popular shops ready
+    if (conversations.length === 0) {
+      const starterSlugs = [
+        'nomi-coffee-bar-vu-duc-than',
+        'dong-dong-ngo-van-so',
+        'gain-hanoi-phu-doan',
+      ];
+      for (const slug of starterSlugs) {
+        try {
+          await this.getOrCreateConversation(userId, slug);
+        } catch {
+          // Ignore if a starter slug is missing
+        }
+      }
+
+      conversations = await this.prisma.chatConversation.findMany({
+        where: { userId },
+        include: {
+          shop: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              addressLine: true,
+              district: true,
+              openingHours: true,
+              coverImageUrl: true,
+              hasCarParking: true,
+              wifiPassword: true,
+              tags: {
+                include: { tag: true },
+                orderBy: { isPrimaryStyle: 'desc' },
+                take: 1,
+              },
+            },
+          },
+        },
+        orderBy: { lastMessageAt: 'desc' },
+      });
+    }
+
+    return {
+      count: conversations.length,
+      items: conversations.map((c) => ({
+        conversationId: c.id,
+        lastMessageText: c.lastMessageText,
+        lastMessageAt: c.lastMessageAt,
+        unreadByUser: c.unreadByUser,
+        shop: {
+          id: c.shop.id,
+          name: c.shop.name,
+          slug: c.shop.slug,
+          addressLine: c.shop.addressLine,
+          district: c.shop.district,
+          openingHours: c.shop.openingHours,
+          coverImageUrl: c.shop.coverImageUrl,
+          hasCarParking: c.shop.hasCarParking,
+          wifiPassword: c.shop.wifiPassword,
+          primaryStyleCode: c.shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
+        },
+      })),
+    };
+  }
+
+  async getOrCreateConversation(userId: string, shopIdOrSlug: string) {
+    const shop = await this.resolveShopByIdOrSlug(shopIdOrSlug);
+
+    let conversation = await this.prisma.chatConversation.findUnique({
+      where: {
+        uq_chat_user_shop: {
+          userId,
+          shopId: shop.id,
+        },
+      },
+      include: {
+        messages: {
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    if (!conversation) {
+      const greeting = this.buildInitialShopGreeting(shop);
+      conversation = await this.prisma.chatConversation.create({
+        data: {
+          userId,
+          shopId: shop.id,
+          lastMessageText: greeting,
+          lastMessageAt: new Date(),
+          messages: {
+            create: {
+              senderRole: 'SHOP_OWNER',
+              authorLabel: `${shop.name} (Chủ quán)`,
+              content: greeting,
+              isRead: true,
+            },
+          },
+        },
+        include: {
+          messages: {
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      });
+    } else if (conversation.unreadByUser > 0) {
+      await this.prisma.chatConversation.update({
+        where: { id: conversation.id },
+        data: { unreadByUser: 0 },
+      });
+    }
+
+    return {
+      conversationId: conversation.id,
+      shop: {
+        id: shop.id,
+        name: shop.name,
+        slug: shop.slug,
+        addressLine: shop.addressLine,
+        district: shop.district,
+        openingHours: shop.openingHours,
+        coverImageUrl: shop.coverImageUrl,
+        wifiPassword: shop.wifiPassword,
+        hasCarParking: shop.hasCarParking,
+        primaryStyleCode: shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
+      },
+      messages: conversation.messages,
+    };
+  }
+
+  async sendDirectMessage(
+    userId: string,
+    shopIdOrSlug: string,
+    dto: SendDirectMessageDto,
+  ) {
+    const shop = await this.resolveShopByIdOrSlug(shopIdOrSlug);
+    const convData = await this.getOrCreateConversation(userId, shop.id);
+
+    const userContent = dto.content.trim();
+    const userMessage = await this.prisma.chatMessage.create({
+      data: {
+        conversationId: convData.conversationId,
+        senderId: userId,
+        senderRole: 'USER',
+        authorLabel: 'Bạn',
+        content: userContent,
+        isRead: true,
+      },
+    });
+
+    const ownerReplyText = this.buildSmartOwnerReply(userContent, shop);
+    const ownerReply = await this.prisma.chatMessage.create({
+      data: {
+        conversationId: convData.conversationId,
+        senderRole: 'SHOP_OWNER',
+        authorLabel: `${shop.name} (Chủ quán)`,
+        content: ownerReplyText,
+        isRead: true,
+      },
+    });
+
+    await this.prisma.chatConversation.update({
+      where: { id: convData.conversationId },
+      data: {
+        lastMessageText: ownerReplyText,
+        lastMessageAt: new Date(),
+      },
+    });
+
+    return {
+      conversationId: convData.conversationId,
+      userMessage,
+      ownerReply,
+    };
+  }
+}
