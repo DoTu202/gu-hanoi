@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import {
   FlatList,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS } from "../../theme/theme";
+import { getShopCoverImage } from "../../theme/shopImages";
 
 export const SavedScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -67,6 +69,21 @@ export const SavedScreen: React.FC = () => {
           }
           renderItem={({ item }) => (
             <View style={styles.savedCard}>
+              <Image
+                source={{
+                  uri: getShopCoverImage(
+                    item.shop.slug,
+                    item.shop.coverImageUrl,
+                  ),
+                }}
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 12,
+                  backgroundColor: COLORS.subtle,
+                }}
+                resizeMode="cover"
+              />
               <View style={{ flex: 1 }}>
                 <View style={styles.shopTitleRow}>
                   <Text

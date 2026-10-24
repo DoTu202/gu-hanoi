@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,7 @@ import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS, getStyleMeta, STYLE_TAGS_META } from "../../theme/theme";
+import { getShopCoverImage } from "../../theme/shopImages";
 import { NearbyShopItem, NearbyShopsResponse } from "../../types/api.types";
 
 const DEFAULT_HANOI_CENTER = { lat: 21.0285, lng: 105.8542 };
@@ -72,6 +74,11 @@ export const HomeScreen: React.FC = () => {
     const isSaved = bookmarkedShopIds.includes(item.id);
     const styleMeta = getStyleMeta(item.primaryStyleCode);
     const distKm = (item.distanceMeters / 1000).toFixed(1);
+    const coverUri = getShopCoverImage(
+      item.slug,
+      item.coverImageUrl,
+      item.primaryStyleCode,
+    );
 
     return (
       <View
@@ -80,12 +87,26 @@ export const HomeScreen: React.FC = () => {
           {
             flex: isTablet ? 0.5 : 1,
             marginHorizontal: isTablet ? 6 : 0,
-            padding: rs(14),
+            padding: rs(12),
           },
         ]}
       >
-        <View style={styles.cardTopRow}>
-          <View style={{ flex: 1 }}>
+        <TouchableOpacity
+          activeOpacity={0.9}
+          style={styles.cardCoverWrapper}
+          onPress={() =>
+            navigation.navigate("ShopDetail", {
+              slug: item.slug,
+              shopId: item.id,
+            })
+          }
+        >
+          <Image
+            source={{ uri: coverUri }}
+            style={styles.cardCoverImg}
+            resizeMode="cover"
+          />
+          <View style={styles.cardCoverOverlayTop}>
             <View style={styles.badgeRow}>
               <View
                 style={[
@@ -106,7 +127,11 @@ export const HomeScreen: React.FC = () => {
               <View
                 style={[
                   styles.openBadge,
-                  { backgroundColor: item.isOpenNow ? "#D1FAE5" : "#FEE2E2" },
+                  {
+                    backgroundColor: item.isOpenNow
+                      ? "rgba(209, 250, 229, 0.95)"
+                      : "rgba(254, 226, 226, 0.95)",
+                  },
                 ]}
               >
                 <Ionicons
@@ -128,6 +153,21 @@ export const HomeScreen: React.FC = () => {
               </View>
             </View>
 
+            <TouchableOpacity
+              style={styles.heartBtn}
+              onPress={() => toggleBookmark(item.id)}
+            >
+              <Ionicons
+                name={isSaved ? "heart" : "heart-outline"}
+                size={rf(19)}
+                color={isSaved ? COLORS.danger : COLORS.textMain}
+              />
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.cardTopRow}>
+          <View style={{ flex: 1 }}>
             <Text
               style={[styles.shopName, { fontSize: rf(16) }]}
               numberOfLines={1}
@@ -148,17 +188,6 @@ export const HomeScreen: React.FC = () => {
               </Text>
             </View>
           </View>
-
-          <TouchableOpacity
-            style={styles.heartBtn}
-            onPress={() => toggleBookmark(item.id)}
-          >
-            <Ionicons
-              name={isSaved ? "heart" : "heart-outline"}
-              size={rf(20)}
-              color={isSaved ? COLORS.danger : COLORS.textMuted}
-            />
-          </TouchableOpacity>
         </View>
 
         <Text
@@ -271,7 +300,7 @@ export const HomeScreen: React.FC = () => {
                     color={COLORS.accent}
                   />
                   <Text style={[styles.greetingSub, { fontSize: rf(12) }]}>
-                    Khám phá Cà phê Hà Nội • Xin chào {user?.fullName || "bạn"}
+                    Gu Hà Nội • Xin chào {user?.fullName || "bạn"}
                   </Text>
                 </View>
                 <Text style={[styles.greetingTitle, { fontSize: rf(20) }]}>
@@ -348,7 +377,7 @@ export const HomeScreen: React.FC = () => {
 
             <View>
               <Text style={[styles.sectionTitle, { fontSize: rf(13) }]}>
-                7 PHONG CÁCH ĐẶC TRƯNG (@BEMYCOFFEE.HN)
+                7 PHONG CÁCH ĐẶC TRƯNG
               </Text>
               <ScrollView
                 horizontal
@@ -652,6 +681,27 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     gap: 10,
   },
+  cardCoverWrapper: {
+    width: "100%",
+    height: 158,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: COLORS.subtle,
+    position: "relative",
+  },
+  cardCoverImg: {
+    width: "100%",
+    height: "100%",
+  },
+  cardCoverOverlayTop: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    right: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   cardTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -662,14 +712,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginBottom: 4,
   },
   scoreBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
   },
   scoreBadgeText: {
@@ -682,7 +731,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
   },
   shopName: {
@@ -700,10 +749,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heartBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: COLORS.subtle,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
     alignItems: "center",
     justifyContent: "center",
   },

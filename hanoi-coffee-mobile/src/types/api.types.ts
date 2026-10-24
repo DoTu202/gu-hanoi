@@ -82,6 +82,7 @@ export interface ShopMenuItem {
   price: number;
   description?: string | null;
   isMustTry: boolean;
+  imageUrl?: string | null;
 }
 
 export interface ExperienceReviewItem {
@@ -135,6 +136,8 @@ export interface ShopDetailData {
   editorialMarkdown: string;
   ownerAnnouncementMarkdown?: string | null;
   sourceReferenceUrl?: string | null;
+  coverImageUrl?: string | null;
+  galleryImages?: string[];
   menuItems: ShopMenuItem[];
   tags: {
     isPrimaryStyle: boolean;
@@ -164,5 +167,53 @@ export interface BookmarkedShopEntry {
     priceMax: number;
     overallExperienceScore: number;
     shortSummary: string;
+    coverImageUrl?: string | null;
   };
 }
+
+export interface AiAssistantResponse {
+  prompt: string;
+  detectedCriteria: string[];
+  totalMatched: number;
+  replyText: string;
+  shops: NearbyShopItem[];
+}
+
+export interface ChatShopSummary {
+  id: string;
+  name: string;
+  slug: string;
+  addressLine: string;
+  district: string;
+  openingHours: string;
+  coverImageUrl?: string | null;
+  hasCarParking?: boolean;
+  wifiPassword?: string | null;
+  primaryStyleCode?: string | null;
+}
+
+export interface ChatConversationItem {
+  conversationId: string;
+  lastMessageText?: string | null;
+  lastMessageAt: string;
+  unreadByUser: number;
+  shop: ChatShopSummary;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  conversationId: string;
+  senderId?: string | null;
+  senderRole: "USER" | "SHOP_OWNER" | "AUTO_ASSISTANT";
+  authorLabel: string;
+  content: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface ChatConversationDetailResponse {
+  conversationId: string;
+  shop: ChatShopSummary;
+  messages: ChatMessageItem[];
+}
+

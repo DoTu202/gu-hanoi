@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  ImageBackground,
+  Linking,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,6 +24,10 @@ import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS } from "../../theme/theme";
+import {
+  getShopCoverImage,
+  getShopGalleryImages,
+} from "../../theme/shopImages";
 import { ShopDetailData } from "../../types/api.types";
 
 export const ShopDetailScreen: React.FC = () => {
@@ -72,6 +80,53 @@ export const ShopDetailScreen: React.FC = () => {
       "Đã sao chép Pass Wifi",
       `Mật khẩu "${pass}" đã được lưu vào bộ nhớ tạm.`,
     );
+  };
+
+  const handleOpenDirections = () => {
+    if (!shop) return;
+    apiClient
+      .post(`/shops/${shop.id}/interactions`, {
+        interactionType: "GET_DIRECTIONS",
+      })
+      .catch(() => {});
+
+    const dest = `${shop.latitude},${shop.longitude}`;
+    const googleAppUrl =
+      Platform.OS === "ios"
+        ? `comgooglemaps://?daddr=${dest}&directionsmode=driving`
+        : `google.navigation:q=${dest}`;
+    const googleWebUrl = `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
+    const encodedName = encodeURIComponent(
+      `${shop.name}, ${shop.addressLine}, ${shop.district}, Hà Nội`,
+    );
+    const appleMapsUrl = `http://maps.apple.com/?daddr=${dest}&q=${encodedName}&dirflg=d`;
+
+    const launchGoogleMaps = async () => {
+      try {
+        const canOpen = await Linking.canOpenURL(googleAppUrl);
+        await Linking.openURL(canOpen ? googleAppUrl : googleWebUrl);
+      } catch {
+        await Linking.openURL(googleWebUrl).catch(() => {});
+      }
+    };
+
+    if (Platform.OS === "ios") {
+      Alert.alert(
+        `Chỉ đường tới ${shop.name}`,
+        `${shop.addressLine}, Quận ${shop.district}`,
+        [
+          { text: "Mở bằng Google Maps", onPress: launchGoogleMaps },
+          {
+            text: "Mở bằng Apple Maps",
+            onPress: () =>
+              Linking.openURL(appleMapsUrl).catch(launchGoogleMaps),
+          },
+          { text: "Huỷ", style: "cancel" },
+        ],
+      );
+    } else {
+      launchGoogleMaps();
+    }
   };
 
   const handleSubmitGpsReview = async () => {
@@ -139,6 +194,18 @@ export const ShopDetailScreen: React.FC = () => {
 
   const isBookmarked = bookmarkedShopIds.includes(shop.id);
   const primaryColor = shop.tags?.[0]?.tag?.markerColor || COLORS.primary;
+  const primaryStyleCode = shop.tags?.[0]?.tag?.code || "SPECIALTY";
+  const coverUri = getShopCoverImage(
+    shop.slug,
+    shop.coverImageUrl,
+    primaryStyleCode,
+  );
+  const galleryList = getShopGalleryImages(
+    shop.slug,
+    shop.galleryImages,
+    shop.coverImageUrl,
+    primaryStyleCode,
+  );
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -157,7 +224,12 @@ export const ShopDetailScreen: React.FC = () => {
             onPress={() =>
               navigation.navigate("UserTabs", {
                 screen: "UserChat",
-                params: { initialSubTab: "DIRECT", targetShopName: shop.name },
+                params: {
+                  initialSubTab: "DIRECT",
+                  targetShopId: shop.id,
+                  targetShopSlug: shop.slug,
+                  targetShopName: shop.name,
+                },
               })
             }
           >
@@ -202,49 +274,108 @@ export const ShopDetailScreen: React.FC = () => {
         }}
       >
         <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
-          <View
-            style={[
-              styles.heroCard,
-              { backgroundColor: primaryColor, padding: rs(18) },
-            ]}
+          <ImageBackground
+            source={{ uri: coverUri }}
+            style={[styles.heroCard, { backgroundColor: primaryColor }]}
+            imageStyle={styles.heroBgImage}
+            resizeMode="cover"
           >
-            <View style={styles.heroTopRow}>
-              <Text style={styles.heroTagBadge}>
-                {shop.tags?.[0]?.tag?.nameVi || "Specialty"} • Quận{" "}
-                {shop.district}
-              </Text>
-              <View style={styles.heroScoreBadge}>
-                <Ionicons name="star" size={12} color="#1C1917" />
-                <Text style={styles.heroScoreText}>
-                  {shop.overallExperienceScore} / 10
+            <View style={[styles.heroOverlay, { padding: rs(18) }]}>
+              <View style={styles.heroTopRow}>
+                <Text style={styles.heroTagBadge}>
+                  {shop.tags?.[0]?.tag?.nameVi || "Specialty"} • Quận{" "}
+                  {shop.district}
+                </Text>
+                <View style={styles.heroScoreBadge}>
+                  <Ionicons name="star" size={12} color="#1C1917" />
+                  <Text style={styles.heroScoreText}>
+                    {shop.overallExperienceScore} / 10
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ marginTop: 48, gap: 4 }}>
+                <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>
+                  {shop.name}
+                </Text>
+                <View style={styles.heroAddrRow}>
+                  <Ionicons
+                    name="location-outline"
+                    size={rf(15)}
+                    color="#F3F4F6"
+                  />
+                  <Text style={[styles.heroAddr, { fontSize: rf(13) }]}>
+                    {shop.addressLine}, Quận {shop.district}, Hà Nội
+                  </Text>
+                </View>
+
+                <View style={styles.heroMetaRow}>
+                  <View style={styles.heroMetaPill}>
+                    <Ionicons
+                      name="time-outline"
+                      size={13}
+                      color={COLORS.white}
+                    />
+                    <Text style={styles.heroMetaText}>{shop.openingHours}</Text>
+                  </View>
+                  <View style={styles.heroMetaPill}>
+                    <Ionicons
+                      name="cash-outline"
+                      size={13}
+                      color={COLORS.white}
+                    />
+                    <Text style={styles.heroMetaText}>
+                      {(shop.priceMin / 1000).toFixed(0)}k -{" "}
+                      {(shop.priceMax / 1000).toFixed(0)}k
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.heroMetaPill,
+                      { backgroundColor: COLORS.accent },
+                    ]}
+                    onPress={handleOpenDirections}
+                  >
+                    <Ionicons
+                      name="navigate-outline"
+                      size={13}
+                      color={COLORS.white}
+                    />
+                    <Text style={styles.heroMetaText}>Chỉ đường</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </ImageBackground>
+
+          {galleryList.length > 0 && (
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionTitleIconRow}>
+                <Ionicons
+                  name="images-outline"
+                  size={16}
+                  color={COLORS.primary}
+                />
+                <Text style={styles.sectionHeader}>
+                  HÌNH ẢNH KHÔNG GIAN & ĐỒ UỐNG ({galleryList.length})
                 </Text>
               </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.galleryScrollRow}
+              >
+                {galleryList.map((imgUrl, idx) => (
+                  <Image
+                    key={`${shop.id}-img-${idx}`}
+                    source={{ uri: imgUrl }}
+                    style={styles.galleryThumb}
+                    resizeMode="cover"
+                  />
+                ))}
+              </ScrollView>
             </View>
-
-            <Text style={[styles.heroTitle, { fontSize: rf(22) }]}>
-              {shop.name}
-            </Text>
-            <View style={styles.heroAddrRow}>
-              <Ionicons name="location-outline" size={rf(15)} color="#F3F4F6" />
-              <Text style={[styles.heroAddr, { fontSize: rf(13) }]}>
-                {shop.addressLine}, Quận {shop.district}, Hà Nội
-              </Text>
-            </View>
-
-            <View style={styles.heroMetaRow}>
-              <View style={styles.heroMetaPill}>
-                <Ionicons name="time-outline" size={13} color={COLORS.white} />
-                <Text style={styles.heroMetaText}>{shop.openingHours}</Text>
-              </View>
-              <View style={styles.heroMetaPill}>
-                <Ionicons name="cash-outline" size={13} color={COLORS.white} />
-                <Text style={styles.heroMetaText}>
-                  {(shop.priceMin / 1000).toFixed(0)}k -{" "}
-                  {(shop.priceMax / 1000).toFixed(0)}k
-                </Text>
-              </View>
-            </View>
-          </View>
+          )}
 
           {shop.ownerAnnouncementMarkdown ? (
             <View style={styles.announcementCard}>
@@ -420,7 +551,7 @@ export const ShopDetailScreen: React.FC = () => {
                 color={COLORS.primary}
               />
               <Text style={styles.sectionHeader}>
-                BÀI ĐÁNH GIÁ CURATED MARKDOWN (@BEMYCOFFEE.HN)
+                BÀI ĐÁNH GIÁ
               </Text>
             </View>
             <Markdown
@@ -625,7 +756,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  heroCard: { borderRadius: 22, gap: 6 },
+  heroCard: {
+    borderRadius: 22,
+    overflow: "hidden",
+  },
+  heroBgImage: {
+    borderRadius: 22,
+  },
+  heroOverlay: {
+    backgroundColor: "rgba(28, 18, 12, 0.54)",
+    justifyContent: "space-between",
+  },
   heroTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -635,7 +776,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 11,
     fontWeight: "700",
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: "rgba(0,0,0,0.42)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -658,10 +799,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(0,0,0,0.28)",
+    backgroundColor: "rgba(0,0,0,0.42)",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
+  },
+  galleryScrollRow: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  galleryThumb: {
+    width: 210,
+    height: 140,
+    borderRadius: 14,
+    backgroundColor: COLORS.subtle,
   },
   heroMetaText: { color: COLORS.white, fontSize: 11, fontWeight: "600" },
   announcementCard: {

@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,77 +13,181 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import * as Location from "expo-location";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { apiClient } from "../../api/client";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS } from "../../theme/theme";
-import { NearbyShopItem, NearbyShopsResponse } from "../../types/api.types";
+import { getShopCoverImage } from "../../theme/shopImages";
+import {
+  AiAssistantResponse,
+  ChatConversationDetailResponse,
+  ChatConversationItem,
+  ChatMessageItem,
+  ChatShopSummary,
+  NearbyShopItem,
+} from "../../types/api.types";
 
 interface AiChatMessage {
   id: string;
   sender: "ai" | "user";
   text: string;
+  detectedCriteria?: string[];
   shops?: NearbyShopItem[];
-}
-
-interface DirectChatMessage {
-  id: string;
-  sender: "user" | "owner";
-  author: string;
-  time: string;
-  text: string;
 }
 
 const QUICK_AI_PROMPTS = [
   "Quán yên tĩnh làm việc có đỗ ô tô",
   "Gợi ý quán Matcha Kyoto ngon nhất",
+  "Quán Tây Hồ có sân vườn thoáng mát",
   "Quán Pour Over Specialty đặc sắc",
-  "Quán bánh Croissant & Brunch",
+  "Quán bánh Croissant & Brunch Hoàn Kiếm",
 ];
+
+const QUICK_DIRECT_PROMPTS = [
+  "Quán có chỗ đỗ ô tô không ạ?",
+  "Cho mình xin pass Wifi & ổ điện làm việc",
+  "Menu quán có món gì signature?",
+  "Tối nay quán mở cửa đến mấy giờ?",
+];
+
+function formatMessageTime(isoOrText?: string): string {
+  if (!isoOrText) return "Vừa xong";
+  const d = new Date(isoOrText);
+  if (Number.isNaN(d.getTime())) return isoOrText;
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
 
 export const ChatScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
+
+  const aiListRef = useRef<FlatList<AiChatMessage> | null>(null);
+  const directListRef = useRef<FlatList<ChatMessageItem> | null>(null);
 
   const [subTab, setSubTab] = useState<"AI" | "DIRECT">("AI");
   const [inputText, setInputText] = useState<string>("");
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number }>({
+    lat: 21.0285,
+    lng: 105.8542,
+  });
 
+  // Tab 1: AI Assistant State
+  const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [aiMessages, setAiMessages] = useState<AiChatMessage[]>([
     {
       id: "welcome-ai",
       sender: "ai",
-      text: "Chào bạn! Mình là Trợ lý Gu Cà Phê Hà Nội (kết nối trực tiếp với 75 quán tuyển chọn @bemycoffee.hn trên PostGIS). Hãy mô tả nhu cầu của bạn, mình sẽ lọc ngay quán chuẩn nhất!",
+      text: "Chào bạn! Mình là Trợ lý AI Gu Hà Nội. Hãy mô tả quận, gu đồ uống hoặc tiện ích bạn cần (đỗ ô tô, bàn làm việc, sân vườn, pet-friendly...), mình sẽ lọc và gợi ý quán chuẩn nhất cho bạn!",
     },
   ]);
 
-  const [directMessages, setDirectMessages] = useState<DirectChatMessage[]>([
-    {
-      id: "dm-1",
-      sender: "owner",
-      author: "Nomi Coffee Bar (Chủ quán)",
-      time: "18:30",
-      text: "Chào bạn! Hôm nay Nomi vừa khui mẻ hạt Ethiopia Gotiti Alemu mới rang hương hoa cam rất thơm ạ.",
+  // Tab 2: Direct Shop Owner Chat State
+  const [conversations, setConversations] = useState<ChatConversationItem[]>(
+    [],
+  );
+  const [activeShop, setActiveShop] = useState<ChatShopSummary | null>(null);
+  const [directMessages, setDirectMessages] = useState<ChatMessageItem[]>([]);
+  const [loadingDirect, setLoadingDirect] = useState<boolean>(false);
+  const [sendingDirect, setSendingDirect] = useState<boolean>(false);
+
+  // Get user GPS coordinates for accurate distance & PostGIS ranking
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === "granted") {
+          const loc = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          setUserCoords({
+            lat: loc.coords.latitude,
+            lng: loc.coords.longitude,
+          });
+        }
+      } catch {
+        // Keep Hanoi center fallback
+      }
+    })();
+  }, []);
+
+  const loadConversationForShop = useCallback(async (shopIdOrSlug: string) => {
+    setLoadingDirect(true);
+    try {
+      const res = await apiClient.get<ChatConversationDetailResponse>(
+        `/chat/conversations/${shopIdOrSlug}`,
+      );
+      setActiveShop(res.data.shop);
+      setDirectMessages(res.data.messages || []);
+
+      // Refresh conversation list order
+      const listRes = await apiClient.get<{
+        count: number;
+        items: ChatConversationItem[];
+      }>("/chat/conversations");
+      setConversations(listRes.data.items || []);
+    } catch {
+      // Fallback if server is unreachable
+    } finally {
+      setLoadingDirect(false);
+    }
+  }, []);
+
+  const fetchInitialConversations = useCallback(
+    async (preferredShopKey?: string) => {
+      setLoadingDirect(true);
+      try {
+        const listRes = await apiClient.get<{
+          count: number;
+          items: ChatConversationItem[];
+        }>("/chat/conversations");
+        const items = listRes.data.items || [];
+        setConversations(items);
+
+        const targetKey = preferredShopKey || items[0]?.shop?.slug;
+        if (targetKey) {
+          await loadConversationForShop(targetKey);
+        }
+      } catch {
+        // Ignore if not authenticated or offline
+      } finally {
+        setLoadingDirect(false);
+      }
     },
-    {
-      id: "dm-2",
-      sender: "user",
-      author: "Bạn",
-      time: "18:45",
-      text: "Tối nay khoảng 20h mình qua ngồi quầy bar 2 người còn chỗ không quán ơi?",
-    },
-    {
-      id: "dm-3",
-      sender: "owner",
-      author: "Nomi Coffee Bar (Chủ quán)",
-      time: "18:46",
-      text: "Dạ 20h quầy bar vẫn còn 2 ghế đẹp nhất ạ! Ngõ 89 Vũ Đức Thận rộng, bạn đỗ ô tô hoặc xe máy ngay cửa quán thoải mái nhé.",
-    },
+    [loadConversationForShop],
+  );
+
+  // Handle incoming navigation params from ShopDetailScreen or AI cards
+  useEffect(() => {
+    const initialSubTab = route.params?.initialSubTab;
+    const targetKey =
+      route.params?.targetShopSlug || route.params?.targetShopId;
+
+    if (initialSubTab === "DIRECT" || targetKey) {
+      setSubTab("DIRECT");
+      fetchInitialConversations(targetKey);
+    } else {
+      fetchInitialConversations();
+    }
+  }, [
+    route.params?.initialSubTab,
+    route.params?.targetShopSlug,
+    route.params?.targetShopId,
+    fetchInitialConversations,
   ]);
+
+  const handleOpenDirectChatWithShop = (shopSlugOrId: string) => {
+    setSubTab("DIRECT");
+    loadConversationForShop(shopSlugOrId);
+  };
 
   const handleSendAiQuery = async (customPrompt?: string) => {
     const queryText = (customPrompt ?? inputText).trim();
-    if (!queryText) return;
+    if (!queryText || aiLoading) return;
 
     const userMsg: AiChatMessage = {
       id: `u-${Date.now()}`,
@@ -90,51 +196,27 @@ export const ChatScreen: React.FC = () => {
     };
     setAiMessages((prev) => [...prev, userMsg]);
     if (!customPrompt) setInputText("");
+    setAiLoading(true);
 
     try {
-      const lower = queryText.toLowerCase();
-      const params: Record<string, any> = {
-        lat: 21.0285,
-        lng: 105.8542,
-        radiusMeters: 15000,
-      };
-
-      if (lower.includes("ô tô") || lower.includes("oto"))
-        params.hasCarParking = true;
-      if (
-        lower.includes("làm việc") ||
-        lower.includes("deadline") ||
-        lower.includes("bàn cao")
-      ) {
-        params.needsWorkTable = true;
-      }
-      if (lower.includes("matcha")) {
-        params.styleCode = "MATCHA_TEA";
-      } else if (
-        lower.includes("bánh") ||
-        lower.includes("brunch") ||
-        lower.includes("croissant")
-      ) {
-        params.styleCode = "BAKERY_BRUNCH";
-      } else if (lower.includes("pour over") || lower.includes("specialty")) {
-        params.styleCode = "SPECIALTY";
-      }
-
-      const res = await apiClient.get<NearbyShopsResponse>("/shops/nearby", {
-        params,
-      });
-      const topShops = (res.data.items || []).slice(0, 3);
+      const res = await apiClient.post<AiAssistantResponse>(
+        "/chat/ai-assistant",
+        {
+          prompt: queryText,
+          lat: userCoords.lat,
+          lng: userCoords.lng,
+          radiusMeters: 15000,
+        },
+      );
 
       setAiMessages((prev) => [
         ...prev,
         {
           id: `ai-${Date.now()}`,
           sender: "ai",
-          text:
-            topShops.length > 0
-              ? `Dựa trên dữ liệu PostGIS, mình tìm thấy ${res.data.count} quán phù hợp. Đây là ${topShops.length} quán có điểm Đồ uống & Phục vụ cao nhất dành cho bạn:`
-              : "Mình chưa tìm thấy quán khớp hoàn toàn tiêu chí này, bạn thử nới rộng yêu cầu nhé!",
-          shops: topShops,
+          text: res.data.replyText,
+          detectedCriteria: res.data.detectedCriteria,
+          shops: res.data.shops,
         },
       ]);
     } catch {
@@ -146,26 +228,71 @@ export const ChatScreen: React.FC = () => {
           text: "Hiện chưa kết nối được tới máy chủ gợi ý. Hãy kiểm tra Backend NestJS nhé!",
         },
       ]);
+    } finally {
+      setAiLoading(false);
+      setTimeout(() => {
+        aiListRef.current?.scrollToEnd({ animated: true });
+      }, 150);
     }
   };
 
-  const handleSendDirectMessage = () => {
-    if (!inputText.trim()) return;
-    const newMsg: DirectChatMessage = {
-      id: `dm-${Date.now()}`,
-      sender: "user",
-      author: "Bạn",
-      time: "Vừa xong",
-      text: inputText.trim(),
+  const handleSendDirectMessage = async (customContent?: string) => {
+    const textToSend = (customContent ?? inputText).trim();
+    if (!textToSend || sendingDirect) return;
+
+    const targetKey =
+      activeShop?.slug || activeShop?.id || "nomi-coffee-bar-vu-duc-than";
+    if (!customContent) setInputText("");
+    setSendingDirect(true);
+
+    // Optimistic user message
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMsg: ChatMessageItem = {
+      id: tempId,
+      conversationId: "temp",
+      senderRole: "USER",
+      authorLabel: "Bạn",
+      content: textToSend,
+      isRead: true,
+      createdAt: new Date().toISOString(),
     };
-    setDirectMessages((prev) => [...prev, newMsg]);
-    setInputText("");
+    setDirectMessages((prev) => [...prev, optimisticMsg]);
+
+    try {
+      const res = await apiClient.post<{
+        conversationId: string;
+        userMessage: ChatMessageItem;
+        ownerReply: ChatMessageItem;
+      }>(`/chat/conversations/${targetKey}/messages`, {
+        content: textToSend,
+      });
+
+      setDirectMessages((prev) => [
+        ...prev.filter((m) => m.id !== tempId),
+        res.data.userMessage,
+        res.data.ownerReply,
+      ]);
+
+      // Refresh conversation preview list
+      const listRes = await apiClient.get<{
+        count: number;
+        items: ChatConversationItem[];
+      }>("/chat/conversations");
+      setConversations(listRes.data.items || []);
+    } catch {
+      // Keep optimistic message if request fails
+    } finally {
+      setSendingDirect(false);
+      setTimeout(() => {
+        directListRef.current?.scrollToEnd({ animated: true });
+      }, 150);
+    }
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={{ flex: 1, width: "100%", alignItems: "center" }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
       >
@@ -175,9 +302,11 @@ export const ChatScreen: React.FC = () => {
             { paddingHorizontal: horizontalPadding, maxWidth: contentMaxWidth },
           ]}
         >
-          <Text style={[styles.screenTitle, { fontSize: rf(20) }]}>
-            Trò Chuyện & Tư Vấn Gu Cà Phê
-          </Text>
+          <View style={styles.headerRow}>
+            <Text style={[styles.screenTitle, { fontSize: rf(20) }]}>
+              Trò Chuyện & Tư Vấn Gu Cà Phê
+            </Text>
+          </View>
 
           <View style={styles.tabSwitchRow}>
             <TouchableOpacity
@@ -219,8 +348,11 @@ export const ChatScreen: React.FC = () => {
                   styles.subTabText,
                   subTab === "DIRECT" && styles.subTabTextActive,
                 ]}
+                numberOfLines={1}
               >
-                Nhắn Chủ Quán (Nomi)
+                {activeShop
+                  ? `Nhắn Quán (${activeShop.name})`
+                  : "Nhắn Chủ Quán"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -228,9 +360,10 @@ export const ChatScreen: React.FC = () => {
           {subTab === "AI" ? (
             <>
               <FlatList
+                ref={aiListRef}
                 data={aiMessages}
                 keyExtractor={(item) => item.id}
-                contentContainerStyle={{ gap: 10, paddingVertical: 8 }}
+                contentContainerStyle={{ gap: 12, paddingVertical: 8 }}
                 renderItem={({ item }) => (
                   <View
                     style={[
@@ -248,6 +381,37 @@ export const ChatScreen: React.FC = () => {
                           : styles.bubbleAi,
                       ]}
                     >
+                      {item.sender === "ai" && (
+                        <View style={styles.aiHeaderBadgeRow}>
+                          <MaterialCommunityIcons
+                            name="robot-happy-outline"
+                            size={14}
+                            color={COLORS.primary}
+                          />
+                          <Text style={styles.aiHeaderBadgeText}>
+                            Trợ lý AI • PostGIS Hà Nội
+                          </Text>
+                        </View>
+                      )}
+
+                      {item.detectedCriteria &&
+                        item.detectedCriteria.length > 0 && (
+                          <View style={styles.criteriaTagsWrap}>
+                            {item.detectedCriteria.map((crit) => (
+                              <View key={crit} style={styles.criteriaTagBadge}>
+                                <Ionicons
+                                  name="checkmark-circle"
+                                  size={11}
+                                  color={COLORS.success}
+                                />
+                                <Text style={styles.criteriaTagText}>
+                                  {crit}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+
                       <Text
                         style={[
                           styles.msgText,
@@ -255,60 +419,112 @@ export const ChatScreen: React.FC = () => {
                           { fontSize: rf(13) },
                         ]}
                       >
-                        {item.text}
+                        {item.text.replace(/\*\*/g, "")}
                       </Text>
 
                       {item.shops &&
                         item.shops.map((s) => (
-                          <TouchableOpacity
-                            key={s.id}
-                            style={styles.aiShopCard}
-                            onPress={() =>
-                              navigation.navigate("ShopDetail", {
-                                slug: s.slug,
-                                shopId: s.id,
-                              })
-                            }
-                          >
-                            <View style={{ flex: 1 }}>
-                              <View style={styles.aiShopTitleRow}>
-                                <Text style={styles.aiShopName}>{s.name}</Text>
-                                <View style={styles.aiMiniScore}>
-                                  <Text style={styles.aiMiniScoreText}>
-                                    {s.experienceScore}
+                          <View key={s.id} style={styles.aiShopCard}>
+                            <TouchableOpacity
+                              style={styles.aiShopTopTouch}
+                              activeOpacity={0.85}
+                              onPress={() =>
+                                navigation.navigate("ShopDetail", {
+                                  slug: s.slug,
+                                  shopId: s.id,
+                                })
+                              }
+                            >
+                              <Image
+                                source={{
+                                  uri: getShopCoverImage(
+                                    s.slug,
+                                    s.coverImageUrl,
+                                    s.primaryStyleCode,
+                                  ),
+                                }}
+                                style={styles.aiShopThumb}
+                                resizeMode="cover"
+                              />
+                              <View style={{ flex: 1, gap: 3 }}>
+                                <View style={styles.aiShopTitleRow}>
+                                  <Text
+                                    style={styles.aiShopName}
+                                    numberOfLines={1}
+                                  >
+                                    {s.name}
                                   </Text>
-                                  <Ionicons
-                                    name="star"
-                                    size={10}
-                                    color="#B45309"
-                                  />
+                                  <View style={styles.aiMiniScore}>
+                                    <Ionicons
+                                      name="star"
+                                      size={10}
+                                      color="#B45309"
+                                    />
+                                    <Text style={styles.aiMiniScoreText}>
+                                      {s.experienceScore}
+                                    </Text>
+                                  </View>
                                 </View>
-                              </View>
-                              <View style={styles.aiShopSubRow}>
-                                <Ionicons
-                                  name="location-outline"
-                                  size={12}
-                                  color={COLORS.textMuted}
-                                />
+                                <View style={styles.aiShopSubRow}>
+                                  <Ionicons
+                                    name="location-outline"
+                                    size={12}
+                                    color={COLORS.accent}
+                                  />
+                                  <Text
+                                    style={styles.aiShopSub}
+                                    numberOfLines={1}
+                                  >
+                                    {s.addressLine}, {s.district} •{" "}
+                                    {(s.distanceMeters / 1000).toFixed(1)} km
+                                  </Text>
+                                </View>
                                 <Text
-                                  style={styles.aiShopSub}
+                                  style={styles.aiShopSummary}
                                   numberOfLines={1}
                                 >
-                                  {s.addressLine}, {s.district}
+                                  {s.shortSummary}
                                 </Text>
                               </View>
+                            </TouchableOpacity>
+
+                            <View style={styles.aiShopActionsRow}>
+                              <TouchableOpacity
+                                style={styles.aiShopChatBtn}
+                                onPress={() =>
+                                  handleOpenDirectChatWithShop(s.slug)
+                                }
+                              >
+                                <Ionicons
+                                  name="chatbubble-ellipses-outline"
+                                  size={12}
+                                  color={COLORS.primary}
+                                />
+                                <Text style={styles.aiShopChatBtnText}>
+                                  Nhắn chủ quán
+                                </Text>
+                              </TouchableOpacity>
+
+                              <TouchableOpacity
+                                style={styles.aiShopOpenBtn}
+                                onPress={() =>
+                                  navigation.navigate("ShopDetail", {
+                                    slug: s.slug,
+                                    shopId: s.id,
+                                  })
+                                }
+                              >
+                                <Text style={styles.aiShopOpenBtnText}>
+                                  Xem chi tiết
+                                </Text>
+                                <Ionicons
+                                  name="arrow-forward"
+                                  size={12}
+                                  color={COLORS.white}
+                                />
+                              </TouchableOpacity>
                             </View>
-                            <View style={styles.aiShopOpenBtn}>
-                              <Text style={styles.aiShopOpenBtnText}>
-                                Mở quán
-                              </Text>
-                              <Ionicons
-                                name="arrow-forward"
-                                size={12}
-                                color={COLORS.white}
-                              />
-                            </View>
-                          </TouchableOpacity>
+                          </View>
                         ))}
                     </View>
                   </View>
@@ -339,48 +555,192 @@ export const ChatScreen: React.FC = () => {
               </View>
             </>
           ) : (
-            <FlatList
-              data={directMessages}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={{ gap: 10, paddingVertical: 8 }}
-              renderItem={({ item }) => (
-                <View
-                  style={[
-                    styles.msgRow,
-                    item.sender === "user"
-                      ? styles.msgRowRight
-                      : styles.msgRowLeft,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.msgBubble,
-                      item.sender === "user"
-                        ? styles.bubbleUser
-                        : styles.bubbleAi,
-                    ]}
+            <>
+              {/* Shop Conversations Horizontal Selector */}
+              {conversations.length > 0 && (
+                <View style={styles.convSelectorWrap}>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.convSelectorScroll}
                   >
-                    <Text
-                      style={[
-                        styles.msgAuthor,
-                        item.sender === "user" && { color: "#E5E7EB" },
-                      ]}
-                    >
-                      {item.author} • {item.time}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.msgText,
-                        item.sender === "user" && { color: COLORS.white },
-                        { fontSize: rf(13) },
-                      ]}
-                    >
-                      {item.text}
-                    </Text>
-                  </View>
+                    {conversations.map((conv) => {
+                      const isCurrent = activeShop?.id === conv.shop.id;
+                      return (
+                        <TouchableOpacity
+                          key={conv.conversationId}
+                          style={[
+                            styles.convShopChip,
+                            isCurrent && styles.convShopChipActive,
+                          ]}
+                          onPress={() =>
+                            loadConversationForShop(conv.shop.slug)
+                          }
+                        >
+                          <Image
+                            source={{
+                              uri: getShopCoverImage(
+                                conv.shop.slug,
+                                conv.shop.coverImageUrl,
+                                conv.shop.primaryStyleCode,
+                              ),
+                            }}
+                            style={styles.convShopAvatar}
+                          />
+                          <View style={{ maxWidth: 115 }}>
+                            <Text
+                              style={[
+                                styles.convShopChipName,
+                                isCurrent && { color: COLORS.white },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {conv.shop.name}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.convShopChipSub,
+                                isCurrent && {
+                                  color: "rgba(255,255,255,0.8)",
+                                },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {conv.shop.district}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
                 </View>
               )}
-            />
+
+              {/* Active Shop Header Banner */}
+              {activeShop && (
+                <View style={styles.activeShopBanner}>
+                  <Image
+                    source={{
+                      uri: getShopCoverImage(
+                        activeShop.slug,
+                        activeShop.coverImageUrl,
+                        activeShop.primaryStyleCode,
+                      ),
+                    }}
+                    style={styles.activeShopBannerImg}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.activeShopBannerTitle} numberOfLines={1}>
+                      {activeShop.name}
+                    </Text>
+                    <Text style={styles.activeShopBannerSub} numberOfLines={1}>
+                      {activeShop.addressLine}, {activeShop.district} •{" "}
+                      {activeShop.openingHours}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.activeShopViewBtn}
+                    onPress={() =>
+                      navigation.navigate("ShopDetail", {
+                        slug: activeShop.slug,
+                        shopId: activeShop.id,
+                      })
+                    }
+                  >
+                    <Text style={styles.activeShopViewBtnText}>Xem quán</Text>
+                    <Ionicons
+                      name="open-outline"
+                      size={12}
+                      color={COLORS.primary}
+                    />
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {loadingDirect ? (
+                <View style={styles.loadingWrap}>
+                  <ActivityIndicator size="small" color={COLORS.primary} />
+                </View>
+              ) : (
+                <FlatList
+                  ref={directListRef}
+                  data={directMessages}
+                  keyExtractor={(item) => item.id}
+                  contentContainerStyle={{ gap: 10, paddingVertical: 8 }}
+                  renderItem={({ item }) => {
+                    const isUser = item.senderRole === "USER";
+                    return (
+                      <View
+                        style={[
+                          styles.msgRow,
+                          isUser ? styles.msgRowRight : styles.msgRowLeft,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.msgBubble,
+                            isUser ? styles.bubbleUser : styles.bubbleAi,
+                          ]}
+                        >
+                          <View style={styles.msgAuthorRow}>
+                            <Ionicons
+                              name={
+                                isUser
+                                  ? "person-circle-outline"
+                                  : "storefront-outline"
+                              }
+                              size={12}
+                              color={isUser ? "#E5E7EB" : COLORS.accent}
+                            />
+                            <Text
+                              style={[
+                                styles.msgAuthor,
+                                isUser && { color: "#E5E7EB" },
+                              ]}
+                            >
+                              {item.authorLabel} •{" "}
+                              {formatMessageTime(item.createdAt)}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.msgText,
+                              isUser && { color: COLORS.white },
+                              { fontSize: rf(13) },
+                            ]}
+                          >
+                            {item.content.replace(/\*\*/g, "")}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  }}
+                />
+              )}
+
+              <View style={{ height: 38, marginVertical: 4 }}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6, alignItems: "center" }}
+                >
+                  {QUICK_DIRECT_PROMPTS.map((q) => (
+                    <TouchableOpacity
+                      key={q}
+                      style={styles.promptChip}
+                      onPress={() => handleSendDirectMessage(q)}
+                    >
+                      <Ionicons
+                        name="chatbubble-outline"
+                        size={12}
+                        color={COLORS.primary}
+                      />
+                      <Text style={styles.promptChipText}>{q}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            </>
           )}
 
           <View style={styles.inputBar}>
@@ -388,22 +748,36 @@ export const ChatScreen: React.FC = () => {
               style={[styles.chatInput, { fontSize: rf(13) }]}
               placeholder={
                 subTab === "AI"
-                  ? "Hỏi AI: Tìm quán yên tĩnh có đỗ ô tô..."
-                  : "Nhắn cho chủ quán Nomi Coffee Bar..."
+                  ? "Hỏi AI: Quán Tây Hồ yên tĩnh có đỗ ô tô..."
+                  : `Nhắn cho ${activeShop?.name || "chủ quán"}...`
               }
               placeholderTextColor={COLORS.textMuted}
               value={inputText}
               onChangeText={setInputText}
+              onSubmitEditing={() =>
+                subTab === "AI"
+                  ? handleSendAiQuery()
+                  : handleSendDirectMessage()
+              }
+              returnKeyType="send"
             />
             <TouchableOpacity
-              style={styles.sendBtn}
+              style={[
+                styles.sendBtn,
+                (aiLoading || sendingDirect) && { opacity: 0.7 },
+              ]}
+              disabled={aiLoading || sendingDirect}
               onPress={() =>
                 subTab === "AI"
                   ? handleSendAiQuery()
                   : handleSendDirectMessage()
               }
             >
-              <Ionicons name="send" size={rf(15)} color={COLORS.white} />
+              {aiLoading || sendingDirect ? (
+                <ActivityIndicator size="small" color={COLORS.white} />
+              ) : (
+                <Ionicons name="send" size={rf(15)} color={COLORS.white} />
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -419,7 +793,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   mainWrapper: { flex: 1, width: "100%", paddingTop: 8, paddingBottom: 10 },
-  screenTitle: { fontWeight: "800", color: COLORS.textMain, marginBottom: 8 },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  screenTitle: { fontWeight: "800", color: COLORS.textMain },
   tabSwitchRow: {
     flexDirection: "row",
     backgroundColor: COLORS.subtle,
@@ -432,6 +812,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 5,
     paddingVertical: 8,
+    paddingHorizontal: 8,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
@@ -442,45 +823,216 @@ const styles = StyleSheet.create({
   msgRow: { width: "100%", flexDirection: "row" },
   msgRowRight: { justifyContent: "flex-end" },
   msgRowLeft: { justifyContent: "flex-start" },
-  msgBubble: { maxWidth: "88%", padding: 12, borderRadius: 18, gap: 8 },
+  msgBubble: { maxWidth: "90%", padding: 12, borderRadius: 18, gap: 8 },
   bubbleUser: { backgroundColor: COLORS.primary },
   bubbleAi: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  msgAuthor: { fontSize: 10, fontWeight: "700", color: COLORS.textMuted },
+  aiHeaderBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  aiHeaderBadgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: COLORS.primary,
+  },
+  criteriaTagsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 5,
+  },
+  criteriaTagBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  criteriaTagText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: COLORS.textMain,
+  },
+  msgAuthorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  msgAuthor: { fontSize: 10.5, fontWeight: "700", color: COLORS.textMuted },
   msgText: { color: COLORS.textMain, lineHeight: 19 },
   aiShopCard: {
     backgroundColor: COLORS.subtle,
     padding: 10,
+    borderRadius: 14,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  aiShopTopTouch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  aiShopThumb: {
+    width: 64,
+    height: 64,
     borderRadius: 12,
+    backgroundColor: COLORS.border,
+  },
+  aiShopTitleRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+    gap: 6,
   },
-  aiShopTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  aiShopName: { fontSize: 12, fontWeight: "800", color: COLORS.textMain },
-  aiMiniScore: { flexDirection: "row", alignItems: "center", gap: 2 },
+  aiShopName: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: COLORS.textMain,
+    flex: 1,
+  },
+  aiMiniScore: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
   aiMiniScoreText: { fontSize: 11, fontWeight: "800", color: "#B45309" },
   aiShopSubRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    marginTop: 2,
   },
   aiShopSub: { fontSize: 11, color: COLORS.textMuted, flex: 1 },
+  aiShopSummary: {
+    fontSize: 11,
+    color: COLORS.textMain,
+  },
+  aiShopActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  aiShopChatBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    backgroundColor: COLORS.card,
+    paddingVertical: 7,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  aiShopChatBtnText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
   aiShopOpenBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 7,
+    borderRadius: 9,
+  },
+  aiShopOpenBtnText: { color: COLORS.white, fontSize: 11, fontWeight: "700" },
+  convSelectorWrap: {
+    marginBottom: 6,
+  },
+  convSelectorScroll: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  convShopChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: COLORS.card,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  convShopChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  convShopAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: COLORS.subtle,
+  },
+  convShopChipName: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: COLORS.textMain,
+  },
+  convShopChipSub: {
+    fontSize: 10,
+    color: COLORS.textMuted,
+  },
+  activeShopBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.card,
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: 4,
+  },
+  activeShopBannerImg: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: COLORS.subtle,
+  },
+  activeShopBannerTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: COLORS.textMain,
+  },
+  activeShopBannerSub: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    marginTop: 1,
+  },
+  activeShopViewBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.subtle,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 10,
   },
-  aiShopOpenBtnText: { color: COLORS.white, fontSize: 11, fontWeight: "700" },
+  activeShopViewBtnText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   promptChip: {
     flexDirection: "row",
     alignItems: "center",
