@@ -74,6 +74,19 @@ export class SubmitNewShopDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  tagCodes?: string[];
+
+  @IsOptional()
+  @IsString()
+  parkingInfo?: string;
+
+  @IsOptional()
+  @IsString()
+  coverImageUrl?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   proofImages?: string[];
 }
 
@@ -131,7 +144,7 @@ export class UpdateShopInfoRequestDto {
 
   @IsOptional()
   @IsString()
-  ownerAnnouncementMarkdown?: string; // Seasonal announcements, discounts, or owner notes in Markdown
+  ownerAnnouncementMarkdown?: string; // Owner announcements in Markdown.
 
   @IsOptional()
   @IsArray()
@@ -175,7 +188,7 @@ export class AdminRejectRequestDto {
   rejectionReason: string;
 }
 
-// Admin directly creates and publishes a coffee shop straight to the map
+// Admin request to create and publish a shop.
 export class AdminDirectCreateShopDto extends SubmitNewShopDto {
   @IsNumber()
   @Min(1)
@@ -197,7 +210,7 @@ export class AdminDirectCreateShopDto extends SubmitNewShopDto {
   editorialMarkdown: string;
 }
 
-// Quick status toggle for admin (e.g., PUBLISHED, TEMPORARILY_CLOSED, ARCHIVED)
+// Admin request to update a shop's status.
 export class AdminUpdateShopStatusDto {
   @IsEnum(ShopStatus, {
     message:

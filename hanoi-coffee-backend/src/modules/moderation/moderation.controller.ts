@@ -1,4 +1,3 @@
-// File: src/modules/moderation/moderation.controller.ts
 import {
   Body,
   Controller,
@@ -26,13 +25,12 @@ import { ModerationStatus, UserRole } from '@prisma/client';
 import * as currentUserDecorator from '../../common/decorators/current-user.decorator.js';
 
 @Controller()
-@UseGuards(JwtAuthGuard, RolesGuard) // Always put JwtAuthGuard before RolesGuard
+@UseGuards(JwtAuthGuard, RolesGuard) // Authenticate before checking roles.
 export class ModerationController {
   constructor(private readonly moderationService: ModerationService) {}
 
-  // Merchant / Shop Owner Endpoints
+  // Merchant endpoints.
 
-  // POST /api/v1/merchant/submissions
   @Post('merchant/submissions')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
   async submitNewShop(
@@ -43,7 +41,6 @@ export class ModerationController {
     return this.moderationService.submitNewShop(user.id, dto);
   }
 
-  // POST /api/v1/merchant/shops/:shopId/claim
   @Post('merchant/shops/:shopId/claim')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
   async claimExistingShop(
@@ -55,7 +52,6 @@ export class ModerationController {
     return this.moderationService.submitClaimShop(user.id, shopId, dto);
   }
 
-  // GET /api/v1/merchant/my-shops
   @Get('merchant/my-shops')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
   async getMyOwnedShops(
@@ -81,7 +77,6 @@ export class ModerationController {
     );
   }
 
-  // GET /api/v1/merchant/my-requests
   @Get('merchant/my-requests')
   @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
   async getMyRequests(
@@ -92,9 +87,8 @@ export class ModerationController {
   }
 
 
-  // Admin Moderation Endpoints
+  // Admin moderation endpoints.
 
-  // GET /api/v1/admin/moderation-requests?status=PENDING
   @Get('admin/moderation-requests')
   @Roles(UserRole.ADMIN)
   async listPending(@Query('status') status?: ModerationStatus) {
@@ -103,7 +97,6 @@ export class ModerationController {
     );
   }
 
-  // POST /api/v1/admin/moderation-requests/:id/approve
   @Post('admin/moderation-requests/:id/approve')
   @Roles(UserRole.ADMIN)
   async approve(
@@ -115,7 +108,6 @@ export class ModerationController {
     return this.moderationService.approveRequest(requestId, admin.id, dto);
   }
 
-  // POST /api/v1/admin/moderation-requests/:id/reject
   @Post('admin/moderation-requests/:id/reject')
   @Roles(UserRole.ADMIN)
   async reject(
@@ -127,7 +119,14 @@ export class ModerationController {
     return this.moderationService.rejectRequest(requestId, admin.id, dto);
   }
 
-  // Admin directly creates a coffee shop (bypasses review queue)
+  // List all shops for Admin Catalog & Merchant Claim search.
+  @Get('admin/shops')
+  @Roles(UserRole.ADMIN, UserRole.SHOP_OWNER)
+  async adminListShops(@Query('q') q?: string) {
+    return this.moderationService.listAllShopsForCatalog(q);
+  }
+
+  // Create and publish a shop without the review queue.
   @Post('admin/shops')
   @Roles(UserRole.ADMIN)
   async adminCreateShop(
@@ -138,7 +137,7 @@ export class ModerationController {
     return this.moderationService.adminDirectCreateShop(admin.id, dto);
   }
 
-  // Admin fast-toggle shop status (PUBLISHED / TEMPORARILY_CLOSED / ARCHIVED)
+  // Update shop visibility status.
   @Patch('admin/shops/:shopId/status')
   @Roles(UserRole.ADMIN)
   async adminUpdateStatus(

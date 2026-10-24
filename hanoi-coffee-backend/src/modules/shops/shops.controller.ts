@@ -8,13 +8,11 @@ import * as currentUserDecorator from '../../common/decorators/current-user.deco
 export class ShopsController {
   constructor(private readonly shopsService: ShopsService) {}
 
-  // GET /api/v1/shops/styles
   @Get('styles')
   async getStyleTags() {
     return this.shopsService.getAllStyleTags();
   }
 
-  // GET /api/v1/shops/nearby?lat=21.0285&lng=105.8542&radiusMeters=3000
   @Get('nearby')
   async findNearby(@Query() query: NearbyShopsQueryDto) {
     const items = await this.shopsService.findRecommendedNearbyShops(query);
@@ -29,15 +27,13 @@ export class ShopsController {
     };
   }
 
-  // Retrieve the authenticated user's bookmarked coffee shops
-  // IMPORTANT: Static route 'bookmarks/me' must precede dynamic route ':slug' to prevent route collisions
+  // Keep this static route before the dynamic :slug route.
   @UseGuards(JwtAuthGuard)
   @Get('bookmarks/me')
   async getMyBookmarks(@currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData) {
     return this.shopsService.getMyBookmarkedShops(user.id);
   }
 
-  // Toggle bookmark / favorite status for a coffee shop
   @UseGuards(JwtAuthGuard)
   @Post(':shopId/bookmark')
   async toggleBookmark(
@@ -47,7 +43,6 @@ export class ShopsController {
     return this.shopsService.toggleBookmarkShop(user.id, shopId);
   }
 
-  // Log user engagement interactions (VIEW_MARKER, READ_MARKDOWN, GET_DIRECTIONS, SHARE)
   @UseGuards(JwtAuthGuard)
   @Post(':shopId/interactions')
   async recordInteraction(
@@ -58,7 +53,6 @@ export class ShopsController {
     return this.shopsService.recordUserInteraction(user.id, shopId, dto);
   }
 
-  // GET /api/v1/shops/:slug - Retrieve detailed coffee shop profile by slug
   @Get(':slug')
   async getBySlug(@Param('slug') slug: string) {
     return this.shopsService.getShopDetailBySlug(slug);

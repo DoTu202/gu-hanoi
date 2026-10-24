@@ -25,7 +25,7 @@ export class RegisterDto {
   @IsNotEmpty({ message: 'Họ và tên không được để trống' })
   fullName: string;
 
-  // Only permit USER or SHOP_OWNER registration via public API; prevent unauthorized ADMIN privilege escalation
+  // Public registration must not grant ADMIN access.
   @IsOptional()
   @IsEnum([UserRole.USER, UserRole.SHOP_OWNER], {
     message: 'Vai trò đăng ký chỉ chấp nhận USER hoặc SHOP_OWNER',
@@ -85,7 +85,7 @@ export class UpdateTasteProfileDto {
   maxPricePreference?: number;
 }
 
-// DTO for renewing Access Token using a valid Refresh Token
+// Request body for refreshing an access token.
 export class RefreshTokenDto {
   @IsString()
   @IsNotEmpty({ message: 'refreshToken không được để trống' })

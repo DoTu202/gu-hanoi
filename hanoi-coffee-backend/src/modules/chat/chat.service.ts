@@ -225,7 +225,7 @@ export class ChatService implements OnModuleInit {
 
     const detectedCriteria: string[] = [];
 
-    // 1. Detect District
+    // Detect district.
     for (const d of DISTRICT_PATTERNS) {
       if (d.aliases.some((alias) => lower.includes(alias))) {
         query.district = d.district;
@@ -234,7 +234,7 @@ export class ChatService implements OnModuleInit {
       }
     }
 
-    // 2. Detect Amenities
+    // Detect amenities.
     if (
       lower.includes('ô tô') ||
       lower.includes('oto') ||
@@ -277,7 +277,7 @@ export class ChatService implements OnModuleInit {
       detectedCriteria.push('Đang mở cửa');
     }
 
-    // 3. Detect Style Tag
+    // Detect style tags.
     for (const st of STYLE_PATTERNS) {
       if (st.keywords.some((kw) => lower.includes(kw))) {
         query.styleCode = st.code;
@@ -286,7 +286,7 @@ export class ChatService implements OnModuleInit {
       }
     }
 
-    // 4. Detect Drink Keyword
+    // Detect drink keywords.
     for (const drinkKw of DRINK_KEYWORD_CANDIDATES) {
       if (lower.includes(drinkKw)) {
         query.keyword = drinkKw;
@@ -299,7 +299,7 @@ export class ChatService implements OnModuleInit {
       await this.shopsService.findRecommendedNearbyShops(query);
     let usedRelaxedFallback = false;
 
-    // Fallback: relax strict filters step-by-step if 0 results
+    // Relax filters incrementally when no shops match.
     if (matchedShops.length === 0 && query.keyword) {
       const relaxed = { ...query, keyword: undefined };
       matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
@@ -536,7 +536,7 @@ export class ChatService implements OnModuleInit {
       orderBy: { lastMessageAt: 'desc' },
     });
 
-    // Seed initial conversations for a new user so Direct Chat has popular shops ready
+    // Preload conversations with popular shops for new users.
     if (conversations.length === 0) {
       const starterSlugs = [
         'nomi-coffee-bar-vu-duc-than',
@@ -547,7 +547,7 @@ export class ChatService implements OnModuleInit {
         try {
           await this.getOrCreateConversation(userId, slug);
         } catch {
-          // Ignore if a starter slug is missing
+          // Skip missing starter shops.
         }
       }
 
@@ -708,6 +708,88 @@ export class ChatService implements OnModuleInit {
       conversationId: convData.conversationId,
       userMessage,
       ownerReply,
+    };
+  }
+
+  async getOwnerInboxConversations(ownerId: string) {
+    const ownedShops = await this.prisma.coffeeShop.findMany({
+      where: { ownerId },
+      select: { id: true, name: true, slug: true, district: true },
+    });
+
+    const shopIds = ownedShops.map((s) => s.id);
+    if (shopIds.length === 0) {
+      return { count: 0, items: [] };
+    }
+
+    const conversations = await this.prisma.chatConversation.findMany({
+      where: { shopId: { in: shopIds } },
+      include: {
+        user: { select: { id: true, fullName: true, email: true } },
+        shop: { select: { id: true, name: true, slug: true, district: true } },
+        messages: {
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+      orderBy: { lastMessageAt: 'desc' },
+    });
+
+    return {
+      count: conversations.length,
+      items: conversations.map((c) => ({
+        conversationId: c.id,
+        customerName: c.user?.fullName || 'Khách hàng Gu Hà Nội',
+        customerEmail: c.user?.email || '',
+        shopId: c.shop.id,
+        shopName: c.shop.name,
+        shopSlug: c.shop.slug,
+        lastMessageText: c.lastMessageText,
+        lastMessageAt: c.lastMessageAt,
+        unreadByShop: c.unreadByOwner,
+        messages: c.messages,
+      })),
+    };
+  }
+
+  async replyAsShopOwner(
+    ownerId: string,
+    conversationId: string,
+    dto: SendDirectMessageDto,
+  ) {
+    const conversation = await this.prisma.chatConversation.findUnique({
+      where: { id: conversationId },
+      include: { shop: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Không tìm thấy hội thoại.');
+    }
+
+    const content = dto.content.trim();
+    const message = await this.prisma.chatMessage.create({
+      data: {
+        conversationId: conversation.id,
+        senderId: ownerId,
+        senderRole: 'SHOP_OWNER',
+        authorLabel: `${conversation.shop.name} (Chủ quán)`,
+        content,
+        isRead: true,
+      },
+    });
+
+    await this.prisma.chatConversation.update({
+      where: { id: conversation.id },
+      data: {
+        lastMessageText: content,
+        lastMessageAt: new Date(),
+        unreadByOwner: 0,
+        unreadByUser: { increment: 1 },
+      },
+    });
+
+    return {
+      conversationId: conversation.id,
+      message,
     };
   }
 }

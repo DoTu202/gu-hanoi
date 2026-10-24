@@ -18,7 +18,7 @@ export class ReviewsService {
       throw new NotFoundException('Không tìm thấy quán cà phê cần đánh giá.');
     }
 
-    // Bước 1: Kiểm tra xem User có đang đứng trong bán kính 150m quanh quán bằng PostGIS không
+    // Verify the visit location is within 150 meters of the shop.
     let isVerifiedVisit = false;
     if (dto.userLat !== undefined && dto.userLng !== undefined) {
       const checkResult = await this.prisma.$queryRaw<
@@ -35,7 +35,7 @@ export class ReviewsService {
       isVerifiedVisit = Boolean(checkResult[0]?.within_range);
     }
 
-    // Bước 2: Lưu đánh giá và tự động tính lại điểm trải nghiệm tổng hợp trong 1 Transaction
+    // Save the review and recalculate shop scores in one transaction.
     return this.prisma.$transaction(async (tx) => {
       const review = await tx.experienceReview.create({
         data: {
@@ -68,7 +68,7 @@ export class ReviewsService {
       const commSpace = Number((aggregates._avg.spaceRating ?? 0).toFixed(1));
       const totalCount = aggregates._count.id;
 
-      // Kết hợp 60% điểm thẩm định của Admin + 40% điểm trung bình của Cộng đồng
+      // Blend editorial scores (60%) with community averages (40%).
       const blendedDrink = shop.editorialDrinkScore * 0.6 + commDrink * 0.4;
       const blendedService =
         shop.editorialServiceScore * 0.6 + commService * 0.4;

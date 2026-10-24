@@ -124,7 +124,7 @@ export class AuthService {
     });
   }
 
-  // Update user taste preferences (quick 10-second onboarding & personalized recommendation signals)
+  // Save preferences used for personalized recommendations.
   async updateMyTasteProfile(userId: string, dto: UpdateTasteProfileDto) {
     return this.prisma.userTasteProfile.upsert({
       where: { userId },
@@ -164,7 +164,7 @@ export class AuthService {
     });
   }
 
-  // Issue a new token pair using a valid Refresh Token
+  // Rotate tokens after validating the refresh token.
   async refreshTokens(dto: RefreshTokenDto) {
     try {
       const payload = await this.jwtService.verifyAsync<{
@@ -211,7 +211,7 @@ export class AuthService {
     }
   }
 
-  // Logout user and invalidate Refresh Token in database
+  // Revoke the refresh token.
   async logout(userId: string) {
     await this.prisma.user.update({
       where: { id: userId },

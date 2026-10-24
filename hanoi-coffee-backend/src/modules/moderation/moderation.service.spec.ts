@@ -10,7 +10,6 @@ import {
   ShopStatus,
 } from '@prisma/client';
 
-// ─── Mock PrismaService ───────────────────────────────────────────────────────
 const mockTx = {
   coffeeShop: { create: vi.fn(), update: vi.fn() },
   user: { update: vi.fn() },
@@ -46,7 +45,6 @@ describe('ModerationService', () => {
     service = module.get<ModerationService>(ModerationService);
   });
 
-  // ─── submitNewShop ─────────────────────────────────────────────────────────
   describe('submitNewShop()', () => {
     const dto = {
       name: 'Test Café',
@@ -63,7 +61,7 @@ describe('ModerationService', () => {
     };
 
     it('tạo đơn đăng ký quán mới thành công', async () => {
-      mockPrisma.coffeeShop.findUnique.mockResolvedValue(null); // slug does not exist yet
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(null);
       mockPrisma.shopModerationRequest.create.mockResolvedValue({
         id: 'req-1',
         status: ModerationStatus.PENDING,
@@ -84,7 +82,6 @@ describe('ModerationService', () => {
     });
   });
 
-  // ─── submitClaimShop ───────────────────────────────────────────────────────
   describe('submitClaimShop()', () => {
     const dto = { proofNote: 'Tôi là chủ quán. FB: https://fb.com/test' };
 
@@ -108,7 +105,6 @@ describe('ModerationService', () => {
     });
   });
 
-  // ─── getMyRequests ─────────────────────────────────────────────────────────
   describe('getMyRequests()', () => {
     it('trả về danh sách đơn của user', async () => {
       const mockRequests = [
@@ -122,7 +118,6 @@ describe('ModerationService', () => {
     });
   });
 
-  // ─── approveRequest ────────────────────────────────────────────────────────
   describe('approveRequest()', () => {
     const approvDto = {
       drinkScore: 8,
@@ -141,7 +136,7 @@ describe('ModerationService', () => {
     it('ném NotFoundException khi request không còn PENDING', async () => {
       mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
         id: 'req-1',
-        status: ModerationStatus.APPROVED, // already processed
+        status: ModerationStatus.APPROVED,
       });
 
       await expect(service.approveRequest('req-1', 'admin-1', approvDto))
@@ -181,7 +176,6 @@ describe('ModerationService', () => {
     });
   });
 
-  // ─── rejectRequest ─────────────────────────────────────────────────────────
   describe('rejectRequest()', () => {
     it('từ chối đơn thành công kèm lý do', async () => {
       mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({

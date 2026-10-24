@@ -1,4 +1,3 @@
-// File: src/prisma/prisma.service.ts
 import 'dotenv/config';
 import {
   Injectable,
@@ -22,7 +21,7 @@ export class PrismaService
       throw new Error('Thiếu biến môi trường DATABASE_URL trong file .env!');
     }
     const adapter = new PrismaPg({ connectionString });
-    super({ adapter }); // BẮT BUỘC trên Prisma 7: truyền adapter vào super()
+    super({ adapter }); // Prisma 7 requires the driver adapter in the constructor.
   }
 
   async onModuleInit() {

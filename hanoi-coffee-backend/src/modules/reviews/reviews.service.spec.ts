@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ReviewsService } from './reviews.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-// ─── Mock PrismaService ───────────────────────────────────────────────────────
 const mockTx = {
   experienceReview: { create: vi.fn(), aggregate: vi.fn() },
   coffeeShop: { update: vi.fn() },
@@ -76,7 +75,7 @@ describe('ReviewsService', () => {
 
     it('xác thực "Verified Visit" khi user trong bán kính 150m', async () => {
       mockPrisma.coffeeShop.findUnique.mockResolvedValue(mockShop);
-      // PostGIS trả về within_range = true
+      // PostGIS confirms the location is within range.
       mockPrisma.$queryRaw.mockResolvedValue([{ within_range: true }]);
       mockTx.experienceReview.create.mockResolvedValue({ id: 'review-2', isVerifiedVisit: true });
       mockTx.experienceReview.aggregate.mockResolvedValue({
@@ -92,7 +91,7 @@ describe('ReviewsService', () => {
       });
 
       expect(result.updatedShopMetrics.isVerifiedVisit).toBe(true);
-      expect(mockPrisma.$queryRaw).toHaveBeenCalledOnce(); // Gọi PostGIS check
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledOnce();
     });
 
     it('isVerifiedVisit = false khi user ngoài bán kính 150m', async () => {
@@ -107,7 +106,7 @@ describe('ReviewsService', () => {
 
       const result = await service.createExperienceReview('user-1', 'shop-1', {
         ...dto,
-        userLat: 21.9999, // tọa độ xa
+        userLat: 21.9999, // Far from the shop.
         userLng: 105.9999,
       });
 
@@ -115,12 +114,6 @@ describe('ReviewsService', () => {
     });
 
     it('tính toán overallExperienceScore đúng công thức (60% admin + 40% community)', async () => {
-      // editorialDrink=8, editorialService=7.5, editorialSpace=8.5
-      // communityDrink=9, communityService=8, communitySpace=7
-      // blendedDrink   = 8*0.6 + 9*0.4  = 4.8 + 3.6 = 8.4
-      // blendedService = 7.5*0.6 + 8*0.4 = 4.5 + 3.2 = 7.7
-      // blendedSpace   = 8.5*0.6 + 7*0.4 = 5.1 + 2.8 = 7.9
-      // overall = 8.4*0.45 + 7.7*0.35 + 7.9*0.2 = 3.78 + 2.695 + 1.58 = 8.055 → 8.1
       mockPrisma.coffeeShop.findUnique.mockResolvedValue(mockShop);
       mockTx.experienceReview.create.mockResolvedValue({ id: 'review-4' });
       mockTx.experienceReview.aggregate.mockResolvedValue({
@@ -136,7 +129,7 @@ describe('ReviewsService', () => {
 
       await service.createExperienceReview('user-1', 'shop-1', dto);
 
-      // Cho phép sai lệch ±0.1 do làm tròn số
+      // Allow for rounding to one decimal place.
       expect(capturedUpdateData.overallExperienceScore as number).toBeCloseTo(8.1, 0);
       expect(capturedUpdateData.totalReviewsCount).toBe(5);
     });

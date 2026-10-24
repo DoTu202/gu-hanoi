@@ -60,8 +60,7 @@ export class ShopsService {
     const radius = query.radiusMeters ?? 3000;
     const userPointGeography = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
 
-    // SQL expression to determine if a shop is currently open based on Hanoi local time (Asia/Ho_Chi_Minh).
-    // Handles 24/7 shops, weekly closed days, and overnight business hours (close_time < open_time).
+    // Evaluate opening hours in Hanoi time, including overnight hours and closed days.
     const isOpenNowSqlExpr = Prisma.sql`(
       cs.is_open_24_7 = TRUE
       OR (
@@ -83,7 +82,7 @@ export class ShopsService {
       Prisma.sql`ST_DWithin(cs.location, ${userPointGeography}, ${radius})`,
     ];
 
-    // Comprehensive keyword search: matches against shop name, address, summary, or signature menu items
+    // Search shop names, addresses, summaries, and signature items.
     if (query.keyword && query.keyword.trim() !== '') {
       const searchPattern = `%${query.keyword.trim()}%`;
       conditions.push(Prisma.sql`(
@@ -209,7 +208,7 @@ export class ShopsService {
     return shop;
   }
 
-  // Toggle bookmark: saves or removes a coffee shop from the user's favorites
+  // Toggle a user's bookmark for a shop.
   async toggleBookmarkShop(userId: string, shopId: string) {
     const shop = await this.prisma.coffeeShop.findUnique({
       where: { id: shopId },
@@ -254,14 +253,14 @@ export class ShopsService {
 
     return {
       bookmarked: true,
-      interactionId: created.id.toString(), // Convert BigInt to string for safe JSON serialization
+      interactionId: created.id.toString(), // BigInt is not JSON-serializable.
       shopId,
       shopName: shop.name,
       message: `Đã lưu "${shop.name}" vào danh sách yêu thích!`,
     };
   }
 
-  // Retrieve all coffee shops bookmarked by the user
+  // List a user's bookmarked shops.
   async getMyBookmarkedShops(userId: string) {
     const bookmarks = await this.prisma.userShopInteraction.findMany({
       where: {
@@ -297,14 +296,14 @@ export class ShopsService {
     return {
       count: bookmarks.length,
       items: bookmarks.map((b) => ({
-        bookmarkId: b.id.toString(), // Convert BigInt to string for safe JSON serialization
+        bookmarkId: b.id.toString(), // BigInt is not JSON-serializable.
         savedAt: b.createdAt,
         shop: b.shop,
       })),
     };
   }
 
-  // Record user engagement signals (marker view, reading details, navigation/directions, sharing)
+  // Record shop engagement events.
   async recordUserInteraction(
     userId: string,
     shopId: string,
@@ -331,7 +330,7 @@ export class ShopsService {
 
     return {
       recorded: true,
-      interactionId: interaction.id.toString(), // Convert BigInt to string for safe JSON serialization
+      interactionId: interaction.id.toString(), // BigInt is not JSON-serializable.
       interactionType: interaction.interactionType,
       dwellTimeSec: interaction.dwellTimeSec,
       createdAt: interaction.createdAt,

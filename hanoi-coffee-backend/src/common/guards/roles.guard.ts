@@ -18,7 +18,7 @@ export class RolesGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    // Nếu route không gắn @Roles(...) thì mặc định cho phép truy cập (nếu đã qua JwtAuthGuard)
+    // Routes without @Roles() are allowed after JWT authentication.
     if (!requiredRoles || requiredRoles.length === 0) {
       return true;
     }

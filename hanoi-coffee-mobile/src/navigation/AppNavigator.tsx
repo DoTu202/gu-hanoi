@@ -1,19 +1,21 @@
 import React, { ComponentProps } from "react";
 import {
   ActivityIndicator,
+  Platform,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { COLORS } from "../theme/theme";
 
+// Auth Screen
 import { AuthScreen } from "../screens/auth/AuthScreen";
+
+// USER Role Screens
 import { HomeScreen } from "../screens/user/HomeScreen";
 import { MapScreen } from "../screens/user/MapScreen";
 import { ChatScreen } from "../screens/user/ChatScreen";
@@ -21,12 +23,25 @@ import { SavedScreen } from "../screens/user/SavedScreen";
 import { ProfileScreen } from "../screens/user/ProfileScreen";
 import { ShopDetailScreen } from "../screens/user/ShopDetailScreen";
 
+// SHOP_OWNER Role Screens
+import { OwnerDashboardScreen } from "../screens/owner/OwnerDashboardScreen";
+import { OwnerSubmitShopScreen } from "../screens/owner/OwnerSubmitShopScreen";
+import { OwnerInboxScreen } from "../screens/owner/OwnerInboxScreen";
+
+// ADMIN Role Screens
+import { AdminModerationScreen } from "../screens/admin/AdminModerationScreen";
+import { AdminCatalogScreen } from "../screens/admin/AdminCatalogScreen";
+
 const Stack = createNativeStackNavigator();
 const UserTab = createBottomTabNavigator();
+const OwnerTab = createBottomTabNavigator();
+const AdminTab = createBottomTabNavigator();
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 
-// Tabs available to regular users.
+// ============================================================================
+// 1. BOTTOM TABS CHO VAI TRÒ USER (KHÁCH HÀNG)
+// ============================================================================
 function UserBottomTabs() {
   return (
     <UserTab.Navigator
@@ -34,15 +49,8 @@ function UserBottomTabs() {
         headerShown: false,
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarStyle: {
-          backgroundColor: COLORS.card,
-          borderTopColor: COLORS.border,
-          paddingTop: 4,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: "700",
-        },
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: IoniconsName = "home-outline";
           if (route.name === "UserHome") {
@@ -89,36 +97,102 @@ function UserBottomTabs() {
   );
 }
 
-// Temporary workspace for shop owners and admins.
-function RoleWorkspacePlaceholder() {
-  const { user, logout } = useAuth();
+// ============================================================================
+// 2. BOTTOM TABS CHO VAI TRÒ SHOP_OWNER (CHỦ QUÁN)
+// ============================================================================
+function OwnerBottomTabs() {
   return (
-    <View style={styles.centerBox}>
-      <MaterialCommunityIcons
-        name={
-          user?.role === "ADMIN" ? "shield-crown-outline" : "storefront-outline"
-        }
-        size={48}
-        color={COLORS.primary}
+    <OwnerTab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarIcon: ({ focused, color, size }) => {
+          let iconName: IoniconsName = "storefront-outline";
+          if (route.name === "OwnerDashboardTab") {
+            iconName = focused ? "storefront" : "storefront-outline";
+          } else if (route.name === "OwnerSubmitTab") {
+            iconName = focused ? "add-circle" : "add-circle-outline";
+          } else if (route.name === "OwnerInboxTab") {
+            iconName = focused ? "chatbubbles" : "chatbubbles-outline";
+          }
+          return <Ionicons name={iconName} size={size ?? 22} color={color} />;
+        },
+      })}
+    >
+      <OwnerTab.Screen
+        name="OwnerDashboardTab"
+        component={OwnerDashboardScreen}
+        options={{ tabBarLabel: "Quán Của Tôi" }}
       />
-      <Text style={styles.placeholderTitle}>
-        Không Gian Làm Việc Dành Riêng Cho [{user?.role}]
-      </Text>
-      <Text style={styles.placeholderSub}>
-        Xin chào {user?.fullName}! Bạn đang đăng nhập với quyền {user?.role}.
-        Toàn bộ các màn hình Quản lý Quán & Kiểm duyệt Admin chuyên sâu sẽ được
-        lắp vào nhánh này ở Phần 2.
-      </Text>
-      <TouchableOpacity style={styles.switchRoleBtn} onPress={logout}>
-        <Ionicons name="log-out-outline" size={18} color={COLORS.white} />
-        <Text style={{ color: COLORS.white, fontWeight: "800" }}>
-          Đăng xuất để chuyển sang tài khoản khác
-        </Text>
-      </TouchableOpacity>
-    </View>
+      <OwnerTab.Screen
+        name="OwnerSubmitTab"
+        component={OwnerSubmitShopScreen}
+        options={{ tabBarLabel: "Đề Xuất Quán" }}
+      />
+      <OwnerTab.Screen
+        name="OwnerInboxTab"
+        component={OwnerInboxScreen}
+        options={{ tabBarLabel: "CSKH & Hồ Sơ" }}
+      />
+    </OwnerTab.Navigator>
   );
 }
 
+// ============================================================================
+// 3. BOTTOM TABS CHO VAI TRÒ ADMIN (QUẢN TRỊ VIÊN)
+// ============================================================================
+function AdminBottomTabs() {
+  return (
+    <AdminTab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: "#FDE68A",
+        tabBarInactiveTintColor: "#A89888",
+        tabBarStyle: [
+          styles.tabBar,
+          { backgroundColor: COLORS.textMain, borderTopColor: "#3A281B" },
+        ],
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarIcon: ({ focused, color, size }) => {
+          let iconName: IoniconsName = "shield-checkmark-outline";
+          if (route.name === "AdminModerationTab") {
+            iconName = focused
+              ? "shield-checkmark"
+              : "shield-checkmark-outline";
+          } else if (route.name === "AdminCatalogTab") {
+            iconName = focused ? "layers" : "layers-outline";
+          } else if (route.name === "AdminMapPreviewTab") {
+            iconName = focused ? "map" : "map-outline";
+          }
+          return <Ionicons name={iconName} size={size ?? 22} color={color} />;
+        },
+      })}
+    >
+      <AdminTab.Screen
+        name="AdminModerationTab"
+        component={AdminModerationScreen}
+        options={{ tabBarLabel: "Kiểm Duyệt" }}
+      />
+      <AdminTab.Screen
+        name="AdminCatalogTab"
+        component={AdminCatalogScreen}
+        options={{ tabBarLabel: "95+ Quán" }}
+      />
+      <AdminTab.Screen
+        name="AdminMapPreviewTab"
+        component={MapScreen}
+        options={{ tabBarLabel: "Bản Đồ Live" }}
+      />
+    </AdminTab.Navigator>
+  );
+}
+
+// ============================================================================
+// ROOT NAVIGATOR ĐIỀU PHỐI THEO TRẠNG THÁI ĐĂNG NHẬP & ROLE
+// ============================================================================
 export const AppNavigator: React.FC = () => {
   const { user, isLoadingAuth } = useAuth();
 
@@ -135,16 +209,21 @@ export const AppNavigator: React.FC = () => {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
           <Stack.Screen name="Auth" component={AuthScreen} />
-        ) : user.role === "USER" ? (
+        ) : user.role === "ADMIN" ? (
+          <>
+            <Stack.Screen name="AdminTabs" component={AdminBottomTabs} />
+            <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
+          </>
+        ) : user.role === "SHOP_OWNER" ? (
+          <>
+            <Stack.Screen name="OwnerTabs" component={OwnerBottomTabs} />
+            <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
+          </>
+        ) : (
           <>
             <Stack.Screen name="UserTabs" component={UserBottomTabs} />
             <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
           </>
-        ) : (
-          <Stack.Screen
-            name="RoleWorkspace"
-            component={RoleWorkspacePlaceholder}
-          />
         )}
       </Stack.Navigator>
     </NavigationContainer>
@@ -160,26 +239,16 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 12,
   },
-  placeholderTitle: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: COLORS.textMain,
-    textAlign: "center",
+  tabBar: {
+    height: Platform.OS === "ios" ? 84 : 64,
+    paddingTop: 6,
+    paddingBottom: Platform.OS === "ios" ? 24 : 8,
+    backgroundColor: COLORS.card,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
-  placeholderSub: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  switchRoleBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 14,
-    marginTop: 8,
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: "700",
   },
 });

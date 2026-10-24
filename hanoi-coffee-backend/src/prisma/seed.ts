@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as bcrypt from 'bcrypt';
 
-// KHỞI TẠO PRISMA 7 VỚI DRIVER ADAPTER (@prisma/adapter-pg)
+// Initialize Prisma with the PostgreSQL driver adapter.
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error('Thiếu biến môi trường DATABASE_URL trong file .env!');
@@ -25,7 +25,7 @@ async function main() {
     'Bắt đầu nạp dữ liệu mẫu (3 Roles + 7 Style Tags + 75 Quán Hà Nội)...',
   );
 
-  // 1. Khởi tạo sẵn 3 tài khoản đại diện cho 3 vai trò để test ngay lập tức
+  // Create sample accounts for each role.
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 
   const admin = await prisma.user.upsert({
@@ -78,7 +78,7 @@ async function main() {
   console.log(`   - SHOP_OWNER : ${sampleOwner.email}`);
   console.log(`   - USER       : ${sampleUser.email}`);
 
-  // 2. 7 Styles
+  // Seed the seven shop styles.
   const styleDefinitions = [
     {
       code: 'SPECIALTY',
@@ -138,7 +138,7 @@ async function main() {
     tagMap.set(item.code, tag.id);
   }
 
-  // 3. Đọc file seed_cfShops.json và nạp từng quán kèm tọa độ PostGIS + hình ảnh
+  // Load shops, PostGIS coordinates, and images from the seed file.
   const candidatePaths = [
     path.join(process.cwd(), 'src', 'prisma', 'seed_cfShops.json'),
     path.join(process.cwd(), 'prisma', 'seed_cfShops.json'),
@@ -153,7 +153,7 @@ async function main() {
   const shops = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
   const validSlugs = shops.map((s: { slug: string }) => s.slug);
 
-  // Dọn dẹp các quán cũ không còn trong danh sách seed_cfShops.json
+  // Remove shops that are no longer in the seed file.
   await prisma.coffeeShop.deleteMany({
     where: {
       slug: { notIn: validSlugs },
@@ -256,14 +256,14 @@ async function main() {
       },
     });
 
-    // QUAN TRỌNG: Cập nhật cột không gian PostGIS (Kinh độ lng đứng trước, Vĩ độ lat đứng sau!)
+    // PostGIS coordinates must be longitude, then latitude.
     await prisma.$executeRaw`
       UPDATE coffee_shops
       SET location = ST_SetSRID(ST_MakePoint(${Number(shop.lng)}, ${Number(shop.lat)}), 4326)::geography
       WHERE id = ${createdShop.id}::uuid;
     `;
 
-    // Xóa menu cũ (nếu chạy lại seed) và tạo lại danh sách món Signature
+    // Replace existing menu items with the seeded signature drinks.
     await prisma.shopMenuItem.deleteMany({ where: { shopId: createdShop.id } });
     await prisma.shopMenuItem.createMany({
       data: shop.signature_drinks.map((drinkName: string, idx: number) => ({
@@ -276,7 +276,7 @@ async function main() {
       })),
     });
 
-    // Gắn thẻ phong cách (Tag đầu tiên là Primary Style để hiển thị màu Marker trên bản đồ)
+    // The first tag sets the shop's primary map marker color.
     for (let i = 0; i < shop.styles.length; i++) {
       const tagId = tagMap.get(shop.styles[i]);
       if (tagId) {

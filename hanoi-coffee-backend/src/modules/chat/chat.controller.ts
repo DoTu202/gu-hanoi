@@ -15,13 +15,11 @@ import * as currentUserDecorator from '../../common/decorators/current-user.deco
 export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
-  // POST /api/v1/chat/ai-assistant
   @Post('ai-assistant')
   async askAiAssistant(@Body() dto: AskAiAssistantDto) {
     return this.chatService.askAiAssistant(dto);
   }
 
-  // GET /api/v1/chat/conversations
   @UseGuards(JwtAuthGuard)
   @Get('conversations')
   async getMyConversations(
@@ -31,7 +29,6 @@ export class ChatController {
     return this.chatService.getUserConversations(user.id);
   }
 
-  // GET /api/v1/chat/conversations/:shopIdOrSlug
   @UseGuards(JwtAuthGuard)
   @Get('conversations/:shopIdOrSlug')
   async getOrCreateConversation(
@@ -42,7 +39,6 @@ export class ChatController {
     return this.chatService.getOrCreateConversation(user.id, shopIdOrSlug);
   }
 
-  // POST /api/v1/chat/conversations/:shopIdOrSlug/messages
   @UseGuards(JwtAuthGuard)
   @Post('conversations/:shopIdOrSlug/messages')
   async sendDirectMessage(
@@ -52,5 +48,25 @@ export class ChatController {
     @Body() dto: SendDirectMessageDto,
   ) {
     return this.chatService.sendDirectMessage(user.id, shopIdOrSlug, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('owner-inbox')
+  async getOwnerInbox(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+  ) {
+    return this.chatService.getOwnerInboxConversations(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('owner-inbox/:conversationId/reply')
+  async replyAsOwner(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+    @Param('conversationId') conversationId: string,
+    @Body() dto: SendDirectMessageDto,
+  ) {
+    return this.chatService.replyAsShopOwner(user.id, conversationId, dto);
   }
 }

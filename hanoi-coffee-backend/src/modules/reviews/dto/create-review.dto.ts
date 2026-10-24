@@ -31,13 +31,13 @@ export class CreateReviewDto {
 
   @IsOptional()
   @IsString()
-  visitPurpose?: string; // VD: "WORK_STUDY", "DATE", "HANGOUT"
+  visitPurpose?: string; // e.g., "WORK_STUDY", "DATE", "HANGOUT"
 
   @IsString()
   @IsNotEmpty({ message: 'Nội dung đánh giá không được để trống' })
   reviewMarkdown: string;
 
-  // Tọa độ GPS tùy chọn để xác thực huy hiệu "Verified Visit" trong bán kính 150m
+  // Optional coordinates used to verify visits within 150 meters.
   @IsOptional()
   @IsNumber()
   userLat?: number;

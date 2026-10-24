@@ -9,7 +9,6 @@ import * as currentUserDecorator from '../../common/decorators/current-user.deco
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
-  // POST /api/v1/shops/:shopId/reviews
   @Post()
   async createReview(
     @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,

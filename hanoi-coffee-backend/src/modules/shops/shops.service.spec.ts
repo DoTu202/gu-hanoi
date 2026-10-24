@@ -4,7 +4,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ShopsService } from './shops.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-// ─── Mock PrismaService ───────────────────────────────────────────────────────
 const mockPrisma = {
   styleTag: {
     findMany: vi.fn(),
@@ -31,7 +30,6 @@ describe('ShopsService', () => {
     service = module.get<ShopsService>(ShopsService);
   });
 
-  // ─── getAllStyleTags ────────────────────────────────────────────────────────
   describe('getAllStyleTags()', () => {
     it('trả về danh sách style tags', async () => {
       const mockTags = [
@@ -58,7 +56,6 @@ describe('ShopsService', () => {
     });
   });
 
-  // ─── getShopDetailBySlug ───────────────────────────────────────────────────
   describe('getShopDetailBySlug()', () => {
     const mockShop = {
       id: 'uuid-1',
@@ -97,7 +94,6 @@ describe('ShopsService', () => {
     });
   });
 
-  // ─── findRecommendedNearbyShops ────────────────────────────────────────────
   describe('findRecommendedNearbyShops()', () => {
     it('trả về danh sách quán gần vị trí GPS', async () => {
       const mockRows = [
@@ -126,7 +122,7 @@ describe('ShopsService', () => {
       const result = await service.findRecommendedNearbyShops({
         lat: 21.0285,
         lng: 105.8542,
-        radiusMeters: 100, // bán kính rất nhỏ
+        radiusMeters: 100,
       });
 
       expect(result).toEqual([]);

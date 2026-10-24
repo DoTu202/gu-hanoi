@@ -48,7 +48,7 @@ export class NearbyShopsQueryDto {
   @IsString()
   keyword?: string;
 
-  // Filter for shops that are currently open
+  // Return only shops that are currently open.
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
@@ -62,7 +62,7 @@ export enum InteractionActionType {
   SHARE = 'SHARE',
 }
 
-// Track user interaction signals on map markers and shop details
+// Request body for recording shop interactions.
 export class RecordInteractionDto {
   @IsEnum(InteractionActionType, {
     message:

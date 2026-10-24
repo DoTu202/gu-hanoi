@@ -72,7 +72,7 @@ export class ModerationService {
     });
   }
 
-  // Retrieve all coffee shops owned/claimed by the authenticated merchant
+  // List shops owned by the merchant.
   async getMyOwnedShops(ownerId: string) {
     return this.prisma.coffeeShop.findMany({
       where: { ownerId },
@@ -87,7 +87,7 @@ export class ModerationService {
     });
   }
 
-  // Submit a moderation request for operational updates (wifi, hours, pricing, announcements)
+  // Submit an operational update for moderation.
   async submitUpdateShopInfo(
     requesterId: string,
     requesterRole: UserRole,
@@ -177,7 +177,7 @@ export class ModerationService {
     return this.prisma.$transaction(async (tx) => {
       let publishedShopId = request.targetShopId;
 
-      // Branch 1: Approve new shop submission (creates coffee_shops record, PostGIS location, and signature items)
+      // Approve a new shop submission.
       if (request.requestType === ModerationRequestType.NEW_SHOP_SUBMISSION) {
         const dScore = dto.drinkScore ?? 8.8;
         const sScore = dto.serviceScore ?? 8.8;
@@ -206,6 +206,8 @@ export class ModerationService {
             priceMin: Number(payload.priceMin || 35000),
             priceMax: Number(payload.priceMax || 65000),
             wifiPassword: payload.wifiPassword || null,
+            parkingInfo: payload.parkingInfo || null,
+            coverImageUrl: payload.coverImageUrl || null,
             hasCarParking: Boolean(payload.hasCarParking),
             isPetFriendly: Boolean(payload.isPetFriendly),
             editorialDrinkScore: dScore,
@@ -222,7 +224,7 @@ export class ModerationService {
 
         publishedShopId = createdShop.id;
 
-        // Set PostGIS spatial point (Longitude first, Latitude second)
+        // PostGIS coordinates must be longitude, then latitude.
         await tx.$executeRaw`
           UPDATE coffee_shops
           SET location = ST_SetSRID(ST_MakePoint(${Number(payload.lng)}, ${Number(payload.lat)}), 4326)::geography
@@ -247,9 +249,25 @@ export class ModerationService {
             })),
           });
         }
+
+        if (Array.isArray(payload.tagCodes) && payload.tagCodes.length > 0) {
+          const styleTags = await tx.styleTag.findMany({
+            where: { code: { in: payload.tagCodes } },
+          });
+          if (styleTags.length > 0) {
+            await tx.coffeeShopTag.createMany({
+              data: styleTags.map((t, idx) => ({
+                shopId: createdShop.id,
+                tagId: t.id,
+                isPrimaryStyle: idx === 0,
+              })),
+              skipDuplicates: true,
+            });
+          }
+        }
       }
 
-      // Branch 2: Approve shop ownership claim (assigns ownerId and flags user as verified owner)
+      // Approve a shop ownership claim.
       if (
         request.requestType === ModerationRequestType.CLAIM_EXISTING_SHOP &&
         request.targetShopId
@@ -264,7 +282,7 @@ export class ModerationService {
         });
       }
 
-      // Branch 3: Approve operational information update (updates shop operational fields and refreshes signature drinks)
+      // Approve an operational update.
       if (
         request.requestType === ModerationRequestType.UPDATE_SHOP_INFO &&
         request.targetShopId
@@ -345,7 +363,6 @@ export class ModerationService {
         },
       });
 
-      // Record audit log entry
       await tx.moderationAuditLog.create({
         data: {
           requestId,
@@ -388,7 +405,6 @@ export class ModerationService {
         },
       });
 
-      // Record audit log entry
       await tx.moderationAuditLog.create({
         data: {
           requestId,
@@ -403,7 +419,7 @@ export class ModerationService {
     });
   }
 
-  // Admin directly creates and publishes a coffee shop to the map (bypassing review queue)
+  // Create and publish a shop without the review queue.
   async adminDirectCreateShop(adminId: string, dto: AdminDirectCreateShopDto) {
     const existingSlug = await this.prisma.coffeeShop.findUnique({
       where: { slug: dto.slug },
@@ -452,7 +468,7 @@ export class ModerationService {
         },
       });
 
-      // Set PostGIS spatial point (Longitude first, Latitude second)
+      // PostGIS coordinates must be longitude, then latitude.
       await tx.$executeRaw`
         UPDATE coffee_shops
         SET location = ST_SetSRID(ST_MakePoint(${Number(dto.lng)}, ${Number(dto.lat)}), 4326)::geography
@@ -471,11 +487,53 @@ export class ModerationService {
         });
       }
 
+      if (dto.tagCodes && dto.tagCodes.length > 0) {
+        const styleTags = await tx.styleTag.findMany({
+          where: { code: { in: dto.tagCodes } },
+        });
+        if (styleTags.length > 0) {
+          await tx.coffeeShopTag.createMany({
+            data: styleTags.map((t) => ({
+              shopId: createdShop.id,
+              tagId: t.id,
+              weight: 1.0,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
       return createdShop;
     });
   }
 
-  // Admin fast-toggle shop visibility (e.g., TEMPORARILY_CLOSED for renovation, ARCHIVED)
+  // List all shops for Admin Catalog & Merchant Claim search.
+  async listAllShopsForCatalog(q?: string) {
+    const keyword = q?.trim();
+    return this.prisma.coffeeShop.findMany({
+      where: keyword
+        ? {
+            OR: [
+              { name: { contains: keyword, mode: 'insensitive' } },
+              { district: { contains: keyword, mode: 'insensitive' } },
+              { addressLine: { contains: keyword, mode: 'insensitive' } },
+              { slug: { contains: keyword, mode: 'insensitive' } },
+            ],
+          }
+        : undefined,
+      include: {
+        tags: { include: { tag: true } },
+        menuItems: true,
+        owner: {
+          select: { id: true, fullName: true, email: true },
+        },
+      },
+      orderBy: [{ overallExperienceScore: 'desc' }, { updatedAt: 'desc' }],
+      take: 150,
+    });
+  }
+
+  // Update shop visibility status.
   async adminUpdateShopStatus(shopId: string, dto: AdminUpdateShopStatusDto) {
     const shop = await this.prisma.coffeeShop.findUnique({
       where: { id: shopId },

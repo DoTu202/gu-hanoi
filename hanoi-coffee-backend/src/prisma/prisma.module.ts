@@ -1,9 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 import { PrismaService } from './prisma.service.js';
 
-@Global() // Giúp PrismaService có hiệu lực toàn cục trong mọi Module khác
+@Global()
 @Module({
   providers: [PrismaService],
-  exports: [PrismaService], // BẮT BUỘC phải có exports để các Service khác inject được
+  exports: [PrismaService],
 })
 export class PrismaModule {}

@@ -1,14 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
-// import { App } from 'supertest/types.';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 
 /**
- * E2E Tests — Yêu cầu server + DB đang chạy
+ * End-to-end tests require a running server and database.
  *
- * Khởi động trước khi chạy:
+ * Start them before running:
  *   docker compose up -d
  *   npm run test:e2e
  */
@@ -175,7 +174,7 @@ describe('Reviews API (e2e)', () => {
     );
     await app.init();
 
-    // Đăng ký & lấy token để test authenticated endpoints
+    // Register a user and obtain a token for authenticated endpoints.
     const email = `reviewer_${Date.now()}@gmail.com`;
     const reg = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
@@ -217,7 +216,7 @@ describe('Reviews API (e2e)', () => {
       .post('/api/v1/shops/any-shop-id/reviews')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
-        drinkRating: 11, // vượt max
+        drinkRating: 11, // Exceeds the maximum.
         serviceRating: 7,
         spaceRating: 9,
         reviewMarkdown: 'Test',
