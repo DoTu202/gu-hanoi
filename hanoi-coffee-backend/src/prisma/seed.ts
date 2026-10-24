@@ -151,6 +151,14 @@ async function main() {
   }
 
   const shops = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+  const validSlugs = shops.map((s: { slug: string }) => s.slug);
+
+  // Dọn dẹp các quán cũ không còn trong danh sách seed_cfShops.json
+  await prisma.coffeeShop.deleteMany({
+    where: {
+      slug: { notIn: validSlugs },
+    },
+  });
 
   for (const shop of shops) {
     const overallScore = Number(
@@ -167,7 +175,7 @@ async function main() {
       `- **Giờ mở cửa:** ${shop.open_time} - ${shop.close_time} | **Mức giá:** ${shop.price_min.toLocaleString('vi-VN')}đ - ${shop.price_max.toLocaleString('vi-VN')}đ`,
       `- **Đánh giá trải nghiệm:** ${shop.short_summary}`,
       `- **Đồ uống nổi bật (Must-try):** ${shop.signature_drinks.join(', ')}`,
-      `- **Nguồn tham khảo:** [Xem bài gốc trên @bemycoffee.hn](${shop.source_url})`,
+      `- **Nguồn tham khảo:** [Xem bài gốc trên Instagram](${shop.source_url})`,
     ].join('\n');
 
     const coverImageUrl: string | null = shop.cover_image_url || null;
@@ -180,9 +188,34 @@ async function main() {
     const createdShop = await prisma.coffeeShop.upsert({
       where: { slug: shop.slug },
       update: {
+        name: shop.name,
+        addressLine: shop.address,
+        district: shop.district,
         latitude: shop.lat,
         longitude: shop.lng,
+        openingHours: `${shop.open_time} - ${shop.close_time}`,
+        openTime: shop.open_time,
+        closeTime: shop.close_time,
+        closedDays: shop.closed_days,
+        isOpen247: shop.open_time === '00:00' && shop.close_time === '23:59',
+        priceMin: shop.price_min,
+        priceMax: shop.price_max,
+        wifiPassword: shop.wifi_pass || null,
+        wifiQuality: shop.wifi_quality as WifiQuality,
+        hasAc: shop.has_ac,
+        hasCarParking: shop.has_car_parking,
+        isPetFriendly: shop.is_pet_friendly,
+        hasPastryOrFood: shop.has_pastry,
+        seatingComfort: shop.seating_comfort as SeatingComfort,
+        powerOutlets: shop.power_outlets as PowerOutletLevel,
+        noiseLevel: shop.noise_level as NoiseLevel,
+        editorialDrinkScore: shop.drink_score,
+        editorialServiceScore: shop.service_score,
+        editorialSpaceScore: shop.space_score,
         overallExperienceScore: overallScore,
+        shortSummary: shop.short_summary,
+        editorialMarkdown: markdownReview,
+        sourceReferenceUrl: shop.source_url,
         coverImageUrl,
         galleryImages,
       },

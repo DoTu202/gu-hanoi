@@ -170,7 +170,7 @@ export class ShopsService {
       ) primary_tag ON TRUE
       WHERE ${whereClause}
       ORDER BY "recommendationRankScore" DESC, "distanceMeters" ASC
-      LIMIT 50;
+      LIMIT 100;
     `;
 
     return shops;
