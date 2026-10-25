@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiClient } from "../api/client";
-import { OwnerInboxConversationItem } from "../types/api.types";
+import { chatApi } from "../api/endpoints";
 
 export interface CustomerInquiryThread {
   id: string;
@@ -88,9 +87,8 @@ export function useOwnerInbox() {
 
   const fetchOwnerInbox = useCallback(async () => {
     try {
-      const res = await apiClient.get("/chat/owner-inbox");
-      const items: OwnerInboxConversationItem[] = res.data?.items || [];
-      if (Array.isArray(items) && items.length > 0) {
+      const items = await chatApi.getOwnerInbox();
+      if (items.length > 0) {
         const mappedRealThreads: CustomerInquiryThread[] = items.map((conv) => {
           const messages = conv.messages || [];
           const lastUserMsg = [...messages]
@@ -156,9 +154,7 @@ export function useOwnerInbox() {
 
       if (targetThread?.isRealBackendThread) {
         try {
-          await apiClient.post(`/chat/owner-inbox/${threadId}/reply`, {
-            content: replyContent,
-          });
+          await chatApi.replyOwnerInbox(threadId, replyContent);
         } catch (err) {
           console.warn("Không thể lưu tin nhắn phản hồi lên server:", err);
         }

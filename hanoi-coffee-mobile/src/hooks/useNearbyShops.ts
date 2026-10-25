@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiClient } from "../api/client";
-import { NearbyShopItem, NearbyShopsResponse } from "../types/api.types";
+import { NearbyShopsParams, shopsApi } from "../api/endpoints";
+import { NearbyShopItem } from "../types/api.types";
+import { DEFAULT_HANOI_CENTER } from "../utils/location";
 import { useDebounce } from "./useDebounce";
-
-const DEFAULT_HANOI_CENTER = { lat: 21.0285, lng: 105.8542 };
 
 /**
  * Custom Hook: Quản lý danh sách quán cà phê gợi ý tại Trang Chủ (HomeScreen).
@@ -21,7 +20,7 @@ export function useNearbyShops() {
 
   const fetchRecommendations = useCallback(async () => {
     try {
-      const params: Record<string, any> = {
+      const params: NearbyShopsParams = {
         lat: DEFAULT_HANOI_CENTER.lat,
         lng: DEFAULT_HANOI_CENTER.lng,
         radiusMeters: 12000,
@@ -30,10 +29,8 @@ export function useNearbyShops() {
       if (activeStyle !== "ALL") params.styleCode = activeStyle;
       if (onlyWorkTable) params.needsWorkTable = true;
 
-      const res = await apiClient.get<NearbyShopsResponse>("/shops/nearby", {
-        params,
-      });
-      setShops(res.data.items || []);
+      const data = await shopsApi.getNearby(params);
+      setShops(data.items || []);
     } catch {
       // Giữ nguyên danh sách hiện tại nếu mất kết nối tạm thời
     } finally {

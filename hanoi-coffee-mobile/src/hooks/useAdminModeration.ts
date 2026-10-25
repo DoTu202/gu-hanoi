@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiClient } from "../api/client";
+import { adminApi } from "../api/endpoints";
+import { getApiMessage } from "../api/unwrap";
 import {
   ApproveModerationPayload,
   ModerationRequestItem,
@@ -24,12 +25,7 @@ export function useAdminModeration() {
     async (filter: ModerationStatus = statusFilter) => {
       setLoading(true);
       try {
-        const res = await apiClient.get("/admin/moderation-requests", {
-          params: { status: filter },
-        });
-        const list: ModerationRequestItem[] =
-          res.data?.data || res.data || [];
-        setRequests(Array.isArray(list) ? list : []);
+        setRequests(await adminApi.getModerationRequests(filter));
       } catch (error) {
         console.warn("Lỗi tải hàng đợi kiểm duyệt Admin:", error);
       } finally {
@@ -56,13 +52,10 @@ export function useAdminModeration() {
     ): Promise<string> => {
       setSubmittingApprove(true);
       try {
-        const res = await apiClient.post(
-          `/admin/moderation-requests/${requestId}/approve`,
-          payload
-        );
+        const body = await adminApi.approveRequest(requestId, payload);
         await fetchQueue(statusFilter);
-        return (
-          res.data?.message ||
+        return getApiMessage(
+          body,
           "Hồ sơ đã được duyệt và cập nhật trực tiếp lên cơ sở dữ liệu PostGIS."
         );
       } finally {
@@ -76,15 +69,13 @@ export function useAdminModeration() {
     async (requestId: string, rejectionReason: string): Promise<string> => {
       setSubmittingReject(true);
       try {
-        const res = await apiClient.post(
-          `/admin/moderation-requests/${requestId}/reject`,
-          {
-            rejectionReason: rejectionReason.trim(),
-          }
+        const body = await adminApi.rejectRequest(
+          requestId,
+          rejectionReason.trim()
         );
         await fetchQueue(statusFilter);
-        return (
-          res.data?.message ||
+        return getApiMessage(
+          body,
           "Đã gửi phản hồi yêu cầu chỉnh sửa cho Chủ quán."
         );
       } finally {

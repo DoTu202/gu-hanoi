@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiClient } from "../api/client";
+import { merchantApi } from "../api/endpoints";
+import { getApiMessage } from "../api/unwrap";
 import {
   ModerationRequestItem,
   SubmitNewShopPayload,
@@ -18,9 +19,7 @@ export function useMerchantSubmissions() {
   const fetchMyRequests = useCallback(async () => {
     setLoadingHistory(true);
     try {
-      const res = await apiClient.get("/merchant/my-requests");
-      const list: ModerationRequestItem[] = res.data?.data || res.data || [];
-      setMyRequests(Array.isArray(list) ? list : []);
+      setMyRequests(await merchantApi.getMyRequests());
     } catch (error) {
       console.warn("Lỗi tải lịch sử phiếu đề xuất:", error);
     } finally {
@@ -42,10 +41,10 @@ export function useMerchantSubmissions() {
     async (payload: SubmitNewShopPayload): Promise<string> => {
       setSubmitting(true);
       try {
-        const res = await apiClient.post("/merchant/submissions", payload);
+        const body = await merchantApi.submitNewShop(payload);
         await fetchMyRequests();
-        return (
-          res.data?.message ||
+        return getApiMessage(
+          body,
           `Hồ sơ quán "${payload.name}" đã được đưa vào hàng đợi kiểm duyệt của Admin @bemycoffee.hn.`
         );
       } finally {

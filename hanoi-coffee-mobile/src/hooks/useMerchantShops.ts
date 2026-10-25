@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiClient } from "../api/client";
+import { adminApi, merchantApi } from "../api/endpoints";
+import { getApiMessage } from "../api/unwrap";
 import {
   AdminCatalogShopItem,
   OwnedShopItem,
@@ -25,9 +26,7 @@ export function useMerchantShops() {
 
   const fetchMyOwnedShops = useCallback(async () => {
     try {
-      const response = await apiClient.get("/merchant/my-shops");
-      const list: OwnedShopItem[] = response.data?.data || response.data || [];
-      const normalized = Array.isArray(list) ? list : [];
+      const normalized = await merchantApi.getMyShops();
       setOwnedShops(normalized);
       setSelectedShopIndex((prev) =>
         prev >= normalized.length ? 0 : prev
@@ -59,13 +58,10 @@ export function useMerchantShops() {
     async (shopId: string, payload: UpdateShopInfoPayload): Promise<string> => {
       setSubmittingUpdate(true);
       try {
-        const res = await apiClient.patch(
-          `/merchant/shops/${shopId}/update-request`,
-          payload
-        );
+        const body = await merchantApi.requestShopUpdate(shopId, payload);
         await fetchMyOwnedShops();
-        return (
-          res.data?.message ||
+        return getApiMessage(
+          body,
           "Thông tin vận hành mới (Wi-Fi, Giờ mở cửa, Menu, Thông báo) đã được chuyển vào hàng đợi Kiểm duyệt của Admin."
         );
       } finally {
@@ -78,13 +74,7 @@ export function useMerchantShops() {
   const searchCatalogForClaim = useCallback(async (keyword: string) => {
     setLoadingCatalog(true);
     try {
-      const res = await apiClient.get("/admin/shops", {
-        params: {
-          q: keyword.trim() || undefined,
-        },
-      });
-      const items: AdminCatalogShopItem[] = res.data?.data || res.data || [];
-      setCatalogShops(Array.isArray(items) ? items : []);
+      setCatalogShops(await adminApi.searchShops(keyword));
     } catch (error) {
       console.warn("Lỗi tìm quán để claim:", error);
     } finally {
@@ -96,11 +86,9 @@ export function useMerchantShops() {
     async (shopId: string, shopName: string, proofNote: string): Promise<string> => {
       setSubmittingClaim(true);
       try {
-        const res = await apiClient.post(`/merchant/shops/${shopId}/claim`, {
-          proofNote: proofNote.trim(),
-        });
-        return (
-          res.data?.message ||
+        const body = await merchantApi.claimShop(shopId, proofNote.trim());
+        return getApiMessage(
+          body,
           `Yêu cầu nhận quyền quản trị quán "${shopName}" đã được gửi tới Admin. Bạn có thể theo dõi tiến độ tại tab "Đề Xuất Quán".`
         );
       } finally {

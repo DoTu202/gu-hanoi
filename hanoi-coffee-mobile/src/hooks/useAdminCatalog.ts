@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiClient } from "../api/client";
+import { adminApi } from "../api/endpoints";
+import { getApiMessage } from "../api/unwrap";
 import {
   AdminCatalogShopItem,
   AdminDirectCreateShopPayload,
@@ -28,13 +29,7 @@ export function useAdminCatalog() {
 
   const fetchCatalog = useCallback(async (keyword: string = "") => {
     try {
-      const res = await apiClient.get("/admin/shops", {
-        params: {
-          q: keyword.trim() || undefined,
-        },
-      });
-      const list: AdminCatalogShopItem[] = res.data?.data || res.data || [];
-      setShops(Array.isArray(list) ? list : []);
+      setShops(await adminApi.searchShops(keyword));
     } catch (error) {
       console.warn("Lỗi tải danh mục quán cho Admin:", error);
     } finally {
@@ -62,9 +57,7 @@ export function useAdminCatalog() {
 
       setTogglingId(shop.id);
       try {
-        const res = await apiClient.patch(`/admin/shops/${shop.id}/status`, {
-          status: nextStatus,
-        });
+        const body = await adminApi.updateShopStatus(shop.id, nextStatus);
         setShops((prev) =>
           prev.map((item) =>
             item.id === shop.id ? { ...item, status: nextStatus } : item
@@ -72,9 +65,10 @@ export function useAdminCatalog() {
         );
         return {
           nextStatus,
-          message:
-            res.data?.message ||
-            `Quán "${shop.name}" đã chuyển sang trạng thái ${nextStatus}.`,
+          message: getApiMessage(
+            body,
+            `Quán "${shop.name}" đã chuyển sang trạng thái ${nextStatus}.`
+          ),
         };
       } finally {
         setTogglingId(null);
@@ -87,10 +81,10 @@ export function useAdminCatalog() {
     async (payload: AdminDirectCreateShopPayload): Promise<string> => {
       setCreating(true);
       try {
-        const res = await apiClient.post("/admin/shops", payload);
+        const body = await adminApi.createShop(payload);
         await fetchCatalog(searchQuery);
-        return (
-          res.data?.message ||
+        return getApiMessage(
+          body,
           `Quán "${payload.name}" đã được ghim trực tiếp lên bản đồ PostGIS.`
         );
       } finally {

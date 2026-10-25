@@ -11,6 +11,12 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
 import { COLORS } from "../theme/theme";
+import {
+  AdminTabParamList,
+  OwnerTabParamList,
+  RootStackParamList,
+  UserTabParamList,
+} from "./types";
 
 // Auth Screen
 import { AuthScreen } from "../screens/auth/AuthScreen";
@@ -32,10 +38,10 @@ import { OwnerInboxScreen } from "../screens/owner/OwnerInboxScreen";
 import { AdminModerationScreen } from "../screens/admin/AdminModerationScreen";
 import { AdminCatalogScreen } from "../screens/admin/AdminCatalogScreen";
 
-const Stack = createNativeStackNavigator();
-const UserTab = createBottomTabNavigator();
-const OwnerTab = createBottomTabNavigator();
-const AdminTab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const UserTab = createBottomTabNavigator<UserTabParamList>();
+const OwnerTab = createBottomTabNavigator<OwnerTabParamList>();
+const AdminTab = createBottomTabNavigator<AdminTabParamList>();
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 

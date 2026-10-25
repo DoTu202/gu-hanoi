@@ -1,0 +1,44 @@
+import { apiClient } from "../client";
+import { ApiMessageBody } from "../unwrap";
+import { NearbyShopsResponse, ShopDetailData } from "../../types/api.types";
+
+export interface NearbyShopsParams {
+  lat: number;
+  lng: number;
+  radiusMeters?: number;
+  keyword?: string;
+  styleCode?: string;
+  needsWorkTable?: boolean;
+}
+
+export interface CreateReviewPayload {
+  drinkRating: number;
+  serviceRating: number;
+  spaceRating: number;
+  reviewMarkdown: string;
+  visitPurpose: string;
+  userLat?: number;
+  userLng?: number;
+}
+
+export const shopsApi = {
+  async getNearby(params: NearbyShopsParams): Promise<NearbyShopsResponse> {
+    const res = await apiClient.get<NearbyShopsResponse>("/shops/nearby", {
+      params,
+    });
+    return res.data;
+  },
+
+  async getDetail(slug: string): Promise<ShopDetailData> {
+    const res = await apiClient.get<ShopDetailData>(`/shops/${slug}`);
+    return res.data;
+  },
+
+  async createReview(
+    shopId: string,
+    payload: CreateReviewPayload
+  ): Promise<ApiMessageBody> {
+    const res = await apiClient.post(`/shops/${shopId}/reviews`, payload);
+    return res.data;
+  },
+};
