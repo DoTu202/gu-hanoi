@@ -83,6 +83,7 @@ export function useOwnerInbox() {
     useState<CustomerInquiryThread[]>(INITIAL_DEMO_THREADS);
   const [filterMode, setFilterMode] = useState<InboxFilterMode>("ALL");
   const [activeThreadId, setActiveThreadId] = useState<string | null>("inq-1");
+  const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const fetchOwnerInbox = useCallback(async () => {
@@ -140,6 +141,14 @@ export function useOwnerInbox() {
     fetchOwnerInbox();
   }, [fetchOwnerInbox]);
 
+  const setDraft = useCallback((threadId: string, text: string) => {
+    setDraftReplies((prev) => ({ ...prev, [threadId]: text }));
+  }, []);
+
+  const toggleThread = useCallback((threadId: string) => {
+    setActiveThreadId((prev) => (prev === threadId ? null : threadId));
+  }, []);
+
   const sendReply = useCallback(
     async (threadId: string, text: string) => {
       if (!text.trim()) return;
@@ -151,6 +160,7 @@ export function useOwnerInbox() {
           t.id === threadId ? { ...t, ownerReply: replyContent } : t
         )
       );
+      setDraftReplies((prev) => ({ ...prev, [threadId]: "" }));
 
       if (targetThread?.isRealBackendThread) {
         try {
@@ -189,6 +199,9 @@ export function useOwnerInbox() {
     setFilterMode,
     activeThreadId,
     setActiveThreadId,
+    toggleThread,
+    draftReplies,
+    setDraft,
     refreshing,
     refreshInbox,
     sendReply,

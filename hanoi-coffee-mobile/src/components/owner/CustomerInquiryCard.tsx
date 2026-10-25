@@ -1,5 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -18,6 +18,9 @@ import { extractInitials } from "../../utils/formatters";
 interface CustomerInquiryCardProps {
   thread: CustomerInquiryThread;
   isExpanded: boolean;
+  /** Nháp phản hồi của thread này (giữ ở cấp màn hình để không mất khi card unmount). */
+  draft: string;
+  onChangeDraft: (threadId: string, text: string) => void;
   onToggleExpand: (threadId: string) => void;
   onSendReply: (threadId: string, text: string) => void;
 }
@@ -27,13 +30,11 @@ interface CustomerInquiryCardProps {
  * Bao gồm bong bóng câu hỏi của khách, bong bóng phản hồi của chủ quán và thanh phản hồi nhanh 1 chạm.
  */
 export const CustomerInquiryCard: React.FC<CustomerInquiryCardProps> =
-  React.memo(({ thread, isExpanded, onToggleExpand, onSendReply }) => {
-    const [customReply, setCustomReply] = useState<string>("");
-
+  React.memo(
+    ({ thread, isExpanded, draft, onChangeDraft, onToggleExpand, onSendReply }) => {
     const handleSendCustom = () => {
-      if (!customReply.trim()) return;
-      onSendReply(thread.id, customReply);
-      setCustomReply("");
+      if (!draft.trim()) return;
+      onSendReply(thread.id, draft);
     };
 
     return (
@@ -155,8 +156,8 @@ export const CustomerInquiryCard: React.FC<CustomerInquiryCardProps> =
             <View style={styles.inputRow}>
               <TextInput
                 style={styles.replyInput}
-                value={customReply}
-                onChangeText={setCustomReply}
+                value={draft}
+                onChangeText={(text) => onChangeDraft(thread.id, text)}
                 placeholder="Nhập tin nhắn phản hồi trực tiếp cho khách..."
                 placeholderTextColor={COLORS.textMuted}
               />
