@@ -8,13 +8,15 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS, HANOI_DISTRICTS, STYLE_TAGS_META } from "../../theme/theme";
 
 export const ProfileScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const { user, updateTasteProfile, logout } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
 
@@ -66,10 +68,43 @@ export const ProfileScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
+      {/* HEADER BANNER ESPRESSO ĐỒNG BỘ THƯƠNG HIỆU */}
+      <View
+        style={[
+          styles.headerBanner,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <View style={styles.avatarBox}>
+            <Ionicons name="person" size={26} color={COLORS.white} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={styles.kickerRow}>
+              <MaterialCommunityIcons
+                name="shield-check"
+                size={13}
+                color="#FDE68A"
+              />
+              <Text style={styles.kickerText}>THÀNH VIÊN GU HÀ NỘI</Text>
+            </View>
+            <Text style={[styles.headerTitle, { fontSize: rf(19) }]}>
+              {user?.fullName || "Khách Hàng Gu Cà Phê"}
+            </Text>
+            <Text style={styles.headerSubtitle}>{user?.email}</Text>
+          </View>
+        </View>
+      </View>
+
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
+          paddingTop: 14,
           paddingBottom: 32,
           alignItems: "center",
         }}
@@ -79,28 +114,8 @@ export const ProfileScreen: React.FC = () => {
             width: "100%",
             maxWidth: contentMaxWidth,
             gap: 14,
-            paddingTop: 10,
           }}
         >
-          <View style={styles.userCard}>
-            <View style={styles.avatarBox}>
-              <Ionicons name="person" size={26} color={COLORS.white} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.userName, { fontSize: rf(17) }]}>
-                {user?.fullName}
-              </Text>
-              <Text style={styles.userEmail}>{user?.email}</Text>
-              <View style={styles.roleTagRow}>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={14}
-                  color={COLORS.success}
-                />
-                <Text style={styles.roleTag}>Vai trò: NGƯỜI DÙNG (USER)</Text>
-              </View>
-            </View>
-          </View>
 
           <View style={styles.tasteCard}>
             <View style={styles.cardTitleRow}>
@@ -236,29 +251,54 @@ export const ProfileScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
-  userCard: {
-    backgroundColor: COLORS.card,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  headerBanner: {
+    width: "100%",
+    backgroundColor: COLORS.textMain,
+    paddingBottom: 18,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerTopRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
   },
   avatarBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
-    backgroundColor: COLORS.primary,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: COLORS.accent,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.25)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  kickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginBottom: 2,
+  },
+  kickerText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#FDE68A",
+    letterSpacing: 0.8,
+  },
+  headerTitle: {
+    fontWeight: "800",
+    color: COLORS.white,
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: "#D4C7BC",
+    marginTop: 1,
   },
   userName: { fontWeight: "800", color: COLORS.textMain },
   userEmail: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },

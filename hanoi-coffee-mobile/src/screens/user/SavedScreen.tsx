@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { useNavigation } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
@@ -16,6 +17,7 @@ import { COLORS } from "../../theme/theme";
 import { getShopCoverImage } from "../../theme/shopImages";
 
 export const SavedScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { bookmarkedEntries, toggleBookmark, fetchBookmarks } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
@@ -25,29 +27,43 @@ export const SavedScreen: React.FC = () => {
   }, [fetchBookmarks]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
+      {/* HEADER BANNER ESPRESSO ĐỒNG BỘ THƯƠNG HIỆU */}
+      <View
+        style={[
+          styles.headerBanner,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <View style={{ flex: 1 }}>
+            <View style={styles.kickerRow}>
+              <Ionicons name="bookmark" size={12} color="#FDE68A" />
+              <Text style={styles.kickerText}>BỘ SƯU TẬP CỦA BẠN</Text>
+            </View>
+            <Text style={[styles.headerTitle, { fontSize: rf(19) }]}>
+              Quán Yêu Thích Đã Lưu
+            </Text>
+          </View>
+          <View style={styles.countBadge}>
+            <Ionicons name="heart" size={13} color="#F87171" />
+            <Text style={styles.countText}>
+              {bookmarkedEntries.length} quán
+            </Text>
+          </View>
+        </View>
+      </View>
+
       <View
         style={[
           styles.container,
           { paddingHorizontal: horizontalPadding, maxWidth: contentMaxWidth },
         ]}
       >
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.title, { fontSize: rf(20) }]}>
-              Quán Yêu Thích Đã Lưu
-            </Text>
-            <Text style={styles.subtitle}>
-              Danh sách các quán bạn đã thả tim trên Bản đồ & Trang chủ
-            </Text>
-          </View>
-          <View style={styles.countBadge}>
-            <Ionicons name="heart" size={13} color={COLORS.danger} />
-            <Text style={styles.countText}>
-              {bookmarkedEntries.length} quán
-            </Text>
-          </View>
-        </View>
 
         <FlatList
           data={bookmarkedEntries}
@@ -146,7 +162,7 @@ export const SavedScreen: React.FC = () => {
           )}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -156,25 +172,47 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     alignItems: "center",
   },
-  container: { flex: 1, width: "100%", paddingTop: 10 },
-  headerRow: {
+  headerBanner: {
+    width: "100%",
+    backgroundColor: COLORS.textMain,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 6,
   },
-  title: { fontWeight: "800", color: COLORS.textMain },
-  subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  kickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 3,
+  },
+  kickerText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#FDE68A",
+    letterSpacing: 0.8,
+  },
+  headerTitle: {
+    fontWeight: "800",
+    color: COLORS.white,
+  },
+  container: { flex: 1, width: "100%", paddingTop: 8 },
   countBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: COLORS.subtle,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.18)",
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  countText: { fontWeight: "800", color: COLORS.primary, fontSize: 12 },
+  countText: { fontWeight: "800", color: COLORS.white, fontSize: 12 },
   savedCard: {
     backgroundColor: COLORS.card,
     padding: 14,

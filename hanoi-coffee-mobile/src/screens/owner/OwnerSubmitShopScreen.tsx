@@ -1,42 +1,43 @@
-import React, { useEffect, useState, useCallback } from "react";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TextInput,
-  TouchableOpacity,
-  Switch,
   ActivityIndicator,
   Alert,
   RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { apiClient } from "../../api/client";
+import { useResponsive } from "../../hooks/useResponsive";
+import { COLORS, STYLE_TAGS_META } from "../../theme/theme";
 import {
   ModerationRequestItem,
   ModerationRequestType,
   ModerationStatus,
   SubmitNewShopPayload,
 } from "../../types/api.types";
-import { COLORS, STYLE_TAGS_META } from "../../theme/theme";
-import { useResponsive } from "../../hooks/useResponsive";
 
 const HANOI_DISTRICT_PRESETS: Array<{
   district: string;
   lat: number;
   lng: number;
 }> = [
-  { district: "Hoàn Kiếm", lat: 21.0285, lng: 105.8542 },
-  { district: "Ba Đình", lat: 21.0341, lng: 105.8372 },
-  { district: "Tây Hồ", lat: 21.0682, lng: 105.8239 },
-  { district: "Đống Đa", lat: 21.0146, lng: 105.8295 },
-  { district: "Hai Bà Trưng", lat: 21.0122, lng: 105.8478 },
-  { district: "Cầu Giấy", lat: 21.0362, lng: 105.7906 },
-  { district: "Long Biên", lat: 21.0445, lng: 105.8752 },
-  { district: "Hà Đông", lat: 20.9714, lng: 105.7788 },
-];
+    { district: "Hoàn Kiếm", lat: 21.0285, lng: 105.8542 },
+    { district: "Ba Đình", lat: 21.0341, lng: 105.8372 },
+    { district: "Tây Hồ", lat: 21.0682, lng: 105.8239 },
+    { district: "Đống Đa", lat: 21.0146, lng: 105.8295 },
+    { district: "Hai Bà Trưng", lat: 21.0122, lng: 105.8478 },
+    { district: "Cầu Giấy", lat: 21.0362, lng: 105.7906 },
+    { district: "Long Biên", lat: 21.0445, lng: 105.8752 },
+    { district: "Hà Đông", lat: 20.9714, lng: 105.7788 },
+  ];
 
 const PRICE_PRESETS = [
   { label: "35k – 65k", min: "35000", max: "65000" },
@@ -84,6 +85,7 @@ function getRequestTypeMeta(type: ModerationRequestType) {
 }
 
 export const OwnerSubmitShopScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const { rf, horizontalPadding, contentMaxWidth } = useResponsive();
   const [activeSubTab, setActiveSubTab] = useState<"FORM" | "HISTORY">("FORM");
 
@@ -203,7 +205,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
       Alert.alert(
         "Đã gửi hồ sơ quán mới!",
         res.data?.message ||
-          `Hồ sơ quán "${name}" đã được đưa vào hàng đợi kiểm duyệt của Admin @bemycoffee.hn.`
+        `Hồ sơ quán "${name}" đã được đưa vào hàng đợi kiểm duyệt của Admin @bemycoffee.hn.`
       );
 
       setName("");
@@ -261,9 +263,18 @@ export const OwnerSubmitShopScreen: React.FC = () => {
   ).length;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
       {/* HEADER + SUB-TABS */}
-      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
         <View style={styles.headerTopRow}>
           <View>
             <Text style={styles.kicker}>MERCHANT SUBMISSIONS · POSTGIS</Text>
@@ -296,7 +307,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
                   : "add-circle-outline"
               }
               size={16}
-              color={activeSubTab === "FORM" ? COLORS.white : COLORS.primary}
+              color={activeSubTab === "FORM" ? COLORS.white : "#E5DCD3"}
             />
             <Text
               style={[
@@ -322,7 +333,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
                   : "document-text-outline"
               }
               size={15}
-              color={activeSubTab === "HISTORY" ? COLORS.white : COLORS.primary}
+              color={activeSubTab === "HISTORY" ? COLORS.white : "#E5DCD3"}
             />
             <Text
               style={[
@@ -913,7 +924,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
           </View>
         </ScrollView>
       )}
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -923,11 +934,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   header: {
-    backgroundColor: COLORS.card,
-    paddingTop: 8,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.textMain,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerTopRow: {
     flexDirection: "row",
@@ -938,19 +948,21 @@ const styles = StyleSheet.create({
   kicker: {
     fontSize: 10,
     fontWeight: "800",
-    color: COLORS.accent,
+    color: "#FDE68A",
     letterSpacing: 0.8,
   },
   title: {
     fontWeight: "800",
-    color: COLORS.textMain,
+    color: COLORS.white,
     marginTop: 2,
   },
   pendingCountPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: "rgba(253, 230, 138, 0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(253, 230, 138, 0.4)",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -959,20 +971,20 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: "#D97706",
+    backgroundColor: "#FDE68A",
   },
   pendingCountText: {
     fontSize: 11,
     fontWeight: "800",
-    color: "#B45309",
+    color: "#FDE68A",
   },
   segmentedBar: {
     flexDirection: "row",
-    backgroundColor: COLORS.background,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     borderRadius: 14,
     padding: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: "rgba(255, 255, 255, 0.15)",
   },
   segmentBtn: {
     flex: 1,
@@ -984,12 +996,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   segmentBtnActive: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
   },
   segmentText: {
     fontSize: 13,
     fontWeight: "700",
-    color: COLORS.primary,
+    color: "#E5DCD3",
   },
   segmentTextActive: {
     color: COLORS.white,

@@ -1,31 +1,32 @@
-import React, { useEffect, useState, useCallback } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  RefreshControl,
   ScrollView,
+  StyleSheet,
+  Text,
   TextInput,
   TouchableOpacity,
-  ActivityIndicator,
-  RefreshControl,
-  Modal,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Image,
+  View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { apiClient } from "../../api/client";
+import { useResponsive } from "../../hooks/useResponsive";
+import { getShopCoverImage } from "../../theme/shopImages";
+import { COLORS, getStyleMeta, HANOI_DISTRICTS } from "../../theme/theme";
 import {
   AdminCatalogShopItem,
-  ShopStatus,
   AdminDirectCreateShopPayload,
+  ShopStatus,
 } from "../../types/api.types";
-import { COLORS, getStyleMeta, HANOI_DISTRICTS } from "../../theme/theme";
-import { getShopCoverImage } from "../../theme/shopImages";
-import { useResponsive } from "../../hooks/useResponsive";
 
 const slugifyVietnamese = (input: string): string => {
   return input
@@ -38,6 +39,7 @@ const slugifyVietnamese = (input: string): string => {
 };
 
 export const AdminCatalogScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { rf, horizontalPadding, contentMaxWidth } = useResponsive();
 
@@ -109,7 +111,7 @@ export const AdminCatalogScreen: React.FC = () => {
       Alert.alert(
         "Đã cập nhật trạng thái",
         res.data?.message ||
-          `Quán "${shop.name}" đã chuyển sang trạng thái ${nextStatus}.`
+        `Quán "${shop.name}" đã chuyển sang trạng thái ${nextStatus}.`
       );
     } catch {
       Alert.alert("Lỗi", "Không thể cập nhật trạng thái quán.");
@@ -159,7 +161,7 @@ export const AdminCatalogScreen: React.FC = () => {
       Alert.alert(
         "Đã xuất bản quán mới!",
         res.data?.message ||
-          `Quán "${payload.name}" đã được ghim trực tiếp lên bản đồ PostGIS.`
+        `Quán "${payload.name}" đã được ghim trực tiếp lên bản đồ PostGIS.`
       );
       fetchCatalog(searchQuery);
     } catch (error: any) {
@@ -191,9 +193,18 @@ export const AdminCatalogScreen: React.FC = () => {
   });
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
       {/* HEADER QUẢN TRỊ DANH MỤC 95+ QUÁN */}
-      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
         <View style={styles.headerTop}>
           <View>
             <Text style={styles.kicker}>POSTGIS MASTER CATALOG</Text>
@@ -633,7 +644,7 @@ export const AdminCatalogScreen: React.FC = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -644,7 +655,6 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: COLORS.textMain,
-    paddingTop: 10,
     paddingBottom: 14,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,

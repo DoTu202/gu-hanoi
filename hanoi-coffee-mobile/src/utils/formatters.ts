@@ -1,0 +1,64 @@
+/**
+ * Pure formatting and calculation utilities.
+ * Keeping these outside React components ensures purity, referential stability, and easy unit testing.
+ */
+
+export function slugifyVietnamese(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function buildUniqueShopSlug(name: string, district: string): string {
+  const baseName = slugifyVietnamese(name);
+  const baseDist = slugifyVietnamese(district);
+  const suffix = Date.now().toString().slice(-4);
+  return `${baseName}-${baseDist}-${suffix}`;
+}
+
+/**
+ * Compute the weighted @bemycoffee.hn overall experience score:
+ * 45% Drink Quality + 35% Service + 20% Space & Ambience
+ */
+export function computeWeightedEditorialScore(
+  drinkScore: number | string,
+  serviceScore: number | string,
+  spaceScore: number | string
+): string {
+  const d = Number(drinkScore) || 0;
+  const s = Number(serviceScore) || 0;
+  const sp = Number(spaceScore) || 0;
+  return (d * 0.45 + s * 0.35 + sp * 0.2).toFixed(1);
+}
+
+export function formatShortPriceRange(
+  priceMin?: number | null,
+  priceMax?: number | null
+): string {
+  const minK = Math.round((Number(priceMin) || 40000) / 1000);
+  const maxK = Math.round((Number(priceMax) || 75000) / 1000);
+  return `${minK}k – ${maxK}k`;
+}
+
+export function formatCurrencyVnd(amount?: number | null): string {
+  if (!amount) return "Best-seller";
+  return `${Number(amount).toLocaleString("vi-VN")}đ`;
+}
+
+export function extractInitials(
+  fullName?: string | null,
+  fallback: string = "GH"
+): string {
+  if (!fullName || !fullName.trim()) return fallback;
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+}

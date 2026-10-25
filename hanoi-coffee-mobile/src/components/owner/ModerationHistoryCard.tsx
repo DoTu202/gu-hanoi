@@ -1,0 +1,201 @@
+import { Ionicons } from "@expo/vector-icons";
+import React from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { COLORS } from "../../theme/theme";
+import {
+  ModerationRequestItem,
+  ModerationRequestType,
+} from "../../types/api.types";
+import { StatusBadge } from "../ui/StatusBadge";
+
+interface ModerationHistoryCardProps {
+  request: ModerationRequestItem;
+}
+
+function getRequestTypeMeta(type: ModerationRequestType) {
+  switch (type) {
+    case "NEW_SHOP_SUBMISSION":
+      return {
+        labelVi: "Đăng Ký Quán Mới",
+        icon: "storefront-outline" as const,
+        color: COLORS.accent,
+      };
+    case "CLAIM_EXISTING_SHOP":
+      return {
+        labelVi: "Xác Thực Quyền Sở Hữu",
+        icon: "key-outline" as const,
+        color: COLORS.primary,
+      };
+    default:
+      return {
+        labelVi: "Cập Nhật Vận Hành",
+        icon: "options-outline" as const,
+        color: "#0284C7",
+      };
+  }
+}
+
+/**
+ * Domain Component (Memoized): Thẻ hiển thị 1 phiếu kiểm duyệt trong tab Lịch sử của Chủ Quán.
+ */
+export const ModerationHistoryCard: React.FC<ModerationHistoryCardProps> =
+  React.memo(({ request }) => {
+    const meta = getRequestTypeMeta(request.requestType);
+    const payload = request.submittedPayload || {};
+    const displayShopName =
+      request.targetShop?.name || payload.name || "Hồ sơ quán cà phê";
+
+    return (
+      <View style={styles.historyCard}>
+        <View style={styles.historyTopRow}>
+          <View style={styles.typePill}>
+            <Ionicons name={meta.icon} size={13} color={meta.color} />
+            <Text style={[styles.typePillText, { color: meta.color }]}>
+              {meta.labelVi}
+            </Text>
+          </View>
+          <StatusBadge mode="moderation" status={request.status} />
+        </View>
+
+        <Text style={styles.historyShopTitle}>{displayShopName}</Text>
+        <Text style={styles.historyTimeText}>
+          Gửi lúc: {new Date(request.createdAt).toLocaleString("vi-VN")}
+        </Text>
+
+        {/* TÓM TẮT DỮ LIỆU ĐÃ GỬI */}
+        <View style={styles.payloadSummaryBox}>
+          {payload.district ? (
+            <Text style={styles.payloadLine}>
+              • Khu vực: {payload.addressLine}, Quận {payload.district}
+            </Text>
+          ) : null}
+          {payload.openTime ? (
+            <Text style={styles.payloadLine}>
+              • Giờ mở cửa: {payload.openTime} – {payload.closeTime}
+            </Text>
+          ) : null}
+          {payload.wifiPassword ? (
+            <Text style={styles.payloadLine}>
+              • Mật khẩu Wi-Fi: {payload.wifiPassword}
+            </Text>
+          ) : null}
+          {payload.ownerAnnouncementMarkdown ? (
+            <Text style={styles.payloadLine} numberOfLines={2}>
+              • Thông báo ghim: "{payload.ownerAnnouncementMarkdown}"
+            </Text>
+          ) : null}
+          {payload.proofNote ? (
+            <Text style={styles.payloadLine} numberOfLines={2}>
+              • Xác minh chủ quán: "{payload.proofNote}"
+            </Text>
+          ) : null}
+        </View>
+
+        {request.adminQualityNotes ? (
+          <View style={styles.adminFeedbackBox}>
+            <Ionicons
+              name="ribbon-outline"
+              size={14}
+              color={COLORS.primary}
+            />
+            <Text style={styles.adminFeedbackText}>
+              Ghi chú từ Admin: {request.adminQualityNotes}
+            </Text>
+          </View>
+        ) : null}
+
+        {request.rejectionOrRevisionReason ? (
+          <View style={styles.rejectFeedbackBox}>
+            <Ionicons name="alert-circle" size={14} color="#B91C1C" />
+            <Text style={styles.rejectFeedbackText}>
+              Lý do cần bổ sung: {request.rejectionOrRevisionReason}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  });
+
+ModerationHistoryCard.displayName = "ModerationHistoryCard";
+
+const styles = StyleSheet.create({
+  historyCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: 12,
+  },
+  historyTopRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  typePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#FAF6F0",
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  typePillText: {
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  historyShopTitle: {
+    fontSize: 15.5,
+    fontWeight: "800",
+    color: COLORS.textMain,
+  },
+  historyTimeText: {
+    fontSize: 11.5,
+    color: COLORS.textMuted,
+    marginTop: 2,
+    marginBottom: 8,
+  },
+  payloadSummaryBox: {
+    backgroundColor: COLORS.background,
+    borderRadius: 11,
+    padding: 10,
+    gap: 3,
+  },
+  payloadLine: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 17,
+  },
+  adminFeedbackBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 9,
+    backgroundColor: "#E7F6EC",
+    padding: 9,
+    borderRadius: 10,
+  },
+  adminFeedbackText: {
+    fontSize: 12,
+    color: "#1E7A4C",
+    fontWeight: "600",
+    flex: 1,
+  },
+  rejectFeedbackBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 9,
+    backgroundColor: "#FEE2E2",
+    padding: 9,
+    borderRadius: 10,
+  },
+  rejectFeedbackText: {
+    fontSize: 12,
+    color: "#B91C1C",
+    fontWeight: "600",
+    flex: 1,
+  },
+});

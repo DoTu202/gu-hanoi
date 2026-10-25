@@ -12,7 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import * as Location from "expo-location";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -62,6 +63,7 @@ function formatMessageTime(isoOrText?: string): string {
 }
 
 export const ChatScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
@@ -290,7 +292,84 @@ export const ChatScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
+      {/* HEADER BANNER ESPRESSO ĐỒNG BỘ THƯƠNG HIỆU */}
+      <View
+        style={[
+          styles.headerBanner,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
+        <View style={styles.headerTopRow}>
+          <View>
+            <View style={styles.kickerRow}>
+              <MaterialCommunityIcons
+                name="robot-confused-outline"
+                size={13}
+                color="#FDE68A"
+              />
+              <Text style={styles.kickerText}>AI SOMMELIER & CHỦ QUÁN</Text>
+            </View>
+            <Text style={[styles.headerTitle, { fontSize: rf(19) }]}>
+              Tư Vấn Gu & Chat Trực Tiếp
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.tabSwitchRow}>
+          <TouchableOpacity
+            style={[
+              styles.subTabBtn,
+              subTab === "AI" && styles.subTabBtnActive,
+            ]}
+            onPress={() => setSubTab("AI")}
+          >
+            <MaterialCommunityIcons
+              name="robot-outline"
+              size={rf(15)}
+              color={subTab === "AI" ? COLORS.white : "#E5DCD3"}
+            />
+            <Text
+              style={[
+                styles.subTabText,
+                subTab === "AI" && styles.subTabTextActive,
+              ]}
+            >
+              Trợ Lý AI Gu Cà Phê
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.subTabBtn,
+              subTab === "DIRECT" && styles.subTabBtnActive,
+            ]}
+            onPress={() => setSubTab("DIRECT")}
+          >
+            <MaterialCommunityIcons
+              name="storefront-outline"
+              size={rf(15)}
+              color={subTab === "DIRECT" ? COLORS.white : "#E5DCD3"}
+            />
+            <Text
+              style={[
+                styles.subTabText,
+                subTab === "DIRECT" && styles.subTabTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {activeShop
+                ? `Nhắn Quán (${activeShop.name})`
+                : "Nhắn Chủ Quán"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       <KeyboardAvoidingView
         style={{ flex: 1, width: "100%", alignItems: "center" }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -302,60 +381,6 @@ export const ChatScreen: React.FC = () => {
             { paddingHorizontal: horizontalPadding, maxWidth: contentMaxWidth },
           ]}
         >
-          <View style={styles.headerRow}>
-            <Text style={[styles.screenTitle, { fontSize: rf(20) }]}>
-              Trò Chuyện & Tư Vấn Gu Cà Phê
-            </Text>
-          </View>
-
-          <View style={styles.tabSwitchRow}>
-            <TouchableOpacity
-              style={[
-                styles.subTabBtn,
-                subTab === "AI" && styles.subTabBtnActive,
-              ]}
-              onPress={() => setSubTab("AI")}
-            >
-              <MaterialCommunityIcons
-                name="robot-outline"
-                size={rf(15)}
-                color={subTab === "AI" ? COLORS.white : COLORS.textMuted}
-              />
-              <Text
-                style={[
-                  styles.subTabText,
-                  subTab === "AI" && styles.subTabTextActive,
-                ]}
-              >
-                Trợ Lý AI Gu Cà Phê
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.subTabBtn,
-                subTab === "DIRECT" && styles.subTabBtnActive,
-              ]}
-              onPress={() => setSubTab("DIRECT")}
-            >
-              <MaterialCommunityIcons
-                name="storefront-outline"
-                size={rf(15)}
-                color={subTab === "DIRECT" ? COLORS.white : COLORS.textMuted}
-              />
-              <Text
-                style={[
-                  styles.subTabText,
-                  subTab === "DIRECT" && styles.subTabTextActive,
-                ]}
-                numberOfLines={1}
-              >
-                {activeShop
-                  ? `Nhắn Quán (${activeShop.name})`
-                  : "Nhắn Chủ Quán"}
-              </Text>
-            </TouchableOpacity>
-          </View>
 
           {subTab === "AI" ? (
             <>
@@ -782,7 +807,7 @@ export const ChatScreen: React.FC = () => {
           </View>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -792,20 +817,40 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     alignItems: "center",
   },
-  mainWrapper: { flex: 1, width: "100%", paddingTop: 8, paddingBottom: 10 },
-  headerRow: {
+  headerBanner: {
+    width: "100%",
+    backgroundColor: COLORS.textMain,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerTopRow: {
+    marginBottom: 10,
+  },
+  kickerRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
+    gap: 5,
+    marginBottom: 3,
   },
-  screenTitle: { fontWeight: "800", color: COLORS.textMain },
+  kickerText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#FDE68A",
+    letterSpacing: 0.8,
+  },
+  headerTitle: {
+    fontWeight: "800",
+    color: COLORS.white,
+  },
+  mainWrapper: { flex: 1, width: "100%", paddingTop: 8, paddingBottom: 10 },
   tabSwitchRow: {
     flexDirection: "row",
-    backgroundColor: COLORS.subtle,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     padding: 4,
     borderRadius: 14,
-    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
   },
   subTabBtn: {
     flex: 1,
@@ -817,8 +862,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  subTabBtnActive: { backgroundColor: COLORS.primary },
-  subTabText: { fontSize: 12, fontWeight: "700", color: COLORS.textMuted },
+  subTabBtnActive: { backgroundColor: COLORS.accent },
+  subTabText: { fontSize: 12, fontWeight: "700", color: "#E5DCD3" },
   subTabTextActive: { color: COLORS.white },
   msgRow: { width: "100%", flexDirection: "row" },
   msgRowRight: { justifyContent: "flex-end" },

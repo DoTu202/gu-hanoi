@@ -1,23 +1,24 @@
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Platform,
-  Alert,
-  RefreshControl,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAuth } from "../../context/AuthContext";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { apiClient } from "../../api/client";
-import { OwnerInboxConversationItem } from "../../types/api.types";
-import { COLORS } from "../../theme/theme";
-import { useResponsive } from "../../hooks/useResponsive";
 import { UserAvatarSvg } from "../../components/BrandSvgLogo";
+import { useAuth } from "../../context/AuthContext";
+import { useResponsive } from "../../hooks/useResponsive";
+import { COLORS } from "../../theme/theme";
+import { OwnerInboxConversationItem } from "../../types/api.types";
 
 interface CustomerInquiryThread {
   id: string;
@@ -88,6 +89,7 @@ const INITIAL_DEMO_THREADS: CustomerInquiryThread[] = [
 ];
 
 export const OwnerInboxScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
   const { rf, horizontalPadding, contentMaxWidth } = useResponsive();
 
@@ -97,7 +99,7 @@ export const OwnerInboxScreen: React.FC = () => {
     "ALL"
   );
   const [activeThreadId, setActiveThreadId] = useState<string | null>("inq-1");
-  const [customReply, setCustomReply] = useState<string>("");
+  const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const fetchOwnerInbox = useCallback(async () => {
@@ -130,8 +132,8 @@ export const OwnerInboxScreen: React.FC = () => {
               "Khách hàng vừa mở hội thoại trực tiếp với quán.",
             ownerReply:
               lastOwnerMsg &&
-              (!lastUserMsg ||
-                new Date(lastOwnerMsg.createdAt) >=
+                (!lastUserMsg ||
+                  new Date(lastOwnerMsg.createdAt) >=
                   new Date(lastUserMsg.createdAt))
                 ? lastOwnerMsg.content
                 : null,
@@ -161,7 +163,7 @@ export const OwnerInboxScreen: React.FC = () => {
         t.id === threadId ? { ...t, ownerReply: replyContent } : t
       )
     );
-    setCustomReply("");
+    setDraftReplies((prev) => ({ ...prev, [threadId]: "" }));
 
     if (targetThread?.isRealBackendThread) {
       try {
@@ -203,14 +205,34 @@ export const OwnerInboxScreen: React.FC = () => {
   });
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
       {/* HEADER */}
-      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: Math.max(insets.top + 8, 20),
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
         <View style={styles.headerTopRow}>
-          <View>
-            <Text style={styles.kicker}>MERCHANT CONCIERGE & ACCOUNT</Text>
-            <Text style={[styles.title, { fontSize: rf(19) }]}>
-              Hộp Thư Khách Hàng & Hồ Sơ
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <View style={styles.kickerRow}>
+              <MaterialCommunityIcons
+                name="chat-processing-outline"
+                size={12}
+                color="#FDE68A"
+              />
+              <Text style={styles.kicker}>MERCHANT CONCIERGE & HỒ SƠ</Text>
+            </View>
+            <Text
+              style={[styles.title, { fontSize: rf(18) }]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              Hộp Thư Khách Hàng
             </Text>
           </View>
           <TouchableOpacity
@@ -218,7 +240,7 @@ export const OwnerInboxScreen: React.FC = () => {
             onPress={handleConfirmLogout}
             activeOpacity={0.85}
           >
-            <Ionicons name="log-out-outline" size={15} color="#B91C1C" />
+            <Ionicons name="log-out-outline" size={14} color="#FCA5A5" />
             <Text style={styles.logoutHeaderBtnText}>Đăng xuất</Text>
           </TouchableOpacity>
         </View>
@@ -228,7 +250,7 @@ export const OwnerInboxScreen: React.FC = () => {
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
           paddingTop: 14,
-          paddingBottom: 40,
+          paddingBottom: Math.max(insets.bottom + 90, 110),
           alignItems: "center",
         }}
         refreshControl={
@@ -362,179 +384,221 @@ export const OwnerInboxScreen: React.FC = () => {
           </View>
 
           {/* DANH SÁCH HỘI THOẠI KHÁCH HÀNG */}
-          {filteredThreads.map((thread) => {
-            const isExpanded = activeThreadId === thread.id;
-            const initials = thread.customerName
-              .split(" ")
-              .slice(0, 2)
-              .map((w) => w[0])
-              .join("")
-              .toUpperCase();
+          {filteredThreads.length === 0 ? (
+            <View style={styles.emptyInboxBox}>
+              <Ionicons
+                name="chatbubbles-outline"
+                size={38}
+                color={COLORS.border}
+              />
+              <Text style={styles.emptyInboxTitle}>
+                {filterMode === "UNREPLIED"
+                  ? "Đã phản hồi toàn bộ khách hàng!"
+                  : filterMode === "REPLIED"
+                  ? "Chưa có tin nhắn nào đã trả lời"
+                  : "Hộp thư hiện đang trống"}
+              </Text>
+              <Text style={styles.emptyInboxSubtitle}>
+                {filterMode === "UNREPLIED"
+                  ? "Quán đang duy trì tốc độ phản hồi rất tốt."
+                  : "Khi khách hàng gửi tin nhắn hoặc thắc mắc, danh sách sẽ hiển thị tại đây."}
+              </Text>
+            </View>
+          ) : (
+            filteredThreads.map((thread) => {
+              const isExpanded = activeThreadId === thread.id;
+              const initials = thread.customerName
+                .split(" ")
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("")
+                .toUpperCase();
+              const currentDraft = draftReplies[thread.id] || "";
 
-            return (
-              <View
-                key={thread.id}
-                style={[
-                  styles.threadCard,
-                  !thread.ownerReply && styles.threadCardUnread,
-                ]}
-              >
-                {/* Header của Thread */}
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  onPress={() =>
-                    setActiveThreadId(isExpanded ? null : thread.id)
-                  }
+              return (
+                <View
+                  key={thread.id}
+                  style={[
+                    styles.threadCard,
+                    !thread.ownerReply && styles.threadCardUnread,
+                  ]}
                 >
-                  <View style={styles.threadTopRow}>
-                    <View style={styles.customerInfoRow}>
-                      <View style={styles.customerInitialCircle}>
-                        <Text style={styles.customerInitialText}>
-                          {initials}
-                        </Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.customerName} numberOfLines={1}>
-                          {thread.customerName}
-                        </Text>
-                        <View style={styles.topicMetaRow}>
-                          <Text style={styles.topicTagText}>
-                            {thread.topicTag}
-                          </Text>
-                          <Text style={styles.timeText}>
-                            · {thread.timeAgo}
+                  {/* Header của Thread */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() =>
+                      setActiveThreadId(isExpanded ? null : thread.id)
+                    }
+                  >
+                    <View style={styles.threadTopRow}>
+                      <View style={styles.customerInfoRow}>
+                        <View style={styles.customerInitialCircle}>
+                          <Text style={styles.customerInitialText}>
+                            {initials}
                           </Text>
                         </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.customerName} numberOfLines={1}>
+                            {thread.customerName}
+                          </Text>
+                          <View style={styles.topicMetaRow}>
+                            <Text style={styles.topicTagText}>
+                              {thread.topicTag}
+                            </Text>
+                            <Text style={styles.timeText}>
+                              · {thread.timeAgo}
+                            </Text>
+                          </View>
+                        </View>
                       </View>
+
+                      {thread.ownerReply ? (
+                        <View style={styles.repliedPill}>
+                          <Ionicons
+                            name="checkmark-done"
+                            size={13}
+                            color="#1E7A4C"
+                          />
+                          <Text style={styles.repliedPillText}>Đã trả lời</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.unrepliedPill}>
+                          <Text style={styles.unrepliedPillText}>Mới</Text>
+                        </View>
+                      )}
                     </View>
 
-                    {thread.ownerReply ? (
-                      <View style={styles.repliedPill}>
-                        <Ionicons
-                          name="checkmark-done"
-                          size={13}
-                          color="#1E7A4C"
-                        />
-                        <Text style={styles.repliedPillText}>Đã trả lời</Text>
-                      </View>
-                    ) : (
-                      <View style={styles.unrepliedPill}>
-                        <Text style={styles.unrepliedPillText}>Mới</Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Bong bóng tin nhắn của khách hàng */}
-                  <View style={styles.customerBubble}>
-                    <Text style={styles.customerMessage}>
-                      {thread.customerMessage}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-
-                {/* Bong bóng trả lời của chủ quán (nếu đã trả lời) */}
-                {thread.ownerReply && (
-                  <View style={styles.ownerBubbleWrap}>
-                    <View style={styles.ownerBubble}>
-                      <View style={styles.ownerBubbleHeader}>
-                        <Ionicons
-                          name="storefront"
-                          size={12}
-                          color="#FDE68A"
-                        />
-                        <Text style={styles.ownerBubbleAuthor}>
-                          Phản hồi của bạn
-                        </Text>
-                      </View>
-                      <Text style={styles.ownerBubbleText}>
-                        {thread.ownerReply}
+                    {/* Bong bóng tin nhắn của khách hàng */}
+                    <View style={styles.customerBubble}>
+                      <Text style={styles.customerMessage}>
+                        {thread.customerMessage}
                       </Text>
                     </View>
-                    {!isExpanded && (
-                      <TouchableOpacity
-                        style={styles.editReplyLink}
-                        onPress={() => setActiveThreadId(thread.id)}
-                      >
-                        <Ionicons
-                          name="create-outline"
-                          size={13}
-                          color={COLORS.primary}
-                        />
-                        <Text style={styles.editReplyLinkText}>
-                          Sửa / Gửi lại phản hồi
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )}
+                  </TouchableOpacity>
 
-                {/* Khu vực trả lời nhanh 1 chạm (Hiển thị khi chưa trả lời hoặc đang mở rộng) */}
-                {(!thread.ownerReply || isExpanded) && (
-                  <View style={styles.replyZone}>
-                    <View style={styles.quickReplyHeader}>
+                  {/* Bong bóng trả lời của chủ quán (nếu đã trả lời) */}
+                  {thread.ownerReply && (
+                    <View style={styles.ownerBubbleWrap}>
+                      <View style={styles.ownerBubble}>
+                        <View style={styles.ownerBubbleHeader}>
+                          <Ionicons
+                            name="storefront"
+                            size={12}
+                            color="#FDE68A"
+                          />
+                          <Text style={styles.ownerBubbleAuthor}>
+                            Phản hồi của bạn
+                          </Text>
+                        </View>
+                        <Text style={styles.ownerBubbleText}>
+                          {thread.ownerReply}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Khu vực trả lời nhanh 1 chạm */}
+                  {isExpanded ? (
+                    <View style={styles.replyZone}>
+                      <View style={styles.quickReplyHeader}>
+                        <Ionicons
+                          name="flash"
+                          size={13}
+                          color={COLORS.accent}
+                        />
+                        <Text style={styles.quickReplyTitle}>
+                          1-Tap Quick Reply (Chạm để gửi ngay):
+                        </Text>
+                      </View>
+
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.quickPillsScroll}
+                      >
+                        {QUICK_REPLIES.map((qr, idx) => (
+                          <TouchableOpacity
+                            key={idx}
+                            style={styles.quickReplyChip}
+                            onPress={() =>
+                              handleSendReply(thread.id, qr.fullText)
+                            }
+                            activeOpacity={0.8}
+                          >
+                            <Ionicons
+                              name="sparkles-outline"
+                              size={12}
+                              color={COLORS.accent}
+                            />
+                            <Text style={styles.quickReplyChipText}>
+                              {qr.shortLabel}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+
+                      <View style={styles.customReplyRow}>
+                        <TextInput
+                          style={styles.replyInput}
+                          value={currentDraft}
+                          onChangeText={(txt) =>
+                            setDraftReplies((prev) => ({
+                              ...prev,
+                              [thread.id]: txt,
+                            }))
+                          }
+                          placeholder="Nhập tin nhắn tư vấn cho khách..."
+                          placeholderTextColor={COLORS.textMuted}
+                        />
+                        <TouchableOpacity
+                          style={styles.sendBtn}
+                          onPress={() =>
+                            handleSendReply(thread.id, currentDraft)
+                          }
+                          activeOpacity={0.85}
+                        >
+                          <Ionicons
+                            name="send"
+                            size={15}
+                            color={COLORS.white}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.quickExpandBar}
+                      onPress={() => setActiveThreadId(thread.id)}
+                      activeOpacity={0.8}
+                    >
                       <Ionicons
-                        name="flash"
+                        name={
+                          thread.ownerReply
+                            ? "create-outline"
+                            : "flash-outline"
+                        }
                         size={13}
                         color={COLORS.accent}
                       />
-                      <Text style={styles.quickReplyTitle}>
-                        1-Tap Quick Reply (Chạm để gửi ngay):
+                      <Text style={styles.quickExpandBarText}>
+                        {thread.ownerReply
+                          ? "Sửa / Gửi lại phản hồi"
+                          : "Chạm để phản hồi nhanh 1 chạm"}
                       </Text>
-                    </View>
-
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.quickPillsScroll}
-                    >
-                      {QUICK_REPLIES.map((qr, idx) => (
-                        <TouchableOpacity
-                          key={idx}
-                          style={styles.quickReplyChip}
-                          onPress={() =>
-                            handleSendReply(thread.id, qr.fullText)
-                          }
-                        >
-                          <Ionicons
-                            name="sparkles-outline"
-                            size={12}
-                            color={COLORS.accent}
-                          />
-                          <Text style={styles.quickReplyChipText}>
-                            {qr.shortLabel}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-
-                    <View style={styles.customReplyRow}>
-                      <TextInput
-                        style={styles.replyInput}
-                        value={activeThreadId === thread.id ? customReply : ""}
-                        onFocus={() => setActiveThreadId(thread.id)}
-                        onChangeText={setCustomReply}
-                        placeholder="Nhập tin nhắn tư vấn cho khách..."
-                        placeholderTextColor={COLORS.textMuted}
+                      <Ionicons
+                        name="chevron-down"
+                        size={14}
+                        color={COLORS.accent}
                       />
-                      <TouchableOpacity
-                        style={styles.sendBtn}
-                        onPress={() => handleSendReply(thread.id, customReply)}
-                      >
-                        <Ionicons
-                          name="send"
-                          size={15}
-                          color={COLORS.white}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-              </View>
-            );
-          })}
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })
+          )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -544,41 +608,49 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
   },
   header: {
-    backgroundColor: COLORS.card,
-    paddingTop: 8,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.textMain,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 10,
+  },
+  kickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   kicker: {
     fontSize: 10,
     fontWeight: "800",
-    color: COLORS.accent,
+    color: "#FDE68A",
     letterSpacing: 0.8,
   },
   title: {
     fontWeight: "800",
-    color: COLORS.textMain,
+    color: COLORS.white,
     marginTop: 2,
   },
   logoutHeaderBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FEE2E2",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    backgroundColor: "rgba(239, 68, 68, 0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(239, 68, 68, 0.35)",
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 999,
+    flexShrink: 0,
   },
   logoutHeaderBtnText: {
     fontSize: 12,
     fontWeight: "800",
-    color: "#B91C1C",
+    color: "#FCA5A5",
   },
   ownerProfileCard: {
     backgroundColor: COLORS.card,
@@ -827,6 +899,7 @@ const styles = StyleSheet.create({
   quickPillsScroll: {
     gap: 8,
     paddingBottom: 10,
+    paddingRight: 16,
   },
   quickReplyChip: {
     flexDirection: "row",
@@ -867,5 +940,46 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
+  },
+  quickExpandBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#FDF6EE",
+    borderWidth: 1,
+    borderColor: "#F2D4BE",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 10,
+  },
+  quickExpandBarText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.accent,
+    flex: 1,
+    marginLeft: 6,
+  },
+  emptyInboxBox: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    paddingVertical: 36,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 8,
+  },
+  emptyInboxTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: COLORS.textMain,
+    textAlign: "center",
+  },
+  emptyInboxSubtitle: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
+    textAlign: "center",
+    lineHeight: 18,
   },
 });

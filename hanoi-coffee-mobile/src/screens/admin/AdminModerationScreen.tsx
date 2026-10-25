@@ -1,32 +1,33 @@
-import React, { useEffect, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-  ActivityIndicator,
-  RefreshControl,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Image,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
+import { useResponsive } from "../../hooks/useResponsive";
+import { COLORS } from "../../theme/theme";
 import {
+  ApproveModerationPayload,
   ModerationRequestItem,
   ModerationRequestType,
   ModerationStatus,
-  ApproveModerationPayload,
 } from "../../types/api.types";
-import { COLORS } from "../../theme/theme";
-import { useResponsive } from "../../hooks/useResponsive";
 
 const APP_LOGO = require("../../../assets/icon.png");
 
@@ -59,6 +60,7 @@ function getRequestMeta(type: ModerationRequestType) {
 }
 
 export const AdminModerationScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { logout } = useAuth();
   const { rf, horizontalPadding, contentMaxWidth } = useResponsive();
@@ -149,7 +151,7 @@ export const AdminModerationScreen: React.FC = () => {
       Alert.alert(
         "Đã phê duyệt & Xuất bản!",
         res.data?.message ||
-          "Hồ sơ đã được duyệt và cập nhật trực tiếp lên cơ sở dữ liệu PostGIS."
+        "Hồ sơ đã được duyệt và cập nhật trực tiếp lên cơ sở dữ liệu PostGIS."
       );
       fetchQueue(statusFilter);
     } catch (error: any) {
@@ -210,9 +212,18 @@ export const AdminModerationScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
       {/* HEADER BIÊN TẬP VIÊN TÔNG ESPRESSO ĐỒNG BỘ THƯƠNG HIỆU */}
-      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
         <View style={styles.headerTop}>
           <View style={styles.brandRow}>
             <Image source={APP_LOGO} style={styles.brandLogo} />
@@ -252,8 +263,8 @@ export const AdminModerationScreen: React.FC = () => {
                 st === "PENDING"
                   ? "Chờ Duyệt"
                   : st === "APPROVED"
-                  ? "Đã Duyệt"
-                  : "Từ Chối";
+                    ? "Đã Duyệt"
+                    : "Từ Chối";
               return (
                 <TouchableOpacity
                   key={st}
@@ -417,9 +428,8 @@ export const AdminModerationScreen: React.FC = () => {
                             Quận {displayDistrict}
                             {(payload.addressLine ||
                               req.targetShop?.addressLine) &&
-                              ` · ${
-                                payload.addressLine ||
-                                req.targetShop?.addressLine
+                              ` · ${payload.addressLine ||
+                              req.targetShop?.addressLine
                               }`}
                           </Text>
                         </View>
@@ -833,7 +843,7 @@ export const AdminModerationScreen: React.FC = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -844,7 +854,6 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: COLORS.textMain,
-    paddingTop: 10,
     paddingBottom: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,

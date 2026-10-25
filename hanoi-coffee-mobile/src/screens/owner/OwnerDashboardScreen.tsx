@@ -1,37 +1,39 @@
-import React, { useEffect, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  Modal,
-  ActivityIndicator,
-  RefreshControl,
-  Alert,
-  Switch,
-  KeyboardAvoidingView,
-  Platform,
-  Image,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
+import { useResponsive } from "../../hooks/useResponsive";
+import { getShopCoverImage } from "../../theme/shopImages";
+import { COLORS, getStyleMeta } from "../../theme/theme";
 import {
-  OwnedShopItem,
   AdminCatalogShopItem,
+  OwnedShopItem,
   UpdateShopInfoPayload,
 } from "../../types/api.types";
-import { COLORS, getStyleMeta } from "../../theme/theme";
-import { getShopCoverImage } from "../../theme/shopImages";
-import { useResponsive } from "../../hooks/useResponsive";
 
 const APP_LOGO = require("../../../assets/icon.png");
 
 export const OwnerDashboardScreen: React.FC = () => {
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const { rf, horizontalPadding, contentMaxWidth } = useResponsive();
@@ -138,7 +140,7 @@ export const OwnerDashboardScreen: React.FC = () => {
       Alert.alert(
         "Đã gửi phiếu cập nhật!",
         res.data?.message ||
-          "Thông tin vận hành mới (Wi-Fi, Giờ mở cửa, Menu, Thông báo) đã được chuyển vào hàng đợi Kiểm duyệt của Admin."
+        "Thông tin vận hành mới (Wi-Fi, Giờ mở cửa, Menu, Thông báo) đã được chuyển vào hàng đợi Kiểm duyệt của Admin."
       );
       fetchMyOwnedShops();
     } catch (error: any) {
@@ -202,7 +204,7 @@ export const OwnerDashboardScreen: React.FC = () => {
       Alert.alert(
         "Đã gửi yêu cầu Claim quán!",
         res.data?.message ||
-          `Yêu cầu nhận quyền quản trị quán "${selectedClaimShop.name}" đã được gửi tới Admin. Bạn có thể theo dõi tiến độ tại tab "Đề Xuất Quán".`
+        `Yêu cầu nhận quyền quản trị quán "${selectedClaimShop.name}" đã được gửi tới Admin. Bạn có thể theo dõi tiến độ tại tab "Đề Xuất Quán".`
       );
     } catch (error: any) {
       const errMsg =
@@ -219,12 +221,12 @@ export const OwnerDashboardScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.centerContainer} edges={["top"]}>
+      <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />
         <Text style={styles.loadingText}>
           Đang tải không gian quản trị Chủ Quán...
         </Text>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -233,9 +235,18 @@ export const OwnerDashboardScreen: React.FC = () => {
   const styleMeta = getStyleMeta(primaryStyleCode);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <StatusBar style="light" />
       {/* TOP BAR ĐỒNG BỘ PHONG CÁCH GU HÀ NỘI */}
-      <View style={[styles.header, { paddingHorizontal: horizontalPadding }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 10,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+      >
         <View style={styles.headerTopRow}>
           <View style={styles.brandBadgeRow}>
             <Image source={APP_LOGO} style={styles.brandLogoImg} />
@@ -244,7 +255,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                 <MaterialCommunityIcons
                   name="storefront-outline"
                   size={12}
-                  color={COLORS.accent}
+                  color="#FDE68A"
                 />
                 <Text style={styles.roleKicker}>MERCHANT STUDIO</Text>
               </View>
@@ -1156,7 +1167,7 @@ export const OwnerDashboardScreen: React.FC = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -1178,11 +1189,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   header: {
-    backgroundColor: COLORS.card,
-    paddingTop: 8,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    backgroundColor: COLORS.textMain,
+    paddingBottom: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerTopRow: {
     flexDirection: "row",
@@ -1199,6 +1209,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
   },
   rolePill: {
     flexDirection: "row",
@@ -1208,18 +1220,18 @@ const styles = StyleSheet.create({
   roleKicker: {
     fontSize: 10,
     fontWeight: "800",
-    color: COLORS.accent,
+    color: "#FDE68A",
     letterSpacing: 0.8,
   },
   headerTitle: {
     fontWeight: "800",
-    color: COLORS.textMain,
+    color: COLORS.white,
     marginTop: 1,
   },
   claimTopBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
     paddingHorizontal: 13,
     paddingVertical: 9,
     borderRadius: 999,
@@ -1231,23 +1243,23 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   shopSelectorRow: {
-    paddingTop: 12,
+    paddingTop: 14,
     gap: 8,
   },
   shopTabChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.background,
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: "rgba(255, 255, 255, 0.18)",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     gap: 7,
   },
   shopTabChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
   },
   shopTabThumb: {
     width: 22,
@@ -1258,7 +1270,7 @@ const styles = StyleSheet.create({
   shopTabChipText: {
     fontSize: 12,
     fontWeight: "700",
-    color: COLORS.textMain,
+    color: "#E5DCD3",
     maxWidth: 150,
   },
   shopTabChipTextActive: {

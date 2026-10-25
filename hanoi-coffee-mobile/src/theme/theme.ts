@@ -6,10 +6,13 @@ export type MciIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 export const COLORS = {
   background: "#FAF6F0",
   card: "#FFFFFF",
+  surface: "#FFFFFF",
   subtle: "#F2ECE1",
   textMain: "#231810",
   textMuted: "#6E5D4F",
+  textSecondary: "#6E5D4F",
   primary: "#4A2C11",
+  primaryDark: "#361D09",
   accent: "#C85A32",
   border: "#E6DEC8",
   success: "#059669",
@@ -21,6 +24,7 @@ export const COLORS = {
 export interface StyleTagMeta {
   code: string;
   nameVi: string;
+  label?: string;
   iconName: MciIconName;
   color: string;
 }
@@ -90,7 +94,9 @@ export const HANOI_DISTRICTS = [
   "Bắc Từ Liêm",
 ];
 
-export function getStyleMeta(code?: string | null): StyleTagMeta {
-  if (!code) return STYLE_TAGS_META[1];
-  return STYLE_TAGS_META.find((t) => t.code === code) || STYLE_TAGS_META[1];
+export function getStyleMeta(code?: string | null): StyleTagMeta & { label: string } {
+  const meta =
+    (!code ? STYLE_TAGS_META[1] : STYLE_TAGS_META.find((t) => t.code === code)) ||
+    STYLE_TAGS_META[1];
+  return { ...meta, label: meta.label || meta.nameVi };
 }
