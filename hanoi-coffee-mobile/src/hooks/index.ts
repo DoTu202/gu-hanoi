@@ -14,3 +14,5 @@ export * from "./useTasteProfile";
 export * from "./useSubmitShopForm";
 export * from "./useShopDetail";
 export * from "./useMapShops";
+export * from "./useAiChat";
+export * from "./useDirectChat";

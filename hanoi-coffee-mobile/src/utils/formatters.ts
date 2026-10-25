@@ -62,3 +62,13 @@ export function extractInitials(
     .join("")
     .toUpperCase();
 }
+
+/** Giờ:phút của tin nhắn; trả về nguyên chuỗi nếu không phải ISO date hợp lệ. */
+export function formatMessageTime(isoOrText?: string): string {
+  if (!isoOrText) return "Vừa xong";
+  const d = new Date(isoOrText);
+  if (Number.isNaN(d.getTime())) return isoOrText;
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
