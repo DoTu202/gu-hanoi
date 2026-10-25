@@ -5,6 +5,7 @@ export * from "./ChipSelector";
 export * from "./EmptyStateCard";
 export * from "./FormField";
 export * from "./LoadingView";
+export * from "./LogoutChip";
 export * from "./PrimaryButton";
 export * from "./SegmentedControl";
 export * from "./ShopListRow";

@@ -1,0 +1,53 @@
+import React from "react";
+import { Alert, Platform, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useAuth } from "../../context/AuthContext";
+
+export interface LogoutChipProps {
+  label?: string;
+  /** Nếu có, hỏi xác nhận bằng Alert trước khi đăng xuất (bỏ qua trên web). */
+  confirm?: { title: string; message: string };
+}
+
+/** Chip đăng xuất màu đỏ nhạt đặt trên header tối (Admin, Chủ quán). */
+export const LogoutChip: React.FC<LogoutChipProps> = ({ label = "Đăng xuất", confirm }) => {
+  const { logout } = useAuth();
+
+  const handlePress = () => {
+    if (!confirm || Platform.OS === "web") {
+      logout();
+      return;
+    }
+    Alert.alert(confirm.title, confirm.message, [
+      { text: "Hủy", style: "cancel" },
+      { text: "Đăng xuất", style: "destructive", onPress: () => logout() },
+    ]);
+  };
+
+  return (
+    <TouchableOpacity style={styles.chip} onPress={handlePress} activeOpacity={0.85}>
+      <Ionicons name="log-out-outline" size={15} color="#FCA5A5" />
+      <Text style={styles.text}>{label}</Text>
+    </TouchableOpacity>
+  );
+};
+
+const styles = StyleSheet.create({
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "rgba(239, 68, 68, 0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(239, 68, 68, 0.35)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  text: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#FCA5A5",
+  },
+});
