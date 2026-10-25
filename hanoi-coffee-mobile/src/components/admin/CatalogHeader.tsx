@@ -54,9 +54,14 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
     >
       <StatusBar style="light" />
       <View style={styles.headerTop}>
-        <View>
-          <Text style={styles.kicker}>POSTGIS MASTER CATALOG</Text>
-          <Text style={[styles.title, { fontSize: rf(19) }]}>
+        <View style={styles.titleCol}>
+          <Text style={[styles.kicker, { fontSize: rf(10.5) }]} numberOfLines={1}>
+            POSTGIS MASTER CATALOG
+          </Text>
+          <Text
+            style={[styles.title, { fontSize: rf(20), lineHeight: rf(25) }]}
+            numberOfLines={2}
+          >
             Quản Trị {totalCount || 95} Quán Hà Nội
           </Text>
         </View>
@@ -78,12 +83,26 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
             onPress={() => onStatusFilterChange(kpi.filter)}
           >
             <Text style={[styles.kpiPillVal, { color: kpi.color }]}>{kpi.value}</Text>
-            <Text style={styles.kpiPillLbl}>{kpi.label}</Text>
+            <Text
+              style={styles.kpiPillLbl}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {kpi.label}
+            </Text>
           </TouchableOpacity>
         ))}
         <View style={styles.kpiPill}>
           <Text style={[styles.kpiPillVal, { color: "#FDBA74" }]}>{verifiedOwnersCount}</Text>
-          <Text style={styles.kpiPillLbl}>Có chủ quán</Text>
+          <Text
+            style={styles.kpiPillLbl}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            Có chủ quán
+          </Text>
         </View>
       </View>
 
@@ -115,9 +134,13 @@ const styles = StyleSheet.create({
   },
   headerTop: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    gap: 12,
+    marginBottom: 14,
+  },
+  titleCol: {
+    flex: 1,
+    minWidth: 0,
   },
   kicker: {
     fontSize: 10,
@@ -128,9 +151,11 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: "800",
     color: COLORS.white,
-    marginTop: 1,
+    marginTop: 3,
+    letterSpacing: -0.2,
   },
   directCreateBtn: {
+    flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
@@ -151,9 +176,11 @@ const styles = StyleSheet.create({
   },
   kpiPill: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: "rgba(255,255,255,0.08)",
     borderRadius: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.08)",
@@ -163,12 +190,12 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(253, 230, 138, 0.14)",
   },
   kpiPillVal: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "800",
     color: COLORS.white,
   },
   kpiPillLbl: {
-    fontSize: 10,
+    fontSize: 10.5,
     color: "#D8C8B8",
     marginTop: 1,
     fontWeight: "600",

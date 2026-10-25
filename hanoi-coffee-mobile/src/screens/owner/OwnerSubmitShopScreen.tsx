@@ -85,7 +85,9 @@ export const OwnerSubmitShopScreen: React.FC = () => {
           pendingCount > 0 ? (
             <View style={styles.pendingCountPill}>
               <View style={styles.pendingDot} />
-              <Text style={styles.pendingCountText}>{pendingCount} chờ duyệt</Text>
+              <Text style={styles.pendingCountText} numberOfLines={1}>
+                {pendingCount} chờ duyệt
+              </Text>
             </View>
           ) : null
         }

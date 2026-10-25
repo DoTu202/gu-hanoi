@@ -2,6 +2,7 @@ import React from "react";
 import { Alert, Platform, StyleSheet, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
+import { useResponsive } from "../../hooks/useResponsive";
 
 export interface LogoutChipProps {
   label?: string;
@@ -12,6 +13,7 @@ export interface LogoutChipProps {
 /** Chip đăng xuất màu đỏ nhạt đặt trên header tối (Admin, Chủ quán). */
 export const LogoutChip: React.FC<LogoutChipProps> = ({ label = "Đăng xuất", confirm }) => {
   const { logout } = useAuth();
+  const { isSmallPhone } = useResponsive();
 
   const handlePress = () => {
     if (!confirm || Platform.OS === "web") {
@@ -25,9 +27,19 @@ export const LogoutChip: React.FC<LogoutChipProps> = ({ label = "Đăng xuất",
   };
 
   return (
-    <TouchableOpacity style={styles.chip} onPress={handlePress} activeOpacity={0.85}>
+    <TouchableOpacity
+      style={[styles.chip, isSmallPhone && styles.chipIconOnly]}
+      onPress={handlePress}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
       <Ionicons name="log-out-outline" size={15} color="#FCA5A5" />
-      <Text style={styles.text}>{label}</Text>
+      {isSmallPhone ? null : (
+        <Text style={styles.text} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
     </TouchableOpacity>
   );
 };
@@ -44,6 +56,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     flexShrink: 0,
+  },
+  chipIconOnly: {
+    width: 36,
+    height: 36,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    justifyContent: "center",
   },
   text: {
     fontSize: 12,

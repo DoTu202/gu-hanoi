@@ -24,7 +24,9 @@ export const SavedScreen: React.FC = () => {
         rightSlot={
           <View style={styles.countBadge}>
             <Ionicons name="heart" size={13} color="#F87171" />
-            <Text style={styles.countText}>{bookmarkedEntries.length} quán</Text>
+            <Text style={styles.countText} numberOfLines={1}>
+              {bookmarkedEntries.length} quán
+            </Text>
           </View>
         }
       />

@@ -21,6 +21,7 @@ export interface AppScreenHeaderProps {
 /**
  * Composable top screen header following React's composition pattern (`rightSlot` & `children`).
  * Handles SafeArea top inset seamlessly so dark headers extend behind the status bar.
+ * Tiêu đề được xuống tối đa 2 dòng thay vì bị cắt khi `rightSlot` chiếm chỗ.
  */
 export const AppScreenHeader: React.FC<AppScreenHeaderProps> = React.memo(
   ({
@@ -35,6 +36,7 @@ export const AppScreenHeader: React.FC<AppScreenHeaderProps> = React.memo(
     const insets = useSafeAreaInsets();
     const { rf, horizontalPadding } = useResponsive();
     const isDark = variant === "dark";
+    const kickerColor = isDark ? "#FDE68A" : COLORS.accent;
 
     return (
       <View
@@ -42,60 +44,55 @@ export const AppScreenHeader: React.FC<AppScreenHeaderProps> = React.memo(
           styles.headerBase,
           isDark ? styles.headerDark : styles.headerLight,
           {
-            paddingTop: insets.top + 10,
+            paddingTop: insets.top + 12,
             paddingHorizontal: horizontalPadding,
           },
         ]}
       >
         <StatusBar style={isDark ? "light" : "dark"} />
         <View style={styles.topRow}>
-          <View style={styles.brandRow}>
-            {showBrandLogo && (
-              <Image
-                source={APP_LOGO}
-                style={[
-                  styles.brandLogo,
-                  isDark && styles.brandLogoDarkBorder,
-                ]}
-              />
-            )}
-            <View style={{ flex: 1 }}>
-              <View style={styles.kickerRow}>
-                {kickerIcon ? (
-                  <MaterialCommunityIcons
-                    name={kickerIcon as any}
-                    size={12}
-                    color={isDark ? "#FDE68A" : COLORS.accent}
-                  />
-                ) : (
-                  <Ionicons
-                    name="sparkles"
-                    size={11}
-                    color={isDark ? "#FDE68A" : COLORS.accent}
-                  />
-                )}
-                <Text
-                  style={[
-                    styles.kickerText,
-                    { color: isDark ? "#FDE68A" : COLORS.accent },
-                  ]}
-                >
-                  {kicker}
-                </Text>
-              </View>
+          {showBrandLogo ? (
+            <Image
+              source={APP_LOGO}
+              style={[
+                styles.brandLogo,
+                { width: rf(42), height: rf(42) },
+                isDark && styles.brandLogoDarkBorder,
+              ]}
+            />
+          ) : null}
+
+          <View style={styles.textCol}>
+            <View style={styles.kickerRow}>
+              {kickerIcon ? (
+                <MaterialCommunityIcons
+                  name={kickerIcon as any}
+                  size={rf(12)}
+                  color={kickerColor}
+                />
+              ) : (
+                <Ionicons name="sparkles" size={rf(11)} color={kickerColor} />
+              )}
               <Text
-                style={[
-                  styles.titleText,
-                  {
-                    fontSize: rf(19),
-                    color: isDark ? COLORS.white : COLORS.textMain,
-                  },
-                ]}
+                style={[styles.kickerText, { color: kickerColor, fontSize: rf(10.5) }]}
                 numberOfLines={1}
               >
-                {title}
+                {kicker}
               </Text>
             </View>
+            <Text
+              style={[
+                styles.titleText,
+                {
+                  fontSize: rf(20),
+                  lineHeight: rf(25),
+                  color: isDark ? COLORS.white : COLORS.textMain,
+                },
+              ]}
+              numberOfLines={2}
+            >
+              {title}
+            </Text>
           </View>
 
           {rightSlot ? <View style={styles.rightWrap}>{rightSlot}</View> : null}
@@ -109,7 +106,7 @@ export const AppScreenHeader: React.FC<AppScreenHeaderProps> = React.memo(
 
 const styles = StyleSheet.create({
   headerBase: {
-    paddingBottom: 14,
+    paddingBottom: 16,
   },
   headerDark: {
     backgroundColor: COLORS.textMain,
@@ -124,42 +121,40 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    flex: 1,
+    gap: 12,
   },
   brandLogo: {
-    width: 40,
-    height: 40,
     borderRadius: 12,
   },
   brandLogoDarkBorder: {
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
   },
+  textCol: {
+    flex: 1,
+    minWidth: 0,
+  },
   kickerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
+    marginBottom: 3,
   },
   kickerText: {
-    fontSize: 10,
+    flexShrink: 1,
     fontWeight: "800",
     letterSpacing: 0.8,
   },
   titleText: {
     fontWeight: "800",
-    marginTop: 1,
+    letterSpacing: -0.2,
   },
   rightWrap: {
     flexShrink: 0,
+    maxWidth: "42%",
+    alignItems: "flex-end",
   },
   bottomSlot: {
-    marginTop: 12,
+    marginTop: 14,
   },
 });

@@ -98,7 +98,9 @@ export const OwnerDashboardScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             <Ionicons name="key-outline" size={14} color={COLORS.white} />
-            <Text style={styles.claimTopBtnText}>Claim Quán</Text>
+            <Text style={styles.claimTopBtnText} numberOfLines={1}>
+              Claim Quán
+            </Text>
           </TouchableOpacity>
         }
       >
