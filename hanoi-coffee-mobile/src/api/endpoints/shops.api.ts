@@ -41,15 +41,19 @@ export interface ShopInteractionExtra {
 }
 
 export const shopsApi = {
-  async getNearby(params: NearbyShopsParams): Promise<NearbyShopsResponse> {
+  async getNearby(
+    params: NearbyShopsParams,
+    signal?: AbortSignal
+  ): Promise<NearbyShopsResponse> {
     const res = await apiClient.get<NearbyShopsResponse>("/shops/nearby", {
       params,
+      signal,
     });
     return res.data;
   },
 
-  async getDetail(slug: string): Promise<ShopDetailData> {
-    const res = await apiClient.get<ShopDetailData>(`/shops/${slug}`);
+  async getDetail(slug: string, signal?: AbortSignal): Promise<ShopDetailData> {
+    const res = await apiClient.get<ShopDetailData>(`/shops/${slug}`, { signal });
     return res.data;
   },
 
@@ -72,9 +76,10 @@ export const shopsApi = {
       .catch(() => {});
   },
 
-  async getMyBookmarks(): Promise<BookmarkedShopEntry[]> {
+  async getMyBookmarks(signal?: AbortSignal): Promise<BookmarkedShopEntry[]> {
     const res = await apiClient.get<{ count: number; items: BookmarkedShopEntry[] }>(
-      "/shops/bookmarks/me"
+      "/shops/bookmarks/me",
+      { signal }
     );
     return res.data.items || [];
   },

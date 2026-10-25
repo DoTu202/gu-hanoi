@@ -139,6 +139,11 @@ function refreshAccessToken(): Promise<string | null> {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    // Request bị huỷ chủ động (AbortSignal từ TanStack Query): không failover, không retry.
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     const originalRequest = error.config as InternalAxiosRequestConfig & {
       _retry?: boolean;
       _candidateIndex?: number;

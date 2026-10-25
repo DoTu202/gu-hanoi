@@ -11,9 +11,13 @@ import {
 
 export const adminApi = {
   /** Tìm trong danh mục quán; Chủ quán cũng dùng endpoint này để tìm quán cần claim. */
-  async searchShops(keyword: string = ""): Promise<AdminCatalogShopItem[]> {
+  async searchShops(
+    keyword: string = "",
+    signal?: AbortSignal
+  ): Promise<AdminCatalogShopItem[]> {
     const res = await apiClient.get("/admin/shops", {
       params: { q: keyword.trim() || undefined },
+      signal,
     });
     return unwrapList<AdminCatalogShopItem>(res.data);
   },
@@ -36,10 +40,12 @@ export const adminApi = {
   },
 
   async getModerationRequests(
-    status: ModerationStatus
+    status: ModerationStatus,
+    signal?: AbortSignal
   ): Promise<ModerationRequestItem[]> {
     const res = await apiClient.get("/admin/moderation-requests", {
       params: { status },
+      signal,
     });
     return unwrapList<ModerationRequestItem>(res.data);
   },

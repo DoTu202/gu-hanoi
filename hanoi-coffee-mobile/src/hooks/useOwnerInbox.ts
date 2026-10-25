@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { chatApi } from "../api/endpoints";
+import { queryKeys } from "../api/queryClient";
+import { OwnerInboxConversationItem } from "../types/api.types";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 export interface CustomerInquiryThread {
   id: string;
@@ -74,72 +78,68 @@ const INITIAL_DEMO_THREADS: CustomerInquiryThread[] = [
   },
 ];
 
+/** Chuyển một hội thoại từ backend thành thread hiển thị trong Hộp thư (hàm thuần, dễ test). */
+export function mapConversationToThread(
+  conv: OwnerInboxConversationItem
+): CustomerInquiryThread {
+  const messages = conv.messages || [];
+  const lastUserMsg = [...messages].reverse().find((m) => m.senderRole === "USER");
+  const lastOwnerMsg = [...messages].reverse().find((m) => m.senderRole === "SHOP_OWNER");
+  const ownerRepliedLast =
+    lastOwnerMsg &&
+    (!lastUserMsg || new Date(lastOwnerMsg.createdAt) >= new Date(lastUserMsg.createdAt));
+
+  return {
+    id: conv.conversationId,
+    isRealBackendThread: true,
+    customerName: conv.customerName,
+    shopName: conv.shopName,
+    timeAgo: new Date(conv.lastMessageAt).toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    topicTag: `Cơ sở: ${conv.shopName}`,
+    customerMessage:
+      lastUserMsg?.content ||
+      conv.lastMessageText ||
+      "Khách hàng vừa mở hội thoại trực tiếp với quán.",
+    ownerReply: ownerRepliedLast ? lastOwnerMsg.content : null,
+  };
+}
+
 /**
- * Custom Hook: Quản lý Hộp thư Khách hàng (2-Way Chat) của Chủ Quán.
- * Tách logic đồng bộ API `/chat/owner-inbox`, bộ lọc `useMemo` và gửi phản hồi.
+ * Custom Hook: Hộp thư Khách hàng (chat 2 chiều) của Chủ quán.
+ * - Danh sách hội thoại lấy từ `/chat/owner-inbox` qua TanStack Query.
+ * - Phản hồi hiển thị lạc quan (`localReplies`) ngay khi gửi, rồi đồng bộ lại với server.
+ * - Nháp phản hồi giữ theo từng thread để không mất khi đổi bộ lọc.
  */
 export function useOwnerInbox() {
-  const [threads, setThreads] =
-    useState<CustomerInquiryThread[]>(INITIAL_DEMO_THREADS);
+  const client = useQueryClient();
   const [filterMode, setFilterMode] = useState<InboxFilterMode>("ALL");
   const [activeThreadId, setActiveThreadId] = useState<string | null>("inq-1");
   const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
-  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [localReplies, setLocalReplies] = useState<Record<string, string>>({});
 
-  const fetchOwnerInbox = useCallback(async () => {
-    try {
-      const items = await chatApi.getOwnerInbox();
-      if (items.length > 0) {
-        const mappedRealThreads: CustomerInquiryThread[] = items.map((conv) => {
-          const messages = conv.messages || [];
-          const lastUserMsg = [...messages]
-            .reverse()
-            .find((m) => m.senderRole === "USER");
-          const lastOwnerMsg = [...messages]
-            .reverse()
-            .find((m) => m.senderRole === "SHOP_OWNER");
+  const query = useQuery({
+    queryKey: queryKeys.chat.ownerInbox,
+    queryFn: ({ signal }) => chatApi.getOwnerInbox(signal),
+  });
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
 
-          return {
-            id: conv.conversationId,
-            isRealBackendThread: true,
-            customerName: conv.customerName,
-            shopName: conv.shopName,
-            timeAgo: new Date(conv.lastMessageAt).toLocaleTimeString("vi-VN", {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            topicTag: `Cơ sở: ${conv.shopName}`,
-            customerMessage:
-              lastUserMsg?.content ||
-              conv.lastMessageText ||
-              "Khách hàng vừa mở hội thoại trực tiếp với quán.",
-            ownerReply:
-              lastOwnerMsg &&
-              (!lastUserMsg ||
-                new Date(lastOwnerMsg.createdAt) >=
-                  new Date(lastUserMsg.createdAt))
-                ? lastOwnerMsg.content
-                : null,
-          };
-        });
+  const threads = useMemo<CustomerInquiryThread[]>(() => {
+    const realThreads = (query.data ?? []).map(mapConversationToThread);
+    return [...realThreads, ...INITIAL_DEMO_THREADS].map((t) =>
+      localReplies[t.id] !== undefined ? { ...t, ownerReply: localReplies[t.id] } : t
+    );
+  }, [query.data, localReplies]);
 
-        setThreads([...mappedRealThreads, ...INITIAL_DEMO_THREADS]);
-      }
-    } catch {
-      // Giữ nguyên danh sách hội thoại mẫu nếu chưa có kết nối
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchOwnerInbox();
-  }, [fetchOwnerInbox]);
-
-  const refreshInbox = useCallback(() => {
-    setRefreshing(true);
-    fetchOwnerInbox();
-  }, [fetchOwnerInbox]);
+  const replyMutation = useMutation({
+    mutationFn: ({ threadId, content }: { threadId: string; content: string }) =>
+      chatApi.replyOwnerInbox(threadId, content),
+    onError: (err) => console.warn("Không thể lưu tin nhắn phản hồi lên server:", err),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.chat.ownerInbox }),
+  });
+  const { mutate: postReply } = replyMutation;
 
   const setDraft = useCallback((threadId: string, text: string) => {
     setDraftReplies((prev) => ({ ...prev, [threadId]: text }));
@@ -150,45 +150,32 @@ export function useOwnerInbox() {
   }, []);
 
   const sendReply = useCallback(
-    async (threadId: string, text: string) => {
-      if (!text.trim()) return;
-      const replyContent = text.trim();
-
-      const targetThread = threads.find((t) => t.id === threadId);
-      setThreads((prev) =>
-        prev.map((t) =>
-          t.id === threadId ? { ...t, ownerReply: replyContent } : t
-        )
-      );
+    (threadId: string, text: string) => {
+      const content = text.trim();
+      if (!content) return;
+      setLocalReplies((prev) => ({ ...prev, [threadId]: content }));
       setDraftReplies((prev) => ({ ...prev, [threadId]: "" }));
 
-      if (targetThread?.isRealBackendThread) {
-        try {
-          await chatApi.replyOwnerInbox(threadId, replyContent);
-        } catch (err) {
-          console.warn("Không thể lưu tin nhắn phản hồi lên server:", err);
-        }
-      }
+      const isRealThread = client
+        .getQueryData<OwnerInboxConversationItem[]>(queryKeys.chat.ownerInbox)
+        ?.some((conv) => conv.conversationId === threadId);
+      if (isRealThread) postReply({ threadId, content });
     },
-    [threads]
+    [client, postReply]
   );
 
-  // Derived counts & filtered list via useMemo
-  const { unrepliedCount, repliedCount, filteredThreads } = useMemo(() => {
-    const unreplied = threads.filter((t) => !t.ownerReply).length;
-    const replied = threads.filter((t) => Boolean(t.ownerReply)).length;
-    const filtered = threads.filter((t) => {
-      if (filterMode === "UNREPLIED") return !t.ownerReply;
-      if (filterMode === "REPLIED") return Boolean(t.ownerReply);
-      return true;
-    });
-
-    return {
-      unrepliedCount: unreplied,
-      repliedCount: replied,
-      filteredThreads: filtered,
-    };
-  }, [threads, filterMode]);
+  const { unrepliedCount, repliedCount, filteredThreads } = useMemo(
+    () => ({
+      unrepliedCount: threads.filter((t) => !t.ownerReply).length,
+      repliedCount: threads.filter((t) => Boolean(t.ownerReply)).length,
+      filteredThreads: threads.filter((t) => {
+        if (filterMode === "UNREPLIED") return !t.ownerReply;
+        if (filterMode === "REPLIED") return Boolean(t.ownerReply);
+        return true;
+      }),
+    }),
+    [threads, filterMode]
+  );
 
   return {
     threads,
@@ -203,7 +190,7 @@ export function useOwnerInbox() {
     draftReplies,
     setDraft,
     refreshing,
-    refreshInbox,
+    refreshInbox: onRefresh,
     sendReply,
   };
 }

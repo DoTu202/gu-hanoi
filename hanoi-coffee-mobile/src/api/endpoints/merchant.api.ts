@@ -8,13 +8,13 @@ import {
 } from "../../types/api.types";
 
 export const merchantApi = {
-  async getMyShops(): Promise<OwnedShopItem[]> {
-    const res = await apiClient.get("/merchant/my-shops");
+  async getMyShops(signal?: AbortSignal): Promise<OwnedShopItem[]> {
+    const res = await apiClient.get("/merchant/my-shops", { signal });
     return unwrapList<OwnedShopItem>(res.data);
   },
 
-  async getMyRequests(): Promise<ModerationRequestItem[]> {
-    const res = await apiClient.get("/merchant/my-requests");
+  async getMyRequests(signal?: AbortSignal): Promise<ModerationRequestItem[]> {
+    const res = await apiClient.get("/merchant/my-requests", { signal });
     return unwrapList<ModerationRequestItem>(res.data);
   },
 

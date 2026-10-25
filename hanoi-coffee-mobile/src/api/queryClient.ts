@@ -1,4 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
+import type { NearbyShopsParams } from "./endpoints";
+import type { ModerationStatus } from "../types/api.types";
 
 /**
  * QueryClient dùng chung cho toàn app (cache dữ liệu server).
@@ -17,7 +19,32 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** Query key theo domain, để invalidate có chủ đích. */
+/**
+ * Query key theo domain. Phần tử đầu là domain để invalidate cả nhóm,
+ * vd. `invalidateQueries({ queryKey: queryKeys.admin.all })`.
+ */
 export const queryKeys = {
   bookmarks: ["bookmarks", "me"] as const,
+  shops: {
+    all: ["shops"] as const,
+    nearby: (params: NearbyShopsParams) => ["shops", "nearby", params] as const,
+    detail: (slug: string) => ["shops", "detail", slug] as const,
+  },
+  merchant: {
+    all: ["merchant"] as const,
+    shops: ["merchant", "shops"] as const,
+    requests: ["merchant", "requests"] as const,
+  },
+  admin: {
+    all: ["admin"] as const,
+    catalog: ["admin", "catalog"] as const,
+    catalogSearch: (keyword: string) => ["admin", "catalog", keyword.trim()] as const,
+    moderation: ["admin", "moderation"] as const,
+    moderationQueue: (status: ModerationStatus) => ["admin", "moderation", status] as const,
+  },
+  chat: {
+    conversations: ["chat", "conversations"] as const,
+    conversation: (shopKey: string) => ["chat", "conversation", shopKey] as const,
+    ownerInbox: ["chat", "owner-inbox"] as const,
+  },
 };

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { shopsApi } from "../api/endpoints";
-import { ShopDetailData } from "../types/api.types";
+import { queryKeys } from "../api/queryClient";
 import { getCurrentCoords } from "../utils/location";
 
 export interface ReviewScores {
@@ -12,65 +13,65 @@ export interface ReviewScores {
 
 /**
  * Custom Hook: Dữ liệu màn Chi tiết quán (dùng chung cho cả 3 role).
- * - Tải chi tiết theo `slug` và ghi nhận lượt đọc bài review.
+ * - Tải chi tiết theo `slug` (cache theo slug) và ghi nhận một lượt đọc bài review mỗi lần mở quán.
  * - `submitReview` kèm GPS (nếu được cấp quyền) để backend xác thực lượt ghé (≤150m).
  */
 export function useShopDetail(slug: string | undefined) {
-  const [shop, setShop] = useState<ShopDetailData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<boolean>(false);
-  const [submittingReview, setSubmittingReview] = useState<boolean>(false);
+  const client = useQueryClient();
 
-  const fetchDetail = useCallback(async () => {
-    if (!slug) {
-      setError(true);
-      setLoading(false);
-      return;
-    }
-    try {
-      const data = await shopsApi.getDetail(slug);
-      setShop(data);
-      setError(false);
-      if (data?.id) shopsApi.trackInteraction(data.id, "READ_MARKDOWN", { dwellTimeSec: 30 });
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [slug]);
+  const query = useQuery({
+    queryKey: queryKeys.shops.detail(slug ?? ""),
+    queryFn: ({ signal }) => shopsApi.getDetail(slug as string, signal),
+    enabled: Boolean(slug),
+  });
+  const shop = query.data ?? null;
+  const shopId = shop?.id;
 
+  // Ghi nhận lượt đọc một lần cho mỗi quán được mở (không lặp lại khi refetch nền).
   useEffect(() => {
-    fetchDetail();
-  }, [fetchDetail]);
+    if (shopId) shopsApi.trackInteraction(shopId, "READ_MARKDOWN", { dwellTimeSec: 30 });
+  }, [shopId]);
+
+  const reviewMutation = useMutation({
+    mutationFn: async ({ shopId: id, scores }: { shopId: string; scores: ReviewScores }) => {
+      const coords = await getCurrentCoords();
+      return shopsApi.createReview(id, {
+        drinkRating: Number(scores.drinkRating) || 9.0,
+        serviceRating: Number(scores.serviceRating) || 9.0,
+        spaceRating: Number(scores.spaceRating) || 9.0,
+        reviewMarkdown: scores.reviewText.trim(),
+        visitPurpose: "WORK_STUDY",
+        userLat: coords?.lat,
+        userLng: coords?.lng,
+      });
+    },
+    onSuccess: () => {
+      // Điểm trải nghiệm thay đổi: làm mới chi tiết quán và các danh sách quán.
+      return client.invalidateQueries({ queryKey: queryKeys.shops.all });
+    },
+  });
 
   const trackDirections = useCallback(() => {
-    if (shop) shopsApi.trackInteraction(shop.id, "GET_DIRECTIONS");
-  }, [shop]);
+    if (shopId) shopsApi.trackInteraction(shopId, "GET_DIRECTIONS");
+  }, [shopId]);
 
   /** Gửi đánh giá; trả về `true` nếu được gắn huy hiệu xác thực GPS. Throw khi lỗi. */
+  const { mutateAsync } = reviewMutation;
   const submitReview = useCallback(
     async (scores: ReviewScores): Promise<boolean> => {
-      if (!shop) return false;
-      setSubmittingReview(true);
-      try {
-        const coords = await getCurrentCoords();
-        const body = await shopsApi.createReview(shop.id, {
-          drinkRating: Number(scores.drinkRating) || 9.0,
-          serviceRating: Number(scores.serviceRating) || 9.0,
-          spaceRating: Number(scores.spaceRating) || 9.0,
-          reviewMarkdown: scores.reviewText.trim(),
-          visitPurpose: "WORK_STUDY",
-          userLat: coords?.lat,
-          userLng: coords?.lng,
-        });
-        await fetchDetail();
-        return Boolean(body?.updatedShopMetrics?.isVerifiedVisit);
-      } finally {
-        setSubmittingReview(false);
-      }
+      if (!shopId) return false;
+      const body = await mutateAsync({ shopId, scores });
+      return Boolean(body?.updatedShopMetrics?.isVerifiedVisit);
     },
-    [shop, fetchDetail]
+    [shopId, mutateAsync]
   );
 
-  return { shop, loading, error, submittingReview, submitReview, trackDirections };
+  return {
+    shop,
+    loading: Boolean(slug) && query.isPending,
+    error: query.isError,
+    submittingReview: reviewMutation.isPending,
+    submitReview,
+    trackDirections,
+  };
 }

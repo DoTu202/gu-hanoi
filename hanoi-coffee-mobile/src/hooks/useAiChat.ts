@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { chatApi } from "../api/endpoints";
 import { NearbyShopItem } from "../types/api.types";
 import { LatLng } from "../utils/location";
@@ -19,29 +20,34 @@ const WELCOME_MESSAGE: AiChatMessage = {
 
 /**
  * Custom Hook: Hội thoại với Trợ lý AI gợi ý quán (`/chat/ai-assistant`).
- * Xếp hạng theo vị trí `coords` của người dùng; lỗi mạng được hiển thị như một tin nhắn AI.
+ * Lịch sử chat là state cục bộ của màn hình (không cache); request gửi qua `useMutation`.
+ * `send` đọc vị trí và trạng thái đang gửi qua ref nên giữ identity ổn định.
  */
 export function useAiChat(coords: LatLng) {
   const [messages, setMessages] = useState<AiChatMessage[]>([WELCOME_MESSAGE]);
-  const [loading, setLoading] = useState<boolean>(false);
+  const askMutation = useMutation({ mutationFn: chatApi.askAiAssistant });
+  const { mutateAsync, isPending: loading } = askMutation;
+
+  const coordsRef = useRef(coords);
+  const loadingRef = useRef(loading);
+  useEffect(() => {
+    coordsRef.current = coords;
+    loadingRef.current = loading;
+  }, [coords, loading]);
 
   /** Gửi câu hỏi; trả về `false` nếu bị bỏ qua (rỗng hoặc đang chờ phản hồi). */
   const send = useCallback(
     async (rawText: string): Promise<boolean> => {
       const queryText = rawText.trim();
-      if (!queryText || loading) return false;
+      if (!queryText || loadingRef.current) return false;
+      loadingRef.current = true;
 
-      setMessages((prev) => [
-        ...prev,
-        { id: `u-${Date.now()}`, sender: "user", text: queryText },
-      ]);
-      setLoading(true);
-
+      setMessages((prev) => [...prev, { id: `u-${Date.now()}`, sender: "user", text: queryText }]);
       try {
-        const data = await chatApi.askAiAssistant({
+        const data = await mutateAsync({
           prompt: queryText,
-          lat: coords.lat,
-          lng: coords.lng,
+          lat: coordsRef.current.lat,
+          lng: coordsRef.current.lng,
           radiusMeters: 15000,
         });
         setMessages((prev) => [
@@ -63,12 +69,10 @@ export function useAiChat(coords: LatLng) {
             text: "Hiện chưa kết nối được tới máy chủ gợi ý. Hãy kiểm tra Backend NestJS nhé!",
           },
         ]);
-      } finally {
-        setLoading(false);
       }
       return true;
     },
-    [coords, loading]
+    [mutateAsync]
   );
 
   return { messages, loading, send };

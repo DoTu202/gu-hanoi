@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { adminApi } from "../api/endpoints";
+import { queryKeys } from "../api/queryClient";
 import { getApiMessage } from "../api/unwrap";
 import {
   AdminCatalogShopItem,
@@ -7,124 +14,78 @@ import {
   ShopStatus,
 } from "../types/api.types";
 import { useDebounce } from "./useDebounce";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 export type CatalogStatusFilter = "ALL" | "PUBLISHED" | "TEMPORARILY_CLOSED";
 
 /**
- * Custom Hook: Quản lý toàn bộ Danh mục 95+ quán PostGIS dành cho Admin.
- * Kết hợp `useDebounce` cho ô tìm kiếm và `useMemo` cho bộ lọc Quận + Trạng thái + KPI.
+ * Custom Hook: Danh mục quán dành cho Admin.
+ * Tìm kiếm phía server (debounce, cache theo từ khoá); lọc Quận + Trạng thái và KPI tính ở client.
  */
 export function useAdminCatalog() {
-  const [shops, setShops] = useState<AdminCatalogShopItem[]>([]);
+  const client = useQueryClient();
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedDistrict, setSelectedDistrict] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<CatalogStatusFilter>("ALL");
   const debouncedSearchQuery = useDebounce(searchQuery, 280);
 
-  const [selectedDistrict, setSelectedDistrict] = useState<string>("ALL");
-  const [statusFilter, setStatusFilter] =
-    useState<CatalogStatusFilter>("ALL");
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [creating, setCreating] = useState<boolean>(false);
+  const query = useQuery({
+    queryKey: queryKeys.admin.catalogSearch(debouncedSearchQuery),
+    queryFn: ({ signal }) => adminApi.searchShops(debouncedSearchQuery, signal),
+    placeholderData: keepPreviousData,
+  });
+  const shops = useMemo(() => query.data ?? [], [query.data]);
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
 
-  const fetchCatalog = useCallback(async (keyword: string = "") => {
-    try {
-      setShops(await adminApi.searchShops(keyword));
-    } catch (error) {
-      console.warn("Lỗi tải danh mục quán cho Admin:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchCatalog(debouncedSearchQuery);
-  }, [debouncedSearchQuery, fetchCatalog]);
-
-  const refreshCatalog = useCallback(() => {
-    setRefreshing(true);
-    fetchCatalog(searchQuery);
-  }, [fetchCatalog, searchQuery]);
-
-  const toggleShopStatus = useCallback(
-    async (
-      shop: AdminCatalogShopItem
-    ): Promise<{ nextStatus: ShopStatus; message: string }> => {
-      const currentStatus = shop.status || "PUBLISHED";
+  const statusMutation = useMutation({
+    mutationFn: async (shop: AdminCatalogShopItem) => {
       const nextStatus: ShopStatus =
-        currentStatus === "PUBLISHED" ? "TEMPORARILY_CLOSED" : "PUBLISHED";
-
-      setTogglingId(shop.id);
-      try {
-        const body = await adminApi.updateShopStatus(shop.id, nextStatus);
-        setShops((prev) =>
-          prev.map((item) =>
-            item.id === shop.id ? { ...item, status: nextStatus } : item
-          )
-        );
-        return {
-          nextStatus,
-          message: getApiMessage(
-            body,
-            `Quán "${shop.name}" đã chuyển sang trạng thái ${nextStatus}.`
-          ),
-        };
-      } finally {
-        setTogglingId(null);
-      }
+        (shop.status || "PUBLISHED") === "PUBLISHED" ? "TEMPORARILY_CLOSED" : "PUBLISHED";
+      const body = await adminApi.updateShopStatus(shop.id, nextStatus);
+      return {
+        nextStatus,
+        message: getApiMessage(body, `Quán "${shop.name}" đã chuyển sang trạng thái ${nextStatus}.`),
+      };
     },
-    []
-  );
+    onSuccess: ({ nextStatus }, shop) => {
+      // Cập nhật mọi kết quả tìm kiếm đang cache, không cần gọi lại API.
+      client.setQueriesData<AdminCatalogShopItem[]>({ queryKey: queryKeys.admin.catalog }, (prev) =>
+        prev?.map((item) => (item.id === shop.id ? { ...item, status: nextStatus } : item))
+      );
+      client.invalidateQueries({ queryKey: queryKeys.shops.all });
+    },
+  });
 
+  const createMutation = useMutation({
+    mutationFn: (payload: AdminDirectCreateShopPayload) => adminApi.createShop(payload),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.admin.catalog }),
+        client.invalidateQueries({ queryKey: queryKeys.shops.all }),
+      ]),
+  });
+
+  const { mutateAsync: toggleShopStatus } = statusMutation;
+  const { mutateAsync: createShop } = createMutation;
   const directCreateShop = useCallback(
     async (payload: AdminDirectCreateShopPayload): Promise<string> => {
-      setCreating(true);
-      try {
-        const body = await adminApi.createShop(payload);
-        await fetchCatalog(searchQuery);
-        return getApiMessage(
-          body,
-          `Quán "${payload.name}" đã được ghim trực tiếp lên bản đồ PostGIS.`
-        );
-      } finally {
-        setCreating(false);
-      }
+      const body = await createShop(payload);
+      return getApiMessage(body, `Quán "${payload.name}" đã được ghim trực tiếp lên bản đồ PostGIS.`);
     },
-    [fetchCatalog, searchQuery]
+    [createShop]
   );
 
-  // Derived KPI counts & filtered list via useMemo
-  const {
-    publishedCount,
-    closedCount,
-    verifiedOwnersCount,
-    filteredShops,
-  } = useMemo(() => {
-    const published = shops.filter(
-      (s) => (s.status || "PUBLISHED") === "PUBLISHED"
-    ).length;
-    const closed = shops.filter(
-      (s) => s.status === "TEMPORARILY_CLOSED"
-    ).length;
-    const verifiedOwners = shops.filter((s) => Boolean(s.ownerId)).length;
-
-    const filtered = shops.filter((s) => {
-      if (selectedDistrict !== "ALL" && s.district !== selectedDistrict) {
-        return false;
-      }
-      const st = s.status || "PUBLISHED";
-      if (statusFilter !== "ALL" && st !== statusFilter) {
-        return false;
-      }
-      return true;
-    });
-
+  const { publishedCount, closedCount, verifiedOwnersCount, filteredShops } = useMemo(() => {
+    const statusOf = (s: AdminCatalogShopItem) => s.status || "PUBLISHED";
     return {
-      publishedCount: published,
-      closedCount: closed,
-      verifiedOwnersCount: verifiedOwners,
-      filteredShops: filtered,
+      publishedCount: shops.filter((s) => statusOf(s) === "PUBLISHED").length,
+      closedCount: shops.filter((s) => s.status === "TEMPORARILY_CLOSED").length,
+      verifiedOwnersCount: shops.filter((s) => Boolean(s.ownerId)).length,
+      filteredShops: shops.filter(
+        (s) =>
+          (selectedDistrict === "ALL" || s.district === selectedDistrict) &&
+          (statusFilter === "ALL" || statusOf(s) === statusFilter)
+      ),
     };
   }, [shops, selectedDistrict, statusFilter]);
 
@@ -140,13 +101,12 @@ export function useAdminCatalog() {
     setSelectedDistrict,
     statusFilter,
     setStatusFilter,
-    loading,
+    loading: query.isPending,
     refreshing,
-    refreshCatalog,
-    togglingId,
+    refreshCatalog: onRefresh,
+    togglingId: statusMutation.isPending ? statusMutation.variables.id : null,
     toggleShopStatus,
-    creating,
+    creating: createMutation.isPending,
     directCreateShop,
-    fetchCatalog,
   };
 }

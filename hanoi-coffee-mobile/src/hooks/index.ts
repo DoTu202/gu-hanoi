@@ -7,7 +7,7 @@ export * from "./useMerchantShops";
 export * from "./useMerchantSubmissions";
 export * from "./useNearbyShops";
 export * from "./useOwnerInbox";
-export * from "./useRefreshable";
+export * from "./usePullToRefresh";
 export * from "./useResponsive";
 export * from "./useShopNavigation";
 export * from "./useTasteProfile";

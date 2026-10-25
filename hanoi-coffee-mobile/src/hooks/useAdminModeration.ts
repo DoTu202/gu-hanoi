@@ -1,96 +1,75 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "../api/endpoints";
+import { queryKeys } from "../api/queryClient";
 import { getApiMessage } from "../api/unwrap";
 import {
   ApproveModerationPayload,
-  ModerationRequestItem,
   ModerationStatus,
 } from "../types/api.types";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 /**
- * Custom Hook: Quản lý hàng đợi kiểm duyệt & chấm điểm 3 trụ cột của Admin (@bemycoffee.hn).
- * Tách biệt gọi API, lọc dữ liệu (`useMemo`) và hành động Phê duyệt / Từ chối khỏi UI.
+ * Custom Hook: Hàng đợi kiểm duyệt & chấm điểm 3 trụ cột của Admin (@bemycoffee.hn).
+ * Mỗi trạng thái (Chờ / Đã duyệt / Từ chối) là một query riêng nên chuyển tab không bị lẫn dữ liệu.
+ * Duyệt/từ chối làm mới mọi tab kiểm duyệt cùng danh mục quán và danh sách quán phía người dùng.
  */
 export function useAdminModeration() {
-  const [statusFilter, setStatusFilter] =
-    useState<ModerationStatus>("PENDING");
+  const client = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState<ModerationStatus>("PENDING");
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
-  const [requests, setRequests] = useState<ModerationRequestItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [submittingApprove, setSubmittingApprove] = useState<boolean>(false);
-  const [submittingReject, setSubmittingReject] = useState<boolean>(false);
 
-  const fetchQueue = useCallback(
-    async (filter: ModerationStatus = statusFilter) => {
-      setLoading(true);
-      try {
-        setRequests(await adminApi.getModerationRequests(filter));
-      } catch (error) {
-        console.warn("Lỗi tải hàng đợi kiểm duyệt Admin:", error);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [statusFilter]
+  const query = useQuery({
+    queryKey: queryKeys.admin.moderationQueue(statusFilter),
+    queryFn: ({ signal }) => adminApi.getModerationRequests(statusFilter, signal),
+  });
+  const requests = useMemo(() => query.data ?? [], [query.data]);
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
+
+  const invalidateAfterDecision = useCallback(
+    () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.admin.all }),
+        client.invalidateQueries({ queryKey: queryKeys.shops.all }),
+      ]),
+    [client]
   );
 
-  useEffect(() => {
-    fetchQueue(statusFilter);
-  }, [statusFilter, fetchQueue]);
+  const approveMutation = useMutation({
+    mutationFn: ({ requestId, payload }: { requestId: string; payload: ApproveModerationPayload }) =>
+      adminApi.approveRequest(requestId, payload),
+    onSuccess: invalidateAfterDecision,
+  });
 
-  const refreshQueue = useCallback(() => {
-    setRefreshing(true);
-    fetchQueue(statusFilter);
-  }, [fetchQueue, statusFilter]);
+  const rejectMutation = useMutation({
+    mutationFn: ({ requestId, reason }: { requestId: string; reason: string }) =>
+      adminApi.rejectRequest(requestId, reason.trim()),
+    onSuccess: invalidateAfterDecision,
+  });
+
+  const { mutateAsync: approve } = approveMutation;
+  const { mutateAsync: reject } = rejectMutation;
 
   const approveRequest = useCallback(
-    async (
-      requestId: string,
-      payload: ApproveModerationPayload
-    ): Promise<string> => {
-      setSubmittingApprove(true);
-      try {
-        const body = await adminApi.approveRequest(requestId, payload);
-        await fetchQueue(statusFilter);
-        return getApiMessage(
-          body,
-          "Hồ sơ đã được duyệt và cập nhật trực tiếp lên cơ sở dữ liệu PostGIS."
-        );
-      } finally {
-        setSubmittingApprove(false);
-      }
+    async (requestId: string, payload: ApproveModerationPayload): Promise<string> => {
+      const body = await approve({ requestId, payload });
+      return getApiMessage(body, "Hồ sơ đã được duyệt và cập nhật trực tiếp lên cơ sở dữ liệu PostGIS.");
     },
-    [fetchQueue, statusFilter]
+    [approve]
   );
 
   const rejectRequest = useCallback(
     async (requestId: string, rejectionReason: string): Promise<string> => {
-      setSubmittingReject(true);
-      try {
-        const body = await adminApi.rejectRequest(
-          requestId,
-          rejectionReason.trim()
-        );
-        await fetchQueue(statusFilter);
-        return getApiMessage(
-          body,
-          "Đã gửi phản hồi yêu cầu chỉnh sửa cho Chủ quán."
-        );
-      } finally {
-        setSubmittingReject(false);
-      }
+      const body = await reject({ requestId, reason: rejectionReason });
+      return getApiMessage(body, "Đã gửi phản hồi yêu cầu chỉnh sửa cho Chủ quán.");
     },
-    [fetchQueue, statusFilter]
+    [reject]
   );
 
-  // Derived filtered list
-  const visibleRequests = useMemo(() => {
-    return requests.filter((r) =>
-      typeFilter === "ALL" ? true : r.requestType === typeFilter
-    );
-  }, [requests, typeFilter]);
+  const visibleRequests = useMemo(
+    () => requests.filter((r) => typeFilter === "ALL" || r.requestType === typeFilter),
+    [requests, typeFilter]
+  );
 
   return {
     requests,
@@ -99,12 +78,12 @@ export function useAdminModeration() {
     setStatusFilter,
     typeFilter,
     setTypeFilter,
-    loading,
+    loading: query.isPending,
     refreshing,
-    refreshQueue,
-    submittingApprove,
+    refreshQueue: onRefresh,
+    submittingApprove: approveMutation.isPending,
     approveRequest,
-    submittingReject,
+    submittingReject: rejectMutation.isPending,
     rejectRequest,
   };
 }

@@ -1,117 +1,101 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { adminApi, merchantApi } from "../api/endpoints";
-import { getApiMessage } from "../api/unwrap";
+import { useCallback, useMemo, useState } from "react";
 import {
-  AdminCatalogShopItem,
-  OwnedShopItem,
-  UpdateShopInfoPayload,
-} from "../types/api.types";
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { adminApi, merchantApi } from "../api/endpoints";
+import { queryKeys } from "../api/queryClient";
+import { getApiMessage } from "../api/unwrap";
+import { OwnedShopItem, UpdateShopInfoPayload } from "../types/api.types";
+import { useDebounce } from "./useDebounce";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 /**
- * Custom Hook: Quản lý toàn bộ dữ liệu và nghiệp vụ của Chủ Quán (Merchant Studio).
- * - Tách biệt hoàn toàn Data Fetching & Mutation khỏi lớp giao diện (Presentation).
- * - Sử dụng Derived State (`activeShop`) thông qua `useMemo` thay vì lưu state dư thừa.
+ * Custom Hook: Dữ liệu và nghiệp vụ của Chủ quán (Merchant Studio).
+ * - Danh sách quán sở hữu + quán đang chọn (suy ra từ index, tự về 0 nếu vượt danh sách).
+ * - Gửi phiếu cập nhật vận hành và Claim quán có sẵn (đều vào hàng đợi kiểm duyệt).
+ * - Tìm quán để Claim: chỉ gọi API sau lần tìm đầu tiên (khi mở modal), có debounce.
  */
 export function useMerchantShops() {
-  const [ownedShops, setOwnedShops] = useState<OwnedShopItem[]>([]);
+  const client = useQueryClient();
   const [selectedShopIndex, setSelectedShopIndex] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [submittingUpdate, setSubmittingUpdate] = useState<boolean>(false);
+  const [claimKeyword, setClaimKeyword] = useState<string | null>(null);
+  const debouncedClaimKeyword = useDebounce(claimKeyword ?? "", 280);
 
-  // State phục vụ luồng Tìm kiếm & Claim quán có sẵn trong hệ thống 95 quán
-  const [catalogShops, setCatalogShops] = useState<AdminCatalogShopItem[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState<boolean>(false);
-  const [submittingClaim, setSubmittingClaim] = useState<boolean>(false);
+  const shopsQuery = useQuery({
+    queryKey: queryKeys.merchant.shops,
+    queryFn: ({ signal }) => merchantApi.getMyShops(signal),
+  });
+  const ownedShops = useMemo(() => shopsQuery.data ?? [], [shopsQuery.data]);
+  const { refreshing, onRefresh } = usePullToRefresh(shopsQuery.refetch);
 
-  const fetchMyOwnedShops = useCallback(async () => {
-    try {
-      const normalized = await merchantApi.getMyShops();
-      setOwnedShops(normalized);
-      setSelectedShopIndex((prev) =>
-        prev >= normalized.length ? 0 : prev
-      );
-    } catch (error) {
-      console.warn("Không thể tải danh sách quán sở hữu:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const safeIndex = selectedShopIndex < ownedShops.length ? selectedShopIndex : 0;
+  const activeShop: OwnedShopItem | undefined = ownedShops[safeIndex];
 
-  useEffect(() => {
-    fetchMyOwnedShops();
-  }, [fetchMyOwnedShops]);
+  const catalogQuery = useQuery({
+    queryKey: queryKeys.admin.catalogSearch(debouncedClaimKeyword),
+    queryFn: ({ signal }) => adminApi.searchShops(debouncedClaimKeyword, signal),
+    enabled: claimKeyword !== null,
+    placeholderData: keepPreviousData,
+  });
 
-  const refreshOwnedShops = useCallback(() => {
-    setRefreshing(true);
-    fetchMyOwnedShops();
-  }, [fetchMyOwnedShops]);
+  const updateMutation = useMutation({
+    mutationFn: ({ shopId, payload }: { shopId: string; payload: UpdateShopInfoPayload }) =>
+      merchantApi.requestShopUpdate(shopId, payload),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.merchant.all }),
+  });
 
-  // Derived state: tính toán quán đang chọn từ danh sách & index
-  const activeShop = useMemo<OwnedShopItem | undefined>(
-    () => ownedShops[selectedShopIndex],
-    [ownedShops, selectedShopIndex]
-  );
+  const claimMutation = useMutation({
+    mutationFn: ({ shopId, proofNote }: { shopId: string; proofNote: string }) =>
+      merchantApi.claimShop(shopId, proofNote.trim()),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.merchant.requests }),
+  });
+
+  const { mutateAsync: requestUpdate } = updateMutation;
+  const { mutateAsync: claimShop } = claimMutation;
 
   const submitShopOperationsUpdate = useCallback(
     async (shopId: string, payload: UpdateShopInfoPayload): Promise<string> => {
-      setSubmittingUpdate(true);
-      try {
-        const body = await merchantApi.requestShopUpdate(shopId, payload);
-        await fetchMyOwnedShops();
-        return getApiMessage(
-          body,
-          "Thông tin vận hành mới (Wi-Fi, Giờ mở cửa, Menu, Thông báo) đã được chuyển vào hàng đợi Kiểm duyệt của Admin."
-        );
-      } finally {
-        setSubmittingUpdate(false);
-      }
+      const body = await requestUpdate({ shopId, payload });
+      return getApiMessage(
+        body,
+        "Thông tin vận hành mới (Wi-Fi, Giờ mở cửa, Menu, Thông báo) đã được chuyển vào hàng đợi Kiểm duyệt của Admin."
+      );
     },
-    [fetchMyOwnedShops]
+    [requestUpdate]
   );
-
-  const searchCatalogForClaim = useCallback(async (keyword: string) => {
-    setLoadingCatalog(true);
-    try {
-      setCatalogShops(await adminApi.searchShops(keyword));
-    } catch (error) {
-      console.warn("Lỗi tìm quán để claim:", error);
-    } finally {
-      setLoadingCatalog(false);
-    }
-  }, []);
 
   const submitClaimExistingShop = useCallback(
     async (shopId: string, shopName: string, proofNote: string): Promise<string> => {
-      setSubmittingClaim(true);
-      try {
-        const body = await merchantApi.claimShop(shopId, proofNote.trim());
-        return getApiMessage(
-          body,
-          `Yêu cầu nhận quyền quản trị quán "${shopName}" đã được gửi tới Admin. Bạn có thể theo dõi tiến độ tại tab "Đề Xuất Quán".`
-        );
-      } finally {
-        setSubmittingClaim(false);
-      }
+      const body = await claimShop({ shopId, proofNote });
+      return getApiMessage(
+        body,
+        `Yêu cầu nhận quyền quản trị quán "${shopName}" đã được gửi tới Admin. Bạn có thể theo dõi tiến độ tại tab "Đề Xuất Quán".`
+      );
     },
-    []
+    [claimShop]
   );
+
+  const searchCatalogForClaim = useCallback((keyword: string) => {
+    setClaimKeyword(keyword);
+  }, []);
 
   return {
     ownedShops,
     activeShop,
-    selectedShopIndex,
+    selectedShopIndex: safeIndex,
     setSelectedShopIndex,
-    loading,
+    loading: shopsQuery.isPending,
     refreshing,
-    refreshOwnedShops,
-    submittingUpdate,
+    refreshOwnedShops: onRefresh,
+    submittingUpdate: updateMutation.isPending,
     submitShopOperationsUpdate,
-    catalogShops,
-    loadingCatalog,
+    catalogShops: catalogQuery.data ?? [],
+    loadingCatalog: catalogQuery.isFetching,
     searchCatalogForClaim,
-    submittingClaim,
+    submittingClaim: claimMutation.isPending,
     submitClaimExistingShop,
   };
 }

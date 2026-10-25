@@ -10,7 +10,7 @@ export function useBookmarks() {
   const { user } = useAuth();
   return useQuery({
     queryKey: queryKeys.bookmarks,
-    queryFn: shopsApi.getMyBookmarks,
+    queryFn: ({ signal }) => shopsApi.getMyBookmarks(signal),
     enabled: Boolean(user),
   });
 }
@@ -27,7 +27,7 @@ export function useIsBookmarked(shopId: string): boolean {
   );
   const { data } = useQuery({
     queryKey: queryKeys.bookmarks,
-    queryFn: shopsApi.getMyBookmarks,
+    queryFn: ({ signal }) => shopsApi.getMyBookmarks(signal),
     enabled: Boolean(user),
     select,
   });

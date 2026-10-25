@@ -1,83 +1,59 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { merchantApi } from "../api/endpoints";
+import { queryKeys } from "../api/queryClient";
 import { getApiMessage } from "../api/unwrap";
-import {
-  ModerationRequestItem,
-  SubmitNewShopPayload,
-} from "../types/api.types";
+import { SubmitNewShopPayload } from "../types/api.types";
+import { usePullToRefresh } from "./usePullToRefresh";
 
 /**
- * Custom Hook: Quản lý việc gửi hồ sơ đề xuất quán mới & theo dõi lịch sử kiểm duyệt của Chủ Quán.
- * Tính toán các chỉ số thống kê (`pendingCount`, `approvedCount`, `rejectedCount`) bằng `useMemo`.
+ * Custom Hook: Gửi hồ sơ đề xuất quán mới & theo dõi lịch sử phiếu kiểm duyệt của Chủ quán.
+ * Dùng chung cache `merchant.requests` với luồng Claim, nên phiếu Claim mới cũng hiện ở đây.
  */
 export function useMerchantSubmissions() {
-  const [myRequests, setMyRequests] = useState<ModerationRequestItem[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [submitting, setSubmitting] = useState<boolean>(false);
+  const client = useQueryClient();
 
-  const fetchMyRequests = useCallback(async () => {
-    setLoadingHistory(true);
-    try {
-      setMyRequests(await merchantApi.getMyRequests());
-    } catch (error) {
-      console.warn("Lỗi tải lịch sử phiếu đề xuất:", error);
-    } finally {
-      setLoadingHistory(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const query = useQuery({
+    queryKey: queryKeys.merchant.requests,
+    queryFn: ({ signal }) => merchantApi.getMyRequests(signal),
+  });
+  const myRequests = useMemo(() => query.data ?? [], [query.data]);
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
 
-  useEffect(() => {
-    fetchMyRequests();
-  }, [fetchMyRequests]);
+  const submitMutation = useMutation({
+    mutationFn: (payload: SubmitNewShopPayload) => merchantApi.submitNewShop(payload),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.merchant.requests }),
+  });
 
-  const refreshRequests = useCallback(() => {
-    setRefreshing(true);
-    fetchMyRequests();
-  }, [fetchMyRequests]);
-
+  const { mutateAsync } = submitMutation;
   const submitNewShop = useCallback(
     async (payload: SubmitNewShopPayload): Promise<string> => {
-      setSubmitting(true);
-      try {
-        const body = await merchantApi.submitNewShop(payload);
-        await fetchMyRequests();
-        return getApiMessage(
-          body,
-          `Hồ sơ quán "${payload.name}" đã được đưa vào hàng đợi kiểm duyệt của Admin @bemycoffee.hn.`
-        );
-      } finally {
-        setSubmitting(false);
-      }
+      const body = await mutateAsync(payload);
+      return getApiMessage(
+        body,
+        `Hồ sơ quán "${payload.name}" đã được đưa vào hàng đợi kiểm duyệt của Admin @bemycoffee.hn.`
+      );
     },
-    [fetchMyRequests]
+    [mutateAsync]
   );
 
-  // Derived KPI counts (Không dùng state thừa theo chuẩn React Docs)
-  const stats = useMemo(() => {
-    const pendingCount = myRequests.filter((r) => r.status === "PENDING").length;
-    const approvedCount = myRequests.filter(
-      (r) => r.status === "APPROVED"
-    ).length;
-    const rejectedCount = myRequests.filter(
-      (r) => r.status === "REJECTED"
-    ).length;
-    return {
+  const stats = useMemo(
+    () => ({
       totalCount: myRequests.length,
-      pendingCount,
-      approvedCount,
-      rejectedCount,
-    };
-  }, [myRequests]);
+      pendingCount: myRequests.filter((r) => r.status === "PENDING").length,
+      approvedCount: myRequests.filter((r) => r.status === "APPROVED").length,
+      rejectedCount: myRequests.filter((r) => r.status === "REJECTED").length,
+    }),
+    [myRequests]
+  );
 
   return {
     myRequests,
     stats,
-    loadingHistory,
+    loadingHistory: query.isPending,
     refreshing,
-    refreshRequests,
-    submitting,
+    refreshRequests: onRefresh,
+    submitting: submitMutation.isPending,
     submitNewShop,
   };
 }

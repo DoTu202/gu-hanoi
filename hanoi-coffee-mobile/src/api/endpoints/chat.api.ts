@@ -31,19 +31,21 @@ export const chatApi = {
     return res.data;
   },
 
-  async listConversations(): Promise<ChatConversationItem[]> {
+  async listConversations(signal?: AbortSignal): Promise<ChatConversationItem[]> {
     const res = await apiClient.get<{
       count: number;
       items: ChatConversationItem[];
-    }>("/chat/conversations");
+    }>("/chat/conversations", { signal });
     return res.data.items || [];
   },
 
   async getConversation(
-    shopIdOrSlug: string
+    shopIdOrSlug: string,
+    signal?: AbortSignal
   ): Promise<ChatConversationDetailResponse> {
     const res = await apiClient.get<ChatConversationDetailResponse>(
-      `/chat/conversations/${shopIdOrSlug}`
+      `/chat/conversations/${shopIdOrSlug}`,
+      { signal }
     );
     return res.data;
   },
@@ -59,9 +61,10 @@ export const chatApi = {
     return res.data;
   },
 
-  async getOwnerInbox(): Promise<OwnerInboxConversationItem[]> {
+  async getOwnerInbox(signal?: AbortSignal): Promise<OwnerInboxConversationItem[]> {
     const res = await apiClient.get<{ items?: OwnerInboxConversationItem[] }>(
-      "/chat/owner-inbox"
+      "/chat/owner-inbox",
+      { signal }
     );
     return Array.isArray(res.data?.items) ? res.data.items : [];
   },
