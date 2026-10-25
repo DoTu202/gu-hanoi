@@ -2,6 +2,7 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { emitSessionExpired } from "./sessionEvents";
 
 export const STORAGE_KEYS = {
   ACCESS_TOKEN: "@hanoi_coffee_access_token",
@@ -97,6 +98,43 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Đổi refresh token lấy access token mới. Mọi request 401 đồng thời dùng chung một lần gọi
+ * `/auth/refresh` (tránh rotate token nhiều lần). Thất bại thì xoá phiên và phát `sessionExpired`.
+ */
+function refreshAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const refreshToken = await AsyncStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+        if (!refreshToken) throw new Error("Missing refresh token");
+        const refreshRes = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+          refreshToken,
+        });
+        const { accessToken, refreshToken: nextRefresh } = refreshRes.data;
+        await AsyncStorage.multiSet([
+          [STORAGE_KEYS.ACCESS_TOKEN, accessToken],
+          [STORAGE_KEYS.REFRESH_TOKEN, nextRefresh],
+        ]);
+        return accessToken as string;
+      } catch {
+        await AsyncStorage.multiRemove([
+          STORAGE_KEYS.ACCESS_TOKEN,
+          STORAGE_KEYS.REFRESH_TOKEN,
+          STORAGE_KEYS.USER_DATA,
+        ]);
+        emitSessionExpired();
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
 // Automatically fail over across candidate API URLs on network errors, and refresh expired JWTs on 401.
 apiClient.interceptors.response.use(
   (response) => response,
@@ -125,7 +163,7 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // 2. 401 Unauthorized -> refresh access token once
+    // 2. 401 Unauthorized -> refresh access token once (single-flight), then replay the request
     if (
       error.response?.status === 401 &&
       originalRequest &&
@@ -134,34 +172,12 @@ apiClient.interceptors.response.use(
       !originalRequest.url?.includes("/auth/refresh")
     ) {
       originalRequest._retry = true;
-      try {
-        const refreshToken = await AsyncStorage.getItem(
-          STORAGE_KEYS.REFRESH_TOKEN
-        );
-        if (refreshToken) {
-          const refreshRes = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-            refreshToken,
-          });
-          const { accessToken: newAccess, refreshToken: newRefresh } =
-            refreshRes.data;
-
-          await AsyncStorage.multiSet([
-            [STORAGE_KEYS.ACCESS_TOKEN, newAccess],
-            [STORAGE_KEYS.REFRESH_TOKEN, newRefresh],
-          ]);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${newAccess}`;
-          }
-          return apiClient(originalRequest);
+      const newAccess = await refreshAccessToken();
+      if (newAccess) {
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${newAccess}`;
         }
-      } catch {
-        // Clear the session when the refresh token is invalid or expired.
-        await AsyncStorage.multiRemove([
-          STORAGE_KEYS.ACCESS_TOKEN,
-          STORAGE_KEYS.REFRESH_TOKEN,
-          STORAGE_KEYS.USER_DATA,
-        ]);
+        return apiClient(originalRequest);
       }
     }
     return Promise.reject(error);

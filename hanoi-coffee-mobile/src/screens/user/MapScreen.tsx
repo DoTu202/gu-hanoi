@@ -45,6 +45,15 @@ export const MapScreen: React.FC = () => {
   const [currentDelta, setCurrentDelta] = useState<number>(INITIAL_HANOI_REGION.latitudeDelta);
   const [showSearchAreaBtn, setShowSearchAreaBtn] = useState<boolean>(false);
 
+  // Ref cho giá trị đổi liên tục (zoom, GPS) để `handleSelectShop` giữ identity ổn định
+  // và không phá `React.memo` của mọi marker mỗi lần zoom.
+  const currentDeltaRef = useRef(currentDelta);
+  const userCoordsRef = useRef(userCoords);
+  useEffect(() => {
+    currentDeltaRef.current = currentDelta;
+    userCoordsRef.current = userCoords;
+  }, [currentDelta, userCoords]);
+
   const animateTo = useCallback((center: LatLng, delta: number, duration = 400) => {
     mapRef.current?.animateToRegion(
       { latitude: center.lat, longitude: center.lng, latitudeDelta: delta, longitudeDelta: delta },
@@ -69,13 +78,17 @@ export const MapScreen: React.FC = () => {
   const handleSelectShop = useCallback(
     (shop: NearbyShopItem) => {
       setSelectedShop(shop);
-      animateTo({ lat: shop.latitude, lng: shop.longitude }, Math.min(currentDelta, 0.022), 380);
+      animateTo(
+        { lat: shop.latitude, lng: shop.longitude },
+        Math.min(currentDeltaRef.current, 0.022),
+        380
+      );
       shopsApi.trackInteraction(shop.id, "VIEW_MARKER", {
-        userLat: userCoords.lat,
-        userLng: userCoords.lng,
+        userLat: userCoordsRef.current.lat,
+        userLng: userCoordsRef.current.lng,
       });
     },
-    [setSelectedShop, animateTo, currentDelta, userCoords]
+    [setSelectedShop, animateTo]
   );
 
   const handleRegionChangeComplete = (region: Region) => {

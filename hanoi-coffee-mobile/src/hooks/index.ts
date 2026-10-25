@@ -16,3 +16,4 @@ export * from "./useShopDetail";
 export * from "./useMapShops";
 export * from "./useAiChat";
 export * from "./useDirectChat";
+export * from "./useBookmarks";

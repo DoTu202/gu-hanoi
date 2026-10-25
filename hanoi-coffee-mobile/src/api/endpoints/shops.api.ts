@@ -1,6 +1,10 @@
 import { apiClient } from "../client";
 import { ApiMessageBody } from "../unwrap";
-import { NearbyShopsResponse, ShopDetailData } from "../../types/api.types";
+import {
+  BookmarkedShopEntry,
+  NearbyShopsResponse,
+  ShopDetailData,
+} from "../../types/api.types";
 
 export interface NearbyShopsParams {
   lat: number;
@@ -66,5 +70,20 @@ export const shopsApi = {
     apiClient
       .post(`/shops/${shopId}/interactions`, { interactionType, ...extra })
       .catch(() => {});
+  },
+
+  async getMyBookmarks(): Promise<BookmarkedShopEntry[]> {
+    const res = await apiClient.get<{ count: number; items: BookmarkedShopEntry[] }>(
+      "/shops/bookmarks/me"
+    );
+    return res.data.items || [];
+  },
+
+  /** Bật/tắt lưu quán; trả về trạng thái mới (`true` = đã lưu). */
+  async toggleBookmark(shopId: string): Promise<boolean> {
+    const res = await apiClient.post<{ bookmarked: boolean; message: string }>(
+      `/shops/${shopId}/bookmark`
+    );
+    return res.data.bookmarked;
   },
 };

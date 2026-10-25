@@ -1,9 +1,12 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Marker } from "react-native-maps";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS, getStyleMeta } from "../../theme/theme";
 import { NearbyShopItem } from "../../types/api.types";
+
+/** Thời gian giữ `tracksViewChanges` bật sau mỗi thay đổi để native kịp chụp lại view (kể cả font icon). */
+const TRACK_VIEW_CHANGES_MS = 800;
 
 export interface ShopMarkerProps {
   shop: NearbyShopItem;
@@ -15,17 +18,27 @@ export interface ShopMarkerProps {
 /**
  * Marker quán trên bản đồ (pill điểm + nhãn tên khi zoom gần/được chọn).
  * Memo hóa để khi chọn một quán, các marker khác không render lại.
+ * `tracksViewChanges` chỉ bật ngắn sau khi nội dung marker đổi: để luôn bật sẽ khiến native
+ * chụp lại mọi marker liên tục và bản đồ bị giật khi có nhiều quán.
  */
 export const ShopMarker: React.FC<ShopMarkerProps> = React.memo(
   ({ shop, isSelected, showLabel, onPress }) => {
     const styleMeta = getStyleMeta(shop.primaryStyleCode);
     const markerTint = isSelected ? COLORS.accent : shop.markerColor || styleMeta.color;
+    const [tracksViewChanges, setTracksViewChanges] = useState<boolean>(true);
+
+    useEffect(() => {
+      setTracksViewChanges(true);
+      const timer = setTimeout(() => setTracksViewChanges(false), TRACK_VIEW_CHANGES_MS);
+      return () => clearTimeout(timer);
+    }, [isSelected, showLabel, markerTint, shop.experienceScore, shop.name]);
 
     return (
       <Marker
         coordinate={{ latitude: shop.latitude, longitude: shop.longitude }}
         pinColor={markerTint}
         zIndex={isSelected ? 99 : 1}
+        tracksViewChanges={tracksViewChanges}
         onPress={() => onPress(shop)}
       >
         <View collapsable={false} style={styles.wrapper}>

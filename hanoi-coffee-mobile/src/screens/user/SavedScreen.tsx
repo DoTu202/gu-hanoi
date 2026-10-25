@@ -1,19 +1,28 @@
-import React, { useEffect } from "react";
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React from "react";
+import {
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useAuth } from "../../context/AuthContext";
-import { useResponsive, useShopNavigation } from "../../hooks";
+import {
+  useBookmarks,
+  useResponsive,
+  useShopNavigation,
+  useToggleBookmark,
+} from "../../hooks";
 import { AppScreenHeader, EmptyStateCard, ShopListRow } from "../../components/ui";
 import { COLORS } from "../../theme/theme";
 
 export const SavedScreen: React.FC = () => {
   const { openShop } = useShopNavigation();
-  const { bookmarkedEntries, toggleBookmark, fetchBookmarks } = useAuth();
+  const bookmarks = useBookmarks();
+  const toggleBookmark = useToggleBookmark();
   const { contentMaxWidth, horizontalPadding } = useResponsive();
-
-  useEffect(() => {
-    fetchBookmarks();
-  }, [fetchBookmarks]);
+  const bookmarkedEntries = bookmarks.data ?? [];
 
   return (
     <View style={styles.safeArea}>
@@ -41,6 +50,15 @@ export const SavedScreen: React.FC = () => {
           data={bookmarkedEntries}
           keyExtractor={(item) => item.bookmarkId}
           contentContainerStyle={{ gap: 10, paddingVertical: 12 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={bookmarks.isRefetching}
+              onRefresh={() => {
+                bookmarks.refetch();
+              }}
+              tintColor={COLORS.primary}
+            />
+          }
           ListEmptyComponent={
             <EmptyStateCard
               iconName="heart-dislike-outline"
@@ -72,7 +90,9 @@ export const SavedScreen: React.FC = () => {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.removeBtn}
-                    onPress={() => toggleBookmark(item.shop.id)}
+                    onPress={() =>
+                      toggleBookmark.mutate({ shopId: item.shop.id, currentlySaved: true })
+                    }
                   >
                     <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
                     <Text style={styles.removeBtnText}>Bỏ lưu</Text>
