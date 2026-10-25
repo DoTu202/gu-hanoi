@@ -10,3 +10,4 @@ export * from "./useOwnerInbox";
 export * from "./useRefreshable";
 export * from "./useResponsive";
 export * from "./useShopNavigation";
+export * from "./useTasteProfile";

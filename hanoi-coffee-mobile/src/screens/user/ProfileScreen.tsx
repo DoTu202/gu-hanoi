@@ -1,105 +1,62 @@
-import React, { useState } from "react";
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { StatusBar } from "expo-status-bar";
+import React from "react";
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
-import { useResponsive } from "../../hooks/useResponsive";
+import { useResponsive, useTasteProfile } from "../../hooks";
+import {
+  MultiChoiceChips,
+  MultiChoiceOption,
+  PreferenceSwitchRow,
+  ProfileHeader,
+} from "../../components/user";
 import { COLORS, HANOI_DISTRICTS, STYLE_TAGS_META } from "../../theme/theme";
 
+const DISTRICT_OPTIONS: MultiChoiceOption[] = HANOI_DISTRICTS.map((dist) => ({
+  value: dist,
+  label: dist,
+  renderIcon: (selected) => (
+    <Ionicons
+      name={selected ? "location" : "location-outline"}
+      size={13}
+      color={selected ? COLORS.white : COLORS.textMuted}
+    />
+  ),
+}));
+
+const STYLE_OPTIONS: MultiChoiceOption[] = STYLE_TAGS_META.filter(
+  (t) => t.code !== "ALL"
+).map((tag) => ({
+  value: tag.code,
+  label: tag.nameVi,
+  renderIcon: (selected) => (
+    <MaterialCommunityIcons
+      name={tag.iconName}
+      size={14}
+      color={selected ? COLORS.white : tag.color}
+    />
+  ),
+}));
+
 export const ProfileScreen: React.FC = () => {
-  const insets = useSafeAreaInsets();
-  const { user, updateTasteProfile, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
-
-  const initialTaste = user?.tasteProfile;
-  const [districts, setDistricts] = useState<string[]>(
-    initialTaste?.preferredDistricts || ["Ba Đình", "Hoàn Kiếm", "Tây Hồ"],
-  );
-  const [stylesList, setStylesList] = useState<string[]>(
-    initialTaste?.preferredStyles || ["SPECIALTY", "WORK_STUDY"],
-  );
-  const [needsWorkTable, setNeedsWorkTable] = useState<boolean>(
-    initialTaste?.needsWorkTable ?? true,
-  );
-  const [needsCarParking, setNeedsCarParking] = useState<boolean>(
-    initialTaste?.needsCarParking ?? false,
-  );
-  const [saving, setSaving] = useState<boolean>(false);
-
-  const toggleItem = (
-    list: string[],
-    item: string,
-    setter: (val: string[]) => void,
-  ) => {
-    if (list.includes(item)) {
-      setter(list.filter((x) => x !== item));
-    } else {
-      setter([...list, item]);
-    }
-  };
+  const taste = useTasteProfile();
 
   const handleSaveTaste = async () => {
-    setSaving(true);
     try {
-      await updateTasteProfile({
-        preferredDistricts: districts,
-        preferredStyles: stylesList,
-        needsWorkTable,
-        needsCarParking,
-      });
+      await taste.save();
       Alert.alert(
         "Đã lưu Gu thưởng thức!",
         "Hệ thống đã cập nhật hồ sơ cá nhân hóa (user_taste_profiles) của bạn.",
       );
     } catch {
       Alert.alert("Lỗi", "Không thể cập nhật Gu thưởng thức lúc này.");
-    } finally {
-      setSaving(false);
     }
   };
 
   return (
     <View style={styles.safeArea}>
-      <StatusBar style="light" />
-      {/* HEADER BANNER ESPRESSO ĐỒNG BỘ THƯƠNG HIỆU */}
-      <View
-        style={[
-          styles.headerBanner,
-          {
-            paddingTop: insets.top + 10,
-            paddingHorizontal: horizontalPadding,
-          },
-        ]}
-      >
-        <View style={styles.headerTopRow}>
-          <View style={styles.avatarBox}>
-            <Ionicons name="person" size={26} color={COLORS.white} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <View style={styles.kickerRow}>
-              <MaterialCommunityIcons
-                name="shield-check"
-                size={13}
-                color="#FDE68A"
-              />
-              <Text style={styles.kickerText}>THÀNH VIÊN GU HÀ NỘI</Text>
-            </View>
-            <Text style={[styles.headerTitle, { fontSize: rf(19) }]}>
-              {user?.fullName || "Khách Hàng Gu Cà Phê"}
-            </Text>
-            <Text style={styles.headerSubtitle}>{user?.email}</Text>
-          </View>
-        </View>
-      </View>
+      <ProfileHeader fullName={user?.fullName} email={user?.email} />
 
       <ScrollView
         contentContainerStyle={{
@@ -109,21 +66,10 @@ export const ProfileScreen: React.FC = () => {
           alignItems: "center",
         }}
       >
-        <View
-          style={{
-            width: "100%",
-            maxWidth: contentMaxWidth,
-            gap: 14,
-          }}
-        >
-
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
           <View style={styles.tasteCard}>
             <View style={styles.cardTitleRow}>
-              <Ionicons
-                name="options-outline"
-                size={rf(18)}
-                color={COLORS.primary}
-              />
+              <Ionicons name="options-outline" size={rf(18)} color={COLORS.primary} />
               <Text style={[styles.cardTitle, { fontSize: rf(15) }]}>
                 Hồ Sơ Gu Thưởng Thức (10 Giây)
               </Text>
@@ -133,114 +79,42 @@ export const ProfileScreen: React.FC = () => {
               hạng quán phù hợp nhất.
             </Text>
 
-            <Text style={styles.fieldLabel}>
-              1. Quận Hà Nội bạn hay lui tới
-            </Text>
-            <View style={styles.chipWrap}>
-              {HANOI_DISTRICTS.map((dist) => {
-                const selected = districts.includes(dist);
-                return (
-                  <TouchableOpacity
-                    key={dist}
-                    style={[
-                      styles.choiceChip,
-                      selected && styles.choiceChipActive,
-                    ]}
-                    onPress={() => toggleItem(districts, dist, setDistricts)}
-                  >
-                    <Ionicons
-                      name={selected ? "location" : "location-outline"}
-                      size={13}
-                      color={selected ? COLORS.white : COLORS.textMuted}
-                    />
-                    <Text
-                      style={[
-                        styles.choiceChipText,
-                        selected && styles.choiceChipTextActive,
-                      ]}
-                    >
-                      {dist}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <Text style={styles.fieldLabel}>1. Quận Hà Nội bạn hay lui tới</Text>
+            <MultiChoiceChips
+              options={DISTRICT_OPTIONS}
+              selectedValues={taste.districts}
+              onToggle={taste.toggleDistrict}
+            />
 
             <Text style={styles.fieldLabel}>2. Phong cách quán yêu thích</Text>
-            <View style={styles.chipWrap}>
-              {STYLE_TAGS_META.filter((t) => t.code !== "ALL").map((tag) => {
-                const selected = stylesList.includes(tag.code);
-                return (
-                  <TouchableOpacity
-                    key={tag.code}
-                    style={[
-                      styles.choiceChip,
-                      selected && styles.choiceChipActive,
-                    ]}
-                    onPress={() =>
-                      toggleItem(stylesList, tag.code, setStylesList)
-                    }
-                  >
-                    <MaterialCommunityIcons
-                      name={tag.iconName}
-                      size={14}
-                      color={selected ? COLORS.white : tag.color}
-                    />
-                    <Text
-                      style={[
-                        styles.choiceChipText,
-                        selected && styles.choiceChipTextActive,
-                      ]}
-                    >
-                      {tag.nameVi}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <MultiChoiceChips
+              options={STYLE_OPTIONS}
+              selectedValues={taste.styleCodes}
+              onToggle={taste.toggleStyle}
+            />
 
             <Text style={styles.fieldLabel}>3. Tiện ích ưu tiên hàng đầu</Text>
-            <View style={styles.switchRow}>
-              <View style={styles.switchIconLabel}>
-                <MaterialCommunityIcons
-                  name="laptop"
-                  size={16}
-                  color={COLORS.primary}
-                />
-                <Text style={styles.switchLabel}>
-                  Cần bàn ghế cao & nhiều ổ điện làm việc
-                </Text>
-              </View>
-              <Switch
-                value={needsWorkTable}
-                onValueChange={setNeedsWorkTable}
-              />
-            </View>
-            <View style={styles.switchRow}>
-              <View style={styles.switchIconLabel}>
-                <Ionicons name="car-outline" size={17} color={COLORS.primary} />
-                <Text style={styles.switchLabel}>
-                  Cần chỗ đỗ xe ô tô thuận tiện
-                </Text>
-              </View>
-              <Switch
-                value={needsCarParking}
-                onValueChange={setNeedsCarParking}
-              />
-            </View>
+            <PreferenceSwitchRow
+              icon={<MaterialCommunityIcons name="laptop" size={16} color={COLORS.primary} />}
+              label="Cần bàn ghế cao & nhiều ổ điện làm việc"
+              value={taste.needsWorkTable}
+              onValueChange={taste.setNeedsWorkTable}
+            />
+            <PreferenceSwitchRow
+              icon={<Ionicons name="car-outline" size={17} color={COLORS.primary} />}
+              label="Cần chỗ đỗ xe ô tô thuận tiện"
+              value={taste.needsCarParking}
+              onValueChange={taste.setNeedsCarParking}
+            />
 
             <TouchableOpacity
               style={styles.saveBtn}
               onPress={handleSaveTaste}
-              disabled={saving}
+              disabled={taste.saving}
             >
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={18}
-                color={COLORS.white}
-              />
+              <Ionicons name="checkmark-circle-outline" size={18} color={COLORS.white} />
               <Text style={styles.saveBtnText}>
-                {saving ? "Đang lưu..." : "Lưu Hồ Sơ Gu Thưởng Thức"}
+                {taste.saving ? "Đang lưu..." : "Lưu Hồ Sơ Gu Thưởng Thức"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -257,62 +131,6 @@ export const ProfileScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
-  headerBanner: {
-    width: "100%",
-    backgroundColor: COLORS.textMain,
-    paddingBottom: 18,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-  },
-  avatarBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 16,
-    backgroundColor: COLORS.accent,
-    borderWidth: 1.5,
-    borderColor: "rgba(255, 255, 255, 0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  kickerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 2,
-  },
-  kickerText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#FDE68A",
-    letterSpacing: 0.8,
-  },
-  headerTitle: {
-    fontWeight: "800",
-    color: COLORS.white,
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: "#D4C7BC",
-    marginTop: 1,
-  },
-  userName: { fontWeight: "800", color: COLORS.textMain },
-  userEmail: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  roleTagRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginTop: 4,
-  },
-  roleTag: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: COLORS.success,
-  },
   tasteCard: {
     backgroundColor: COLORS.card,
     padding: 16,
@@ -329,40 +147,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: COLORS.textMain,
     marginTop: 6,
-  },
-  chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  choiceChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: COLORS.subtle,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  choiceChipActive: { backgroundColor: COLORS.primary },
-  choiceChipText: { fontSize: 12, fontWeight: "600", color: COLORS.textMain },
-  choiceChipTextActive: { color: COLORS.white, fontWeight: "700" },
-  switchRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: COLORS.subtle,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-  },
-  switchIconLabel: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flex: 1,
-  },
-  switchLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.textMain,
-    flex: 1,
   },
   saveBtn: {
     flexDirection: "row",
