@@ -9,6 +9,9 @@ export interface NearbyShopsParams {
   keyword?: string;
   styleCode?: string;
   needsWorkTable?: boolean;
+  openNow?: boolean;
+  hasCarParking?: boolean;
+  isPetFriendly?: boolean;
 }
 
 export interface CreateReviewPayload {
@@ -25,7 +28,13 @@ export interface CreateReviewResponse extends ApiMessageBody {
   updatedShopMetrics?: { isVerifiedVisit?: boolean };
 }
 
-export type ShopInteractionType = "READ_MARKDOWN" | "GET_DIRECTIONS";
+export type ShopInteractionType = "READ_MARKDOWN" | "GET_DIRECTIONS" | "VIEW_MARKER";
+
+export interface ShopInteractionExtra {
+  dwellTimeSec?: number;
+  userLat?: number;
+  userLng?: number;
+}
 
 export const shopsApi = {
   async getNearby(params: NearbyShopsParams): Promise<NearbyShopsResponse> {
@@ -52,10 +61,10 @@ export const shopsApi = {
   trackInteraction(
     shopId: string,
     interactionType: ShopInteractionType,
-    dwellTimeSec?: number
+    extra: ShopInteractionExtra = {}
   ): void {
     apiClient
-      .post(`/shops/${shopId}/interactions`, { interactionType, dwellTimeSec })
+      .post(`/shops/${shopId}/interactions`, { interactionType, ...extra })
       .catch(() => {});
   },
 };

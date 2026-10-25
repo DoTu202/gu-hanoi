@@ -13,3 +13,4 @@ export * from "./useShopNavigation";
 export * from "./useTasteProfile";
 export * from "./useSubmitShopForm";
 export * from "./useShopDetail";
+export * from "./useMapShops";

@@ -31,7 +31,7 @@ export function useShopDetail(slug: string | undefined) {
       const data = await shopsApi.getDetail(slug);
       setShop(data);
       setError(false);
-      if (data?.id) shopsApi.trackInteraction(data.id, "READ_MARKDOWN", 30);
+      if (data?.id) shopsApi.trackInteraction(data.id, "READ_MARKDOWN", { dwellTimeSec: 30 });
     } catch {
       setError(true);
     } finally {
