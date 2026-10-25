@@ -1,4 +1,5 @@
-import { NavigatorScreenParams } from "@react-navigation/native";
+import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { CompositeNavigationProp, NavigatorScreenParams } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 export type ShopDetailParams = { slug: string; shopId?: string };
@@ -41,3 +42,9 @@ export type RootStackParamList = {
 };
 
 export type RootStackNavigation = NativeStackNavigationProp<RootStackParamList>;
+
+/** Navigation prop cho màn trong tab USER: điều hướng được cả tab anh em lẫn stack gốc. */
+export type UserTabNavigation = CompositeNavigationProp<
+  BottomTabNavigationProp<UserTabParamList>,
+  RootStackNavigation
+>;
