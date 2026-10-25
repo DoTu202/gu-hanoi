@@ -8,3 +8,4 @@ export * from "./UpdateOperationsModal";
 export * from "./OwnerProfileCard";
 export * from "./FormStepCard";
 export * from "./SubmitShopForm";
+export * from "./OwnedShopSelector";

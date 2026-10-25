@@ -63,8 +63,12 @@ export const ClaimShopModal: React.FC<ClaimShopModalProps> = ({
       return;
     }
 
-    await onSubmitClaim(selectedShop, proofNote);
-    setSelectedShop(null);
+    try {
+      await onSubmitClaim(selectedShop, proofNote);
+      setSelectedShop(null);
+    } catch {
+      // Màn hình cha đã báo lỗi; giữ quán đang chọn để người dùng thử lại.
+    }
   };
 
   return (
