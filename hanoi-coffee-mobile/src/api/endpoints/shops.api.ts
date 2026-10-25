@@ -21,6 +21,12 @@ export interface CreateReviewPayload {
   userLng?: number;
 }
 
+export interface CreateReviewResponse extends ApiMessageBody {
+  updatedShopMetrics?: { isVerifiedVisit?: boolean };
+}
+
+export type ShopInteractionType = "READ_MARKDOWN" | "GET_DIRECTIONS";
+
 export const shopsApi = {
   async getNearby(params: NearbyShopsParams): Promise<NearbyShopsResponse> {
     const res = await apiClient.get<NearbyShopsResponse>("/shops/nearby", {
@@ -37,8 +43,19 @@ export const shopsApi = {
   async createReview(
     shopId: string,
     payload: CreateReviewPayload
-  ): Promise<ApiMessageBody> {
+  ): Promise<CreateReviewResponse> {
     const res = await apiClient.post(`/shops/${shopId}/reviews`, payload);
     return res.data;
+  },
+
+  /** Ghi nhận tương tác cho hệ thống xếp hạng; lỗi được bỏ qua (fire-and-forget). */
+  trackInteraction(
+    shopId: string,
+    interactionType: ShopInteractionType,
+    dwellTimeSec?: number
+  ): void {
+    apiClient
+      .post(`/shops/${shopId}/interactions`, { interactionType, dwellTimeSec })
+      .catch(() => {});
   },
 };

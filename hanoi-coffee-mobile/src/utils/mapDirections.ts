@@ -26,7 +26,7 @@ export async function openDirectionsToShop(
       ios: `comgooglemaps://?daddr=${latitude},${longitude}&directionsmode=driving`,
       android: `google.navigation:q=${latitude},${longitude}`,
     });
-    const webGoogleUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&destination_place_id=${queryLabel}&travelmode=driving`;
+    const webGoogleUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
 
     try {
       if (nativeGoogleUrl && (await Linking.canOpenURL(nativeGoogleUrl))) {
@@ -43,7 +43,7 @@ export async function openDirectionsToShop(
   };
 
   const openAppleMaps = async () => {
-    const appleUrl = `http://maps.apple.com/?daddr=${latitude},${longitude}&q=${queryLabel}`;
+    const appleUrl = `http://maps.apple.com/?daddr=${latitude},${longitude}&q=${queryLabel}&dirflg=d`;
     try {
       await Linking.openURL(appleUrl);
     } catch {
@@ -64,7 +64,9 @@ export async function openDirectionsToShop(
   if (Platform.OS === "ios") {
     Alert.alert(
       `Chỉ đường tới ${name}`,
-      "Chọn ứng dụng bản đồ bạn muốn sử dụng:",
+      addressLine
+        ? `${addressLine}${district ? `, Quận ${district}` : ""}`
+        : "Chọn ứng dụng bản đồ bạn muốn sử dụng:",
       [
         {
           text: "Google Maps",

@@ -12,3 +12,4 @@ export * from "./useResponsive";
 export * from "./useShopNavigation";
 export * from "./useTasteProfile";
 export * from "./useSubmitShopForm";
+export * from "./useShopDetail";

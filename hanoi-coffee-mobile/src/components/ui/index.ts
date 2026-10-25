@@ -7,6 +7,7 @@ export * from "./FormField";
 export * from "./LoadingView";
 export * from "./LogoutChip";
 export * from "./PrimaryButton";
+export * from "./SectionCard";
 export * from "./SegmentedControl";
 export * from "./ShopListRow";
 export * from "./StatStrip";
