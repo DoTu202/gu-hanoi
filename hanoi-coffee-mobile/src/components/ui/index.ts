@@ -9,5 +9,6 @@ export * from "./LogoutChip";
 export * from "./PrimaryButton";
 export * from "./SegmentedControl";
 export * from "./ShopListRow";
+export * from "./StatStrip";
 export * from "./StatusBadge";
 export * from "./StyleTagChip";
