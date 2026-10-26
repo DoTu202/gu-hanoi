@@ -11,10 +11,16 @@ import {
   Max,
   MaxLength,
   Min,
-  IsEnum
+  IsEnum,
+  IsIn,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { OmitType, PartialType } from '@nestjs/swagger';
 import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
+
+export const MAX_GALLERY_IMAGES = 8;
+// Matches TO_CHAR(..., 'DY') in the open-now SQL.
+const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_MESSAGE = 'Giờ phải theo định dạng HH:mm (ví dụ 07:30)';
@@ -112,6 +118,12 @@ export class SubmitNewShopDto {
   @IsOptional()
   @IsCloudinaryImageUrl()
   coverImageUrl?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_GALLERY_IMAGES)
+  @IsCloudinaryImageUrl({ each: true })
+  galleryImages?: string[];
 
   @IsOptional()
   @IsArray()
@@ -265,4 +277,22 @@ export class AdminUpdateShopStatusDto {
       'Trạng thái quán phải thuộc: PUBLISHED, TEMPORARILY_CLOSED, ARCHIVED, DRAFT, PENDING_REVIEW',
   })
   status: ShopStatus;
+}
+
+// Admin edit of an existing shop: every create field is optional; the slug is
+// fixed because shared links and caches use it. Send null to clear
+// coverImageUrl, wifiPassword or parkingInfo.
+export class AdminUpdateShopDto extends PartialType(
+  OmitType(AdminDirectCreateShopDto, ['slug', 'proofImages'] as const),
+) {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(7)
+  @IsIn(WEEKDAYS, { each: true, message: 'closedDays chỉ chấp nhận MON..SUN' })
+  closedDays?: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  ownerAnnouncementMarkdown?: string;
 }

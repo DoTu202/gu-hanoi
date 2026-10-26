@@ -27,7 +27,13 @@ import {
   AdminDirectCreateShopDto,
   AdminUpdateShopStatusDto,
   AdminRequestRevisionDto,
+  AdminUpdateShopDto,
 } from './dto/moderation.dto.js';
+import {
+  computeShopScores,
+  lockShopForScoring,
+  recalculateShopScores,
+} from '../reviews/review-scoring.js';
 
 // The DTO a request's submittedPayload must satisfy, by request type.
 const PAYLOAD_DTO_BY_TYPE = {
@@ -41,6 +47,14 @@ const REQUEST_TYPE_LABEL: Record<ModerationRequestType, string> = {
   [ModerationRequestType.CLAIM_EXISTING_SHOP]: 'Nhận quyền sở hữu quán',
   [ModerationRequestType.UPDATE_SHOP_INFO]: 'Cập nhật thông tin quán',
 };
+
+// Optional shop fields an admin may clear by sending null.
+const CLEARABLE_SHOP_FIELDS = new Set([
+  'coverImageUrl',
+  'wifiPassword',
+  'parkingInfo',
+  'ownerAnnouncementMarkdown',
+]);
 
 const CANCELLABLE_STATUSES: ModerationStatus[] = [
   ModerationStatus.PENDING,
@@ -472,6 +486,9 @@ export class ModerationService {
             wifiPassword: payload.wifiPassword || null,
             parkingInfo: payload.parkingInfo || null,
             coverImageUrl: payload.coverImageUrl || null,
+            galleryImages: Array.isArray(payload.galleryImages)
+              ? payload.galleryImages
+              : [],
             hasCarParking: Boolean(payload.hasCarParking),
             isPetFriendly: Boolean(payload.isPetFriendly),
             editorialDrinkScore: dScore,
@@ -778,12 +795,15 @@ export class ModerationService {
       );
     }
 
-    const overallScore = Number(
-      (
-        dto.drinkScore * 0.45 +
-        dto.serviceScore * 0.35 +
-        dto.spaceScore * 0.2
-      ).toFixed(1),
+    const tagIds = await this.resolveTagIdsOrThrow(dto.tagCodes);
+    // A new shop has no reviews yet, so its overall score is the editorial score.
+    const { overallExperienceScore } = computeShopScores(
+      {
+        drink: dto.drinkScore,
+        service: dto.serviceScore,
+        space: dto.spaceScore,
+      },
+      { drinkAvg: null, serviceAvg: null, spaceAvg: null, count: 0 },
     );
 
     const newShop = await this.prisma.$transaction(async (tx) => {
@@ -802,12 +822,15 @@ export class ModerationService {
           priceMin: dto.priceMin,
           priceMax: dto.priceMax,
           wifiPassword: dto.wifiPassword || null,
+          parkingInfo: dto.parkingInfo || null,
+          coverImageUrl: dto.coverImageUrl || null,
+          galleryImages: dto.galleryImages ?? [],
           hasCarParking: Boolean(dto.hasCarParking),
           isPetFriendly: Boolean(dto.isPetFriendly),
           editorialDrinkScore: dto.drinkScore,
           editorialServiceScore: dto.serviceScore,
           editorialSpaceScore: dto.spaceScore,
-          overallExperienceScore: overallScore,
+          overallExperienceScore,
           shortSummary: dto.shortSummary,
           editorialMarkdown: dto.editorialMarkdown,
           originType: ShopOriginType.ADMIN_SEEDED,
@@ -816,45 +839,201 @@ export class ModerationService {
         },
       });
 
-      // PostGIS coordinates must be longitude, then latitude.
-      await tx.$executeRaw`
-        UPDATE coffee_shops
-        SET location = ST_SetSRID(ST_MakePoint(${Number(dto.lng)}, ${Number(dto.lat)}), 4326)::geography
-        WHERE id = ${createdShop.id}::uuid;
-      `;
-
-      if (dto.signatureDrinks && dto.signatureDrinks.length > 0) {
-        await tx.shopMenuItem.createMany({
-          data: dto.signatureDrinks.map((drinkName) => ({
-            shopId: createdShop.id,
-            name: drinkName,
-            category: 'SIGNATURE',
-            price: Math.round((dto.priceMin + dto.priceMax) / 2),
-            isMustTry: true,
-          })),
-        });
+      await this.setShopLocation(tx, createdShop.id, dto.lat, dto.lng);
+      if (dto.signatureDrinks?.length) {
+        await this.replaceSignatureMenu(
+          tx,
+          createdShop.id,
+          dto.signatureDrinks,
+          Math.round((dto.priceMin + dto.priceMax) / 2),
+        );
       }
-
-      if (dto.tagCodes && dto.tagCodes.length > 0) {
-        const styleTags = await tx.styleTag.findMany({
-          where: { code: { in: dto.tagCodes } },
-        });
-        if (styleTags.length > 0) {
-          await tx.coffeeShopTag.createMany({
-            data: styleTags.map((t, idx) => ({
-              shopId: createdShop.id,
-              tagId: t.id,
-              isPrimaryStyle: idx === 0,
-            })),
-            skipDuplicates: true,
-          });
-        }
+      if (tagIds.length > 0) {
+        await this.replaceShopTags(tx, createdShop.id, tagIds);
       }
 
       return createdShop;
     });
     await this.cache.invalidateShops();
     return newShop;
+  }
+
+  // Admin edit of an existing shop (content, photos, hours, scores, location).
+  async adminUpdateShop(shopId: string, dto: AdminUpdateShopDto) {
+    const defined = Object.entries(dto).filter(([, v]) => v !== undefined);
+    if (defined.length === 0) {
+      throw new BadRequestException('Không có thông tin nào cần cập nhật.');
+    }
+    const nullNotAllowed = defined
+      .filter(([key, v]) => v === null && !CLEARABLE_SHOP_FIELDS.has(key))
+      .map(([key]) => key);
+    if (nullNotAllowed.length > 0) {
+      throw new BadRequestException(
+        `Không thể xoá trống các trường: ${nullNotAllowed.join(', ')}`,
+      );
+    }
+    if ((dto.lat === undefined) !== (dto.lng === undefined)) {
+      throw new BadRequestException('Cần gửi cả vĩ độ (lat) và kinh độ (lng).');
+    }
+
+    const shop = await this.prisma.coffeeShop.findUnique({
+      where: { id: shopId },
+    });
+    if (!shop) {
+      throw new NotFoundException('Không tìm thấy quán cà phê.');
+    }
+
+    const priceMin = dto.priceMin ?? shop.priceMin;
+    const priceMax = dto.priceMax ?? shop.priceMax;
+    if (priceMin > priceMax) {
+      throw new BadRequestException(
+        'Giá thấp nhất không được lớn hơn giá cao nhất.',
+      );
+    }
+    const tagIds =
+      dto.tagCodes !== undefined
+        ? await this.resolveTagIdsOrThrow(dto.tagCodes)
+        : undefined;
+    const openTime = dto.openTime ?? shop.openTime;
+    const closeTime = dto.closeTime ?? shop.closeTime;
+    const scoresChanged =
+      dto.drinkScore !== undefined ||
+      dto.serviceScore !== undefined ||
+      dto.spaceScore !== undefined;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.coffeeShop.update({
+        where: { id: shopId },
+        data: {
+          name: dto.name,
+          addressLine: dto.addressLine,
+          district: dto.district,
+          latitude: dto.lat,
+          longitude: dto.lng,
+          openTime: dto.openTime,
+          closeTime: dto.closeTime,
+          ...((dto.openTime !== undefined || dto.closeTime !== undefined) && {
+            openingHours: `${openTime} - ${closeTime}`,
+          }),
+          closedDays: dto.closedDays,
+          priceMin: dto.priceMin,
+          priceMax: dto.priceMax,
+          wifiPassword: dto.wifiPassword,
+          parkingInfo: dto.parkingInfo,
+          hasCarParking: dto.hasCarParking,
+          isPetFriendly: dto.isPetFriendly,
+          shortSummary: dto.shortSummary,
+          editorialMarkdown: dto.editorialMarkdown,
+          ownerAnnouncementMarkdown: dto.ownerAnnouncementMarkdown,
+          coverImageUrl: dto.coverImageUrl,
+          galleryImages: dto.galleryImages,
+          editorialDrinkScore: dto.drinkScore,
+          editorialServiceScore: dto.serviceScore,
+          editorialSpaceScore: dto.spaceScore,
+        },
+      });
+
+      if (dto.lat !== undefined && dto.lng !== undefined) {
+        await this.setShopLocation(tx, shopId, dto.lat, dto.lng);
+      }
+      if (tagIds !== undefined) {
+        await this.replaceShopTags(tx, shopId, tagIds);
+      }
+      if (dto.signatureDrinks !== undefined) {
+        await this.replaceSignatureMenu(
+          tx,
+          shopId,
+          dto.signatureDrinks,
+          Math.round((priceMin + priceMax) / 2),
+        );
+      }
+      if (scoresChanged) {
+        // Same blend as reviews: editorial scores mixed with community averages.
+        const editorial = await lockShopForScoring(tx, shopId);
+        await recalculateShopScores(tx, shopId, editorial);
+      }
+
+      return tx.coffeeShop.findUniqueOrThrow({
+        where: { id: shopId },
+        include: {
+          tags: { include: { tag: true }, orderBy: { isPrimaryStyle: 'desc' } },
+          menuItems: true,
+          owner: { select: { id: true, fullName: true, email: true } },
+        },
+      });
+    });
+    await this.cache.invalidateShops();
+    return updated;
+  }
+
+  // Style tag ids in the order given (the first one becomes the primary style).
+  private async resolveTagIdsOrThrow(codes?: string[]): Promise<number[]> {
+    if (!codes || codes.length === 0) return [];
+    const unique = [...new Set(codes)];
+    const tags = await this.prisma.styleTag.findMany({
+      where: { code: { in: unique } },
+      select: { id: true, code: true },
+    });
+    const idByCode = new Map(tags.map((t) => [t.code, t.id]));
+    const unknown = unique.filter((code) => !idByCode.has(code));
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        `Mã phong cách không hợp lệ: ${unknown.join(', ')}`,
+      );
+    }
+    return unique.map((code) => idByCode.get(code)!);
+  }
+
+  private async replaceShopTags(
+    tx: Prisma.TransactionClient,
+    shopId: string,
+    tagIds: number[],
+  ) {
+    await tx.coffeeShopTag.deleteMany({ where: { shopId } });
+    if (tagIds.length === 0) return;
+    await tx.coffeeShopTag.createMany({
+      data: tagIds.map((tagId, idx) => ({
+        shopId,
+        tagId,
+        isPrimaryStyle: idx === 0,
+      })),
+    });
+  }
+
+  // Replaces only SIGNATURE items; the rest of the menu is kept.
+  private async replaceSignatureMenu(
+    tx: Prisma.TransactionClient,
+    shopId: string,
+    drinkNames: string[],
+    price: number,
+  ) {
+    await tx.shopMenuItem.deleteMany({
+      where: { shopId, category: 'SIGNATURE' },
+    });
+    if (drinkNames.length === 0) return;
+    await tx.shopMenuItem.createMany({
+      data: drinkNames.map((name) => ({
+        shopId,
+        name,
+        category: 'SIGNATURE',
+        price,
+        isMustTry: true,
+      })),
+    });
+  }
+
+  // Prisma can't write the PostGIS column; longitude comes first.
+  private async setShopLocation(
+    tx: Prisma.TransactionClient,
+    shopId: string,
+    lat: number,
+    lng: number,
+  ) {
+    await tx.$executeRaw`
+      UPDATE coffee_shops
+      SET location = ST_SetSRID(ST_MakePoint(${Number(lng)}, ${Number(lat)}), 4326)::geography
+      WHERE id = ${shopId}::uuid;
+    `;
   }
 
   // List all shops for Admin Catalog & Merchant Claim search.

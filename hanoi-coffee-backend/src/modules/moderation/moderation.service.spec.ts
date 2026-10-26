@@ -29,6 +29,7 @@ const mockTx = {
     update: vi.fn(),
     updateMany: vi.fn(),
     findUnique: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
   },
   user: { update: vi.fn() },
   shopModerationRequest: {
@@ -38,13 +39,16 @@ const mockTx = {
   },
   moderationAuditLog: { create: vi.fn() },
   styleTag: { findMany: vi.fn() },
-  coffeeShopTag: { createMany: vi.fn() },
-  shopMenuItem: { createMany: vi.fn() },
+  coffeeShopTag: { createMany: vi.fn(), deleteMany: vi.fn() },
+  shopMenuItem: { createMany: vi.fn(), deleteMany: vi.fn() },
+  experienceReview: { aggregate: vi.fn() },
+  $queryRaw: vi.fn(),
   $executeRaw: vi.fn(),
 };
 
 const mockPrisma = {
   coffeeShop: { findUnique: vi.fn(), findMany: vi.fn() },
+  styleTag: { findMany: vi.fn() },
   shopModerationRequest: {
     create: vi.fn(),
     findMany: vi.fn(),
@@ -279,36 +283,127 @@ describe('ModerationService', () => {
   });
 
   describe('adminDirectCreateShop()', () => {
-    it('gắn style tags với isPrimaryStyle cho tag đầu tiên', async () => {
+    const createDto = {
+      name: 'Admin Café',
+      slug: 'admin-cafe',
+      addressLine: '1 Tràng Tiền',
+      district: 'Hoàn Kiếm',
+      lat: 21.02,
+      lng: 105.85,
+      openTime: '07:00',
+      closeTime: '22:00',
+      priceMin: 30000,
+      priceMax: 60000,
+      shortSummary: 'Quán test',
+      coverImageUrl: 'https://res.cloudinary.com/x/image/upload/c.jpg',
+      galleryImages: ['https://res.cloudinary.com/x/image/upload/g1.jpg'],
+      parkingInfo: 'Gửi xe trong ngõ',
+      tagCodes: ['SPECIALTY', 'WORK_STUDY'],
+      drinkScore: 9,
+      serviceScore: 8,
+      spaceScore: 8,
+      editorialMarkdown: '## Test',
+    };
+
+    it('lưu ảnh bìa, bộ ảnh, gửi xe và giữ đúng thứ tự phong cách admin chọn', async () => {
       mockPrisma.coffeeShop.findUnique.mockResolvedValue(null);
+      // The database returns tags in its own order, not the admin's.
+      mockPrisma.styleTag.findMany.mockResolvedValue([
+        { id: 2, code: 'WORK_STUDY' },
+        { id: 1, code: 'SPECIALTY' },
+      ]);
       mockTx.coffeeShop.create.mockResolvedValue({ id: 'shop-new' });
-      mockTx.styleTag.findMany.mockResolvedValue([{ id: 1 }, { id: 2 }]);
 
-      await service.adminDirectCreateShop('admin-1', {
-        name: 'Admin Café',
-        slug: 'admin-cafe',
-        addressLine: '1 Tràng Tiền',
-        district: 'Hoàn Kiếm',
-        lat: 21.02,
-        lng: 105.85,
-        openTime: '07:00',
-        closeTime: '22:00',
-        priceMin: 30000,
-        priceMax: 60000,
-        shortSummary: 'Quán test',
-        tagCodes: ['SPECIALTY', 'WORK_STUDY'],
-        drinkScore: 9,
-        serviceScore: 8,
-        spaceScore: 8,
-        editorialMarkdown: '## Test',
+      await service.adminDirectCreateShop('admin-1', createDto);
+
+      expect(mockTx.coffeeShop.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          coverImageUrl: createDto.coverImageUrl,
+          galleryImages: createDto.galleryImages,
+          parkingInfo: 'Gửi xe trong ngõ',
+          overallExperienceScore: 8.4,
+        }),
       });
-
       expect(mockTx.coffeeShopTag.createMany).toHaveBeenCalledWith({
         data: [
           { shopId: 'shop-new', tagId: 1, isPrimaryStyle: true },
           { shopId: 'shop-new', tagId: 2, isPrimaryStyle: false },
         ],
-        skipDuplicates: true,
+      });
+      expect(mockTx.$executeRaw).toHaveBeenCalledOnce(); // PostGIS location
+      expect(mockCache.invalidateShops).toHaveBeenCalledOnce();
+    });
+
+    it('ném BadRequestException khi mã phong cách không tồn tại', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(null);
+      mockPrisma.styleTag.findMany.mockResolvedValue([{ id: 1, code: 'SPECIALTY' }]);
+
+      await expect(
+        service.adminDirectCreateShop('admin-1', {
+          ...createDto,
+          tagCodes: ['SPECIALTY', 'KHONG_CO'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTx.coffeeShop.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('adminUpdateShop()', () => {
+    const existingShop = { id: 'shop-1', priceMin: 30000, priceMax: 60000, openTime: '07:00', closeTime: '22:00' };
+
+    beforeEach(() => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(existingShop);
+      mockTx.coffeeShop.findUniqueOrThrow.mockResolvedValue({ id: 'shop-1' });
+    });
+
+    it('ném BadRequestException khi chỉ gửi lat mà thiếu lng', async () => {
+      await expect(service.adminUpdateShop('shop-1', { lat: 21.03 })).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('ném BadRequestException khi giá thấp nhất lớn hơn giá cao nhất', async () => {
+      await expect(
+        service.adminUpdateShop('shop-1', { priceMin: 90000 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('ném BadRequestException khi xoá trống trường bắt buộc', async () => {
+      await expect(
+        service.adminUpdateShop('shop-1', { name: null } as never),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('xoá được ảnh bìa bằng null và cập nhật giờ mở cửa hiển thị', async () => {
+      await service.adminUpdateShop('shop-1', {
+        coverImageUrl: null as never,
+        closeTime: '23:00',
+      });
+
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledWith({
+        where: { id: 'shop-1' },
+        data: expect.objectContaining({
+          coverImageUrl: null,
+          closeTime: '23:00',
+          openingHours: '07:00 - 23:00',
+        }),
+      });
+      expect(mockCache.invalidateShops).toHaveBeenCalledOnce();
+    });
+
+    it('đổi toạ độ thì cập nhật cột PostGIS; đổi điểm thì tính lại điểm tổng', async () => {
+      mockTx.$queryRaw.mockResolvedValue([{ drink: 9, service: 8, space: 8 }]);
+      mockTx.experienceReview.aggregate.mockResolvedValue({
+        _avg: { drinkRating: null, serviceRating: null, spaceRating: null },
+        _count: { id: 0 },
+      });
+
+      await service.adminUpdateShop('shop-1', { lat: 21.03, lng: 105.85, drinkScore: 9 });
+
+      expect(mockTx.$executeRaw).toHaveBeenCalledOnce();
+      expect(mockTx.coffeeShop.update).toHaveBeenLastCalledWith({
+        where: { id: 'shop-1' },
+        data: expect.objectContaining({ overallExperienceScore: 8.4 }),
       });
     });
   });

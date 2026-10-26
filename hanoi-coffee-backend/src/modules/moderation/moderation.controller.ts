@@ -22,6 +22,7 @@ import {
   AdminDirectCreateShopDto,
   AdminUpdateShopStatusDto,
   AdminRequestRevisionDto,
+  AdminUpdateShopDto,
 } from './dto/moderation.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
@@ -119,7 +120,6 @@ export class ModerationController {
     return this.moderationService.cancelRequest(user.id, requestId);
   }
 
-
   // Admin moderation endpoints.
 
   @Get('admin/moderation-requests')
@@ -195,6 +195,16 @@ export class ModerationController {
     @Body() dto: AdminDirectCreateShopDto,
   ) {
     return this.moderationService.adminDirectCreateShop(admin.id, dto);
+  }
+
+  // Edit an existing shop's content, photos, hours, scores and location.
+  @Patch('admin/shops/:shopId')
+  @Roles(UserRole.ADMIN)
+  async adminUpdateShop(
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
+    @Body() dto: AdminUpdateShopDto,
+  ) {
+    return this.moderationService.adminUpdateShop(shopId, dto);
   }
 
   // Update shop visibility status.
