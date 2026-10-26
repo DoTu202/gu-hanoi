@@ -28,6 +28,20 @@ export const StatusBadge: React.FC<StatusBadgeProps> = React.memo(
             <Text style={[styles.text, { color: "#B91C1C" }]}>TỪ CHỐI</Text>
           </View>
         );
+      case "NEEDS_REVISION":
+        return (
+          <View style={[styles.badge, { backgroundColor: "#E0E7FF" }]}>
+            <Ionicons name="create" size={13} color="#4338CA" />
+            <Text style={[styles.text, { color: "#4338CA" }]}>CẦN BỔ SUNG</Text>
+          </View>
+        );
+      case "CANCELLED":
+        return (
+          <View style={[styles.badge, { backgroundColor: "#F3F4F6" }]}>
+            <Ionicons name="remove-circle" size={13} color="#4B5563" />
+            <Text style={[styles.text, { color: "#4B5563" }]}>ĐÃ RÚT ĐƠN</Text>
+          </View>
+        );
       case "TEMPORARILY_CLOSED":
         return (
           <View style={[styles.badge, { backgroundColor: "#FEF3C7" }]}>

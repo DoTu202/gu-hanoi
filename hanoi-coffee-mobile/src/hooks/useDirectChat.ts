@@ -60,7 +60,7 @@ export function useDirectChat() {
                 messages: [
                   ...(prev.messages || []).filter((m) => m.id !== context?.tempId),
                   res.userMessage,
-                  res.ownerReply,
+                  ...(res.ownerReply ? [res.ownerReply] : []),
                 ],
               }
             : prev

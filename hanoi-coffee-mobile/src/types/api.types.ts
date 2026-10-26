@@ -16,7 +16,8 @@ export type ModerationStatus =
   | "PENDING"
   | "APPROVED"
   | "REJECTED"
-  | "NEEDS_REVISION";
+  | "NEEDS_REVISION"
+  | "CANCELLED";
 
 export interface UserTasteProfile {
   userId?: string;

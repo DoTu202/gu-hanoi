@@ -44,40 +44,6 @@ export const OWNER_QUICK_REPLIES: Array<{
   },
 ];
 
-const INITIAL_DEMO_THREADS: CustomerInquiryThread[] = [
-  {
-    id: "inq-1",
-    customerName: "Minh Anh (Freelancer)",
-    shopName: "Quán của tôi",
-    timeAgo: "4 phút trước",
-    topicTag: "Bàn làm việc & Ổ cắm",
-    customerMessage:
-      "Chào quán ạ, tầm 2h chiều nay mình qua ngồi làm việc khoảng 3 tiếng thì tầng 2 còn bàn gần ổ cắm không ạ?",
-    ownerReply: null,
-  },
-  {
-    id: "inq-2",
-    customerName: "Hoàng Nam (Specialty Lover)",
-    shopName: "Quán của tôi",
-    timeAgo: "28 phút trước",
-    topicTag: "Chỗ đỗ xe Ô tô",
-    customerMessage:
-      "Quán ơi mình đi ô tô 4 chỗ qua phố bên mình thì gửi xe ở bãi nào gần nhất nhỉ?",
-    ownerReply: null,
-  },
-  {
-    id: "inq-3",
-    customerName: "Thu Hà (Ba Đình)",
-    shopName: "Quán của tôi",
-    timeAgo: "2 giờ trước",
-    topicTag: "Mang thú cưng (Pet-Friendly)",
-    customerMessage:
-      "Chiều nay mình dắt bé Corgi nhỏ qua ngồi khu sân vườn ngoài trời được không quán?",
-    ownerReply:
-      "Dạ hoàn toàn được bạn nhé! Khu sân vườn thoáng mát của quán rất chào đón các bé thú cưng ạ.",
-  },
-];
-
 /** Chuyển một hội thoại từ backend thành thread hiển thị trong Hộp thư (hàm thuần, dễ test). */
 export function mapConversationToThread(
   conv: OwnerInboxConversationItem
@@ -116,7 +82,7 @@ export function mapConversationToThread(
 export function useOwnerInbox() {
   const client = useQueryClient();
   const [filterMode, setFilterMode] = useState<InboxFilterMode>("ALL");
-  const [activeThreadId, setActiveThreadId] = useState<string | null>("inq-1");
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [draftReplies, setDraftReplies] = useState<Record<string, string>>({});
   const [localReplies, setLocalReplies] = useState<Record<string, string>>({});
 
@@ -127,8 +93,7 @@ export function useOwnerInbox() {
   const { refreshing, onRefresh } = usePullToRefresh(query.refetch);
 
   const threads = useMemo<CustomerInquiryThread[]>(() => {
-    const realThreads = (query.data ?? []).map(mapConversationToThread);
-    return [...realThreads, ...INITIAL_DEMO_THREADS].map((t) =>
+    return (query.data ?? []).map(mapConversationToThread).map((t) =>
       localReplies[t.id] !== undefined ? { ...t, ownerReply: localReplies[t.id] } : t
     );
   }, [query.data, localReplies]);
@@ -141,13 +106,27 @@ export function useOwnerInbox() {
   });
   const { mutate: postReply } = replyMutation;
 
+  const readMutation = useMutation({
+    mutationFn: (threadId: string) => chatApi.markOwnerInboxRead(threadId),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.chat.ownerInbox }),
+  });
+  const { mutate: markRead } = readMutation;
+
   const setDraft = useCallback((threadId: string, text: string) => {
     setDraftReplies((prev) => ({ ...prev, [threadId]: text }));
   }, []);
 
-  const toggleThread = useCallback((threadId: string) => {
-    setActiveThreadId((prev) => (prev === threadId ? null : threadId));
-  }, []);
+  const toggleThread = useCallback(
+    (threadId: string) => {
+      setActiveThreadId((prev) => (prev === threadId ? null : threadId));
+      // Mở một hội thoại còn tin chưa đọc thì báo server đặt lại bộ đếm.
+      const hasUnread = query.data?.some(
+        (conv) => conv.conversationId === threadId && conv.unreadByShop > 0
+      );
+      if (hasUnread) markRead(threadId);
+    },
+    [query.data, markRead]
+  );
 
   const sendReply = useCallback(
     (threadId: string, text: string) => {
@@ -155,13 +134,9 @@ export function useOwnerInbox() {
       if (!content) return;
       setLocalReplies((prev) => ({ ...prev, [threadId]: content }));
       setDraftReplies((prev) => ({ ...prev, [threadId]: "" }));
-
-      const isRealThread = client
-        .getQueryData<OwnerInboxConversationItem[]>(queryKeys.chat.ownerInbox)
-        ?.some((conv) => conv.conversationId === threadId);
-      if (isRealThread) postReply({ threadId, content });
+      postReply({ threadId, content });
     },
-    [client, postReply]
+    [postReply]
   );
 
   const { unrepliedCount, repliedCount, filteredThreads } = useMemo(

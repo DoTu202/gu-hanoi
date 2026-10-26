@@ -17,7 +17,8 @@ export interface AiAssistantPayload {
 export interface SendDirectMessageResponse {
   conversationId: string;
   userMessage: ChatMessageItem;
-  ownerReply: ChatMessageItem;
+  /** `null` khi quán đã có chủ thật: tin nhắn chờ chủ quán trả lời thay vì trợ lý tự động. */
+  ownerReply: ChatMessageItem | null;
 }
 
 export const chatApi = {
@@ -67,6 +68,10 @@ export const chatApi = {
       { signal }
     );
     return Array.isArray(res.data?.items) ? res.data.items : [];
+  },
+
+  async markOwnerInboxRead(conversationId: string) {
+    await apiClient.post(`/chat/owner-inbox/${conversationId}/read`);
   },
 
   async replyOwnerInbox(conversationId: string, content: string) {
