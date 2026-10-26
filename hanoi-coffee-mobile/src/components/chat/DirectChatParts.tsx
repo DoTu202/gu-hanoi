@@ -40,6 +40,16 @@ export const DirectMessageItem: React.FC<{ message: ChatMessageItem }> = React.m
   }
 );
 
+/** Hiện dưới tin nhắn cuối khi tin đó là của khách: quán có chủ thật sẽ trả lời sau. */
+export const WaitingForOwnerHint: React.FC = () => (
+  <View style={styles.waitingHint}>
+    <Ionicons name="time-outline" size={13} color={COLORS.textMuted} />
+    <Text style={styles.waitingHintText}>
+      Đã gửi tới chủ quán. Chủ quán sẽ trả lời bạn ngay khi xem tin nhắn.
+    </Text>
+  </View>
+);
+
 export const ConversationSelector: React.FC<{
   conversations: ChatConversationItem[];
   activeShopId?: string;
@@ -112,6 +122,14 @@ export const ActiveShopBanner: React.FC<{
 );
 
 const styles = StyleSheet.create({
+  waitingHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 6,
+  },
+  waitingHintText: { fontSize: 11.5, color: COLORS.textMuted, textAlign: "center" },
   authorRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   author: { fontSize: 10.5, fontWeight: "700", color: COLORS.textMuted },
   selectorWrap: { marginBottom: 6 },

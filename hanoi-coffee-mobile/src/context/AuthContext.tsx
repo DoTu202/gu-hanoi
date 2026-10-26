@@ -8,10 +8,12 @@ import React, {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiClient, STORAGE_KEYS } from "../api/client";
-import { queryClient } from "../api/queryClient";
+import { queryClient, queryKeys } from "../api/queryClient";
 import { onSessionExpired } from "../api/sessionEvents";
+import { accountApi } from "../api/endpoints/account.api";
 import {
   AuthResponse,
+  UpdateProfilePayload,
   UserProfile,
   UserRole,
   UserTasteProfile,
@@ -33,11 +35,15 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateTasteProfile: (dto: Partial<UserTasteProfile>) => Promise<void>;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  /** Trả về thông báo từ server; các thiết bị khác bị đăng xuất. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-async function persistTokens(auth: AuthResponse) {
+async function persistTokens(auth: Pick<AuthResponse, "accessToken" | "refreshToken">) {
   await AsyncStorage.multiSet([
     [STORAGE_KEYS.ACCESS_TOKEN, auth.accessToken],
     [STORAGE_KEYS.REFRESH_TOKEN, auth.refreshToken],
@@ -125,8 +131,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     async (dto: Partial<UserTasteProfile>) => {
       await apiClient.patch("/auth/me/taste-profile", dto);
       await refreshProfile();
+      // Gợi ý ở Trang chủ xếp hạng theo Hồ sơ Gu nên cần tải lại.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.shops.all });
     },
     [refreshProfile]
+  );
+
+  const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
+    const profile = await accountApi.updateProfile(payload);
+    setUser(profile);
+    await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(profile));
+  }, []);
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const res = await accountApi.changePassword(currentPassword, newPassword);
+      // Token cũ đã bị server vô hiệu hoá; thiết bị này tiếp tục bằng cặp token mới.
+      await persistTokens(res);
+      return res.message;
+    },
+    []
+  );
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await accountApi.deleteAccount(password);
+      // Tài khoản không còn nên không gọi /auth/logout; chỉ xoá phiên cục bộ.
+      await AsyncStorage.multiRemove([
+        STORAGE_KEYS.ACCESS_TOKEN,
+        STORAGE_KEYS.REFRESH_TOKEN,
+        STORAGE_KEYS.USER_DATA,
+      ]);
+      clearLocalSession();
+    },
+    [clearLocalSession]
   );
 
   const value = useMemo<AuthContextValue>(
@@ -138,8 +176,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       logout,
       refreshProfile,
       updateTasteProfile,
+      updateProfile,
+      changePassword,
+      deleteAccount,
     }),
-    [user, isLoadingAuth, login, register, logout, refreshProfile, updateTasteProfile]
+    [
+      user,
+      isLoadingAuth,
+      login,
+      register,
+      logout,
+      refreshProfile,
+      updateTasteProfile,
+      updateProfile,
+      changePassword,
+      deleteAccount,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

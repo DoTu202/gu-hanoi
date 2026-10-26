@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -12,58 +12,98 @@ import { COLORS } from "../../theme/theme";
 import { ModerationRequestItem } from "../../types/api.types";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 
+export type AdminDecisionMode = "reject" | "revision";
+
 interface AdminRejectModalProps {
   visible: boolean;
+  /** `reject`: từ chối hẳn (đơn kết thúc). `revision`: chủ quán sửa và gửi lại được. */
+  mode: AdminDecisionMode;
   request: ModerationRequestItem | null;
   submitting: boolean;
   onClose: () => void;
-  onConfirmReject: (requestId: string, reason: string) => void;
+  onConfirm: (requestId: string, reason: string) => void;
 }
 
+const MODE_COPY: Record<
+  AdminDecisionMode,
+  {
+    kicker: string;
+    title: string;
+    label: string;
+    button: string;
+    color: string;
+    defaultReason: string;
+    note: string;
+  }
+> = {
+  reject: {
+    kicker: "TỪ CHỐI HỒ SƠ",
+    title: "Từ Chối Phiếu Này",
+    label: "Lý do từ chối:",
+    button: "Xác Nhận Từ Chối",
+    color: "#B91C1C",
+    defaultReason: "",
+    note: "Phiếu sẽ kết thúc; chủ quán phải tạo phiếu mới nếu muốn gửi lại.",
+  },
+  revision: {
+    kicker: "YÊU CẦU BỔ SUNG",
+    title: "Yêu Cầu Chủ Quán Bổ Sung",
+    label: "Những điểm chủ quán cần sửa:",
+    button: "Gửi Yêu Cầu Bổ Sung",
+    color: "#4338CA",
+    defaultReason:
+      "Vui lòng bổ sung địa chỉ số nhà cụ thể và xác nhận lại khung giờ mở cửa thực tế của quán.",
+    note: "Chủ quán sẽ sửa ngay trên phiếu này và gửi lại vào hàng đợi.",
+  },
+};
+
 /**
- * Domain Component: Modal nhập lý do từ chối hoặc yêu cầu Chủ quán bổ sung hồ sơ.
+ * Domain Component: Modal nhập lý do từ chối hẳn, hoặc yêu cầu Chủ quán bổ sung hồ sơ.
  */
 export const AdminRejectModal: React.FC<AdminRejectModalProps> = ({
   visible,
+  mode,
   request,
   submitting,
   onClose,
-  onConfirmReject,
+  onConfirm,
 }) => {
-  const [rejectionReason, setRejectionReason] = useState<string>(
-    "Vui lòng bổ sung địa chỉ số nhà cụ thể và xác nhận lại khung giờ mở cửa thực tế của quán."
-  );
+  const copy = MODE_COPY[mode];
+  const [reason, setReason] = useState<string>(copy.defaultReason);
+
+  useEffect(() => {
+    if (visible) setReason(MODE_COPY[mode].defaultReason);
+  }, [visible, mode]);
 
   const handleConfirm = () => {
     if (!request) return;
-    if (!rejectionReason.trim()) {
-      Alert.alert("Nhập lý do", "Vui lòng nhập lý do từ chối cho Chủ quán.");
+    if (!reason.trim()) {
+      Alert.alert("Nhập lý do", "Vui lòng nhập nội dung phản hồi cho Chủ quán.");
       return;
     }
-    onConfirmReject(request.id, rejectionReason.trim());
+    onConfirm(request.id, reason.trim());
   };
 
   return (
     <BottomSheetModal
       visible={visible}
-      kicker="PHẢN HỒI CHỈNH SỬA HỒ SƠ"
-      kickerColor="#B91C1C"
-      title="Yêu Cầu Chủ Quán Bổ Sung Thông Tin"
+      kicker={copy.kicker}
+      kickerColor={copy.color}
+      title={copy.title}
       onClose={onClose}
       scrollable={false}
     >
-      <Text style={styles.fieldLabel}>
-        Lý do từ chối / Hướng dẫn bổ sung:
-      </Text>
+      <Text style={styles.note}>{copy.note}</Text>
+      <Text style={styles.fieldLabel}>{copy.label}</Text>
       <TextInput
         style={[styles.input, { minHeight: 84 }]}
-        value={rejectionReason}
-        onChangeText={setRejectionReason}
+        value={reason}
+        onChangeText={setReason}
         multiline
       />
 
       <TouchableOpacity
-        style={styles.dangerModalBtn}
+        style={[styles.dangerModalBtn, { backgroundColor: copy.color }]}
         onPress={handleConfirm}
         disabled={submitting}
       >
@@ -71,10 +111,12 @@ export const AdminRejectModal: React.FC<AdminRejectModalProps> = ({
           <ActivityIndicator color={COLORS.white} />
         ) : (
           <>
-            <Ionicons name="close-circle" size={16} color={COLORS.white} />
-            <Text style={styles.primaryModalBtnText}>
-              Gửi Yêu Cầu Chỉnh Sửa Hồ Sơ
-            </Text>
+            <Ionicons
+              name={mode === "reject" ? "close-circle" : "create"}
+              size={16}
+              color={COLORS.white}
+            />
+            <Text style={styles.primaryModalBtnText}>{copy.button}</Text>
           </>
         )}
       </TouchableOpacity>
@@ -83,6 +125,11 @@ export const AdminRejectModal: React.FC<AdminRejectModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  note: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 17,
+  },
   fieldLabel: {
     fontSize: 12,
     fontWeight: "700",

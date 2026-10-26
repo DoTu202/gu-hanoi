@@ -28,6 +28,7 @@ import { ChatScreen } from "../screens/user/ChatScreen";
 import { SavedScreen } from "../screens/user/SavedScreen";
 import { ProfileScreen } from "../screens/user/ProfileScreen";
 import { ShopDetailScreen } from "../screens/user/ShopDetailScreen";
+import { MyReviewsScreen } from "../screens/user/MyReviewsScreen";
 
 // SHOP_OWNER Role Screens
 import { OwnerDashboardScreen } from "../screens/owner/OwnerDashboardScreen";
@@ -37,6 +38,7 @@ import { OwnerInboxScreen } from "../screens/owner/OwnerInboxScreen";
 // ADMIN Role Screens
 import { AdminModerationScreen } from "../screens/admin/AdminModerationScreen";
 import { AdminCatalogScreen } from "../screens/admin/AdminCatalogScreen";
+import { AdminCommunityScreen } from "../screens/admin/AdminCommunityScreen";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const UserTab = createBottomTabNavigator<UserTabParamList>();
@@ -170,6 +172,8 @@ function AdminBottomTabs() {
               : "shield-checkmark-outline";
           } else if (route.name === "AdminCatalogTab") {
             iconName = focused ? "layers" : "layers-outline";
+          } else if (route.name === "AdminCommunityTab") {
+            iconName = focused ? "people" : "people-outline";
           } else if (route.name === "AdminMapPreviewTab") {
             iconName = focused ? "map" : "map-outline";
           }
@@ -186,6 +190,11 @@ function AdminBottomTabs() {
         name="AdminCatalogTab"
         component={AdminCatalogScreen}
         options={{ tabBarLabel: "95+ Quán" }}
+      />
+      <AdminTab.Screen
+        name="AdminCommunityTab"
+        component={AdminCommunityScreen}
+        options={{ tabBarLabel: "Cộng Đồng" }}
       />
       <AdminTab.Screen
         name="AdminMapPreviewTab"
@@ -229,6 +238,7 @@ export const AppNavigator: React.FC = () => {
           <>
             <Stack.Screen name="UserTabs" component={UserBottomTabs} />
             <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
+            <Stack.Screen name="MyReviews" component={MyReviewsScreen} />
           </>
         )}
       </Stack.Navigator>

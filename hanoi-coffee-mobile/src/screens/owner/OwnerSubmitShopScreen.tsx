@@ -9,7 +9,12 @@ import {
   View,
 } from "react-native";
 import { getApiErrorMessage } from "../../api/unwrap";
-import { ModerationHistoryCard, SubmitShopForm } from "../../components/owner";
+import {
+  ModerationHistoryCard,
+  ResubmitRequestModal,
+  SubmitShopForm,
+} from "../../components/owner";
+import { ModerationRequestItem } from "../../types/api.types";
 import {
   AppScreenHeader,
   EmptyStateCard,
@@ -27,7 +32,36 @@ export const OwnerSubmitShopScreen: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<SubTab>("FORM");
   const submissions = useMerchantSubmissions();
   const form = useSubmitShopForm();
-  const { pendingCount, approvedCount, totalCount } = submissions.stats;
+  const { pendingCount, approvedCount, totalCount, needsRevisionCount } = submissions.stats;
+  const [resubmitting, setResubmitting] = useState<ModerationRequestItem | null>(null);
+
+  const handleResubmit = async (requestId: string, payload: Record<string, unknown>) => {
+    try {
+      await submissions.resubmitRequest(requestId, payload);
+      setResubmitting(null);
+      Alert.alert("Đã gửi lại đơn", "Đơn của bạn đã quay lại hàng đợi chờ Admin duyệt.");
+    } catch (error) {
+      Alert.alert("Không thể gửi lại", getApiErrorMessage(error, "Vui lòng thử lại."));
+      throw error;
+    }
+  };
+
+  const confirmCancel = (request: ModerationRequestItem) => {
+    Alert.alert("Rút đơn này?", "Đơn sẽ chuyển sang trạng thái Đã rút và Admin không xét duyệt nữa.", [
+      { text: "Giữ lại", style: "cancel" },
+      {
+        text: "Rút đơn",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await submissions.cancelRequest(request.id);
+          } catch (error) {
+            Alert.alert("Không thể rút đơn", getApiErrorMessage(error, "Vui lòng thử lại."));
+          }
+        },
+      },
+    ]);
+  };
 
   const tabOptions: SegmentOption<SubTab>[] = [
     {
@@ -127,6 +161,9 @@ export const OwnerSubmitShopScreen: React.FC = () => {
                 { value: totalCount, label: "Tổng số phiếu" },
                 { value: pendingCount, label: "Đang chờ duyệt", color: COLORS.warning },
                 { value: approvedCount, label: "Đã phê duyệt", color: COLORS.success },
+                ...(needsRevisionCount > 0
+                  ? [{ value: needsRevisionCount, label: "Cần bổ sung", color: "#4338CA" }]
+                  : []),
               ]}
             />
 
@@ -139,12 +176,24 @@ export const OwnerSubmitShopScreen: React.FC = () => {
               />
             ) : (
               submissions.myRequests.map((request) => (
-                <ModerationHistoryCard key={request.id} request={request} />
+                <ModerationHistoryCard
+                  key={request.id}
+                  request={request}
+                  onCancel={confirmCancel}
+                  onResubmit={setResubmitting}
+                />
               ))
             )}
           </View>
         </ScrollView>
       )}
+
+      <ResubmitRequestModal
+        request={resubmitting}
+        submitting={submissions.resubmitting}
+        onClose={() => setResubmitting(null)}
+        onSubmit={handleResubmit}
+      />
     </View>
   );
 };

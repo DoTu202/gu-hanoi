@@ -1,9 +1,13 @@
 import React from "react";
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../../context/AuthContext";
+import { RootStackNavigation } from "../../navigation/types";
 import { useResponsive, useTasteProfile } from "../../hooks";
+import { getApiErrorMessage } from "../../api/unwrap";
 import {
+  AccountSettingsCard,
   MultiChoiceChips,
   MultiChoiceOption,
   PreferenceSwitchRow,
@@ -38,6 +42,7 @@ const STYLE_OPTIONS: MultiChoiceOption[] = STYLE_TAGS_META.filter(
 }));
 
 export const ProfileScreen: React.FC = () => {
+  const navigation = useNavigation<RootStackNavigation>();
   const { user, logout } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
   const taste = useTasteProfile();
@@ -47,16 +52,23 @@ export const ProfileScreen: React.FC = () => {
       await taste.save();
       Alert.alert(
         "Đã lưu Gu thưởng thức!",
-        "Hệ thống đã cập nhật hồ sơ cá nhân hóa (user_taste_profiles) của bạn.",
+        "Trang chủ sẽ ưu tiên gợi ý những quán hợp Gu của bạn.",
       );
-    } catch {
-      Alert.alert("Lỗi", "Không thể cập nhật Gu thưởng thức lúc này.");
+    } catch (error) {
+      Alert.alert(
+        "Lỗi",
+        getApiErrorMessage(error, "Không thể cập nhật Gu thưởng thức lúc này."),
+      );
     }
   };
 
   return (
     <View style={styles.safeArea}>
-      <ProfileHeader fullName={user?.fullName} email={user?.email} />
+      <ProfileHeader
+        fullName={user?.fullName}
+        email={user?.email}
+        avatarUrl={user?.avatarUrl}
+      />
 
       <ScrollView
         contentContainerStyle={{
@@ -106,6 +118,12 @@ export const ProfileScreen: React.FC = () => {
               value={taste.needsCarParking}
               onValueChange={taste.setNeedsCarParking}
             />
+            <PreferenceSwitchRow
+              icon={<Ionicons name="paw-outline" size={17} color={COLORS.primary} />}
+              label="Thường đi cùng thú cưng"
+              value={taste.needsPetFriendly}
+              onValueChange={taste.setNeedsPetFriendly}
+            />
 
             <TouchableOpacity
               style={styles.saveBtn}
@@ -118,6 +136,8 @@ export const ProfileScreen: React.FC = () => {
               </Text>
             </TouchableOpacity>
           </View>
+
+          <AccountSettingsCard onOpenMyReviews={() => navigation.navigate("MyReviews")} />
 
           <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
             <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />

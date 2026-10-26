@@ -34,6 +34,29 @@ export const merchantApi = {
     return res.data;
   },
 
+  /**
+   * Sửa và gửi lại một đơn Admin yêu cầu bổ sung (NEEDS_REVISION). Payload có dạng
+   * tuỳ loại đơn (đăng quán mới / claim / cập nhật) và được backend kiểm tra theo loại.
+   */
+  async resubmitRequest(
+    requestId: string,
+    payload: Record<string, unknown>
+  ): Promise<ModerationRequestItem> {
+    const res = await apiClient.patch<ModerationRequestItem>(
+      `/merchant/requests/${requestId}`,
+      payload
+    );
+    return res.data;
+  },
+
+  /** Rút đơn đang chờ duyệt hoặc đang cần bổ sung. */
+  async cancelRequest(requestId: string): Promise<ModerationRequestItem> {
+    const res = await apiClient.post<ModerationRequestItem>(
+      `/merchant/requests/${requestId}/cancel`
+    );
+    return res.data;
+  },
+
   async claimShop(shopId: string, proofNote: string): Promise<ApiMessageBody> {
     const res = await apiClient.post(`/merchant/shops/${shopId}/claim`, {
       proofNote,

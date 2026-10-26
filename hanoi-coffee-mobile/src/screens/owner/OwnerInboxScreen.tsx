@@ -2,6 +2,7 @@ import React from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomerInquiryCard, OwnerProfileCard } from "../../components/owner";
+import { AccountSettingsCard } from "../../components/user";
 import {
   AppScreenHeader,
   EmptyStateCard,
@@ -108,6 +109,8 @@ export const OwnerInboxScreen: React.FC = () => {
               />
             ))
           )}
+
+          <AccountSettingsCard />
         </View>
       </ScrollView>
     </View>

@@ -25,6 +25,22 @@ export function useMerchantSubmissions() {
     onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.merchant.requests }),
   });
 
+  const cancelMutation = useMutation({
+    mutationFn: (requestId: string) => merchantApi.cancelRequest(requestId),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.merchant.requests }),
+  });
+  const resubmitMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
+      merchantApi.resubmitRequest(id, payload),
+    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.merchant.requests }),
+  });
+  const { mutateAsync: cancelRequest } = cancelMutation;
+  const { mutateAsync: resubmit } = resubmitMutation;
+  const resubmitRequest = useCallback(
+    (id: string, payload: Record<string, unknown>) => resubmit({ id, payload }),
+    [resubmit]
+  );
+
   const { mutateAsync } = submitMutation;
   const submitNewShop = useCallback(
     async (payload: SubmitNewShopPayload): Promise<string> => {
@@ -43,6 +59,7 @@ export function useMerchantSubmissions() {
       pendingCount: myRequests.filter((r) => r.status === "PENDING").length,
       approvedCount: myRequests.filter((r) => r.status === "APPROVED").length,
       rejectedCount: myRequests.filter((r) => r.status === "REJECTED").length,
+      needsRevisionCount: myRequests.filter((r) => r.status === "NEEDS_REVISION").length,
     }),
     [myRequests]
   );
@@ -55,5 +72,9 @@ export function useMerchantSubmissions() {
     refreshRequests: onRefresh,
     submitting: submitMutation.isPending,
     submitNewShop,
+    cancelRequest,
+    cancelling: cancelMutation.isPending,
+    resubmitRequest,
+    resubmitting: resubmitMutation.isPending,
   };
 }

@@ -16,6 +16,8 @@ export interface NearbyShopsParams {
   openNow?: boolean;
   hasCarParking?: boolean;
   isPetFriendly?: boolean;
+  /** Xếp hạng theo Hồ sơ Gu; cần đăng nhập, khách vãng lai nhận kết quả thường. */
+  personalized?: boolean;
 }
 
 export interface CreateReviewPayload {

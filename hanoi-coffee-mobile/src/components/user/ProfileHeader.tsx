@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -9,10 +9,15 @@ import { COLORS } from "../../theme/theme";
 export interface ProfileHeaderProps {
   fullName?: string | null;
   email?: string | null;
+  avatarUrl?: string | null;
 }
 
 /** Banner espresso đầu màn Hồ sơ: avatar + tên + email thành viên. */
-export const ProfileHeader: React.FC<ProfileHeaderProps> = ({ fullName, email }) => {
+export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
+  fullName,
+  email,
+  avatarUrl,
+}) => {
   const insets = useSafeAreaInsets();
   const { rf, horizontalPadding } = useResponsive();
 
@@ -26,7 +31,11 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({ fullName, email })
       <StatusBar style="light" />
       <View style={styles.topRow}>
         <View style={styles.avatarBox}>
-          <Ionicons name="person" size={26} color={COLORS.white} />
+          {avatarUrl ? (
+            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+          ) : (
+            <Ionicons name="person" size={26} color={COLORS.white} />
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <View style={styles.kickerRow}>
@@ -65,7 +74,9 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.25)",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
+  avatarImage: { width: "100%", height: "100%" },
   kickerRow: {
     flexDirection: "row",
     alignItems: "center",

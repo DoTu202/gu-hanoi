@@ -45,10 +45,12 @@ export function useShopDetail(slug: string | undefined) {
         userLng: coords?.lng,
       });
     },
-    onSuccess: () => {
-      // Điểm trải nghiệm thay đổi: làm mới chi tiết quán và các danh sách quán.
-      return client.invalidateQueries({ queryKey: queryKeys.shops.all });
-    },
+    onSuccess: () =>
+      // Điểm trải nghiệm thay đổi: làm mới chi tiết quán, danh sách quán và danh sách review.
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.shops.all }),
+        client.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+      ]),
   });
 
   const trackDirections = useCallback(() => {

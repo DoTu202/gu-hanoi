@@ -30,6 +30,7 @@ export type OwnerTabParamList = {
 export type AdminTabParamList = {
   AdminModerationTab: undefined;
   AdminCatalogTab: undefined;
+  AdminCommunityTab: undefined;
   AdminMapPreviewTab: UserTabParamList["UserMap"];
 };
 
@@ -39,6 +40,7 @@ export type RootStackParamList = {
   OwnerTabs: NavigatorScreenParams<OwnerTabParamList> | undefined;
   AdminTabs: NavigatorScreenParams<AdminTabParamList> | undefined;
   ShopDetail: ShopDetailParams;
+  MyReviews: undefined;
 };
 
 export type RootStackNavigation = NativeStackNavigationProp<RootStackParamList>;

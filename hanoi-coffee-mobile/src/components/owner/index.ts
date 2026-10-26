@@ -9,3 +9,4 @@ export * from "./OwnerProfileCard";
 export * from "./FormStepCard";
 export * from "./SubmitShopForm";
 export * from "./OwnedShopSelector";
+export * from "./ResubmitRequestModal";

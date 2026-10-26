@@ -1,9 +1,18 @@
-import React from "react";
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 import { ExperienceReviewItem, ShopMenuItem } from "../../types/api.types";
 import { SectionCard } from "../ui/SectionCard";
+import { ReviewCard } from "../reviews/ReviewCard";
 
 /** Các section nhỏ, thuần hiển thị của màn Chi tiết quán. */
 
@@ -92,35 +101,54 @@ export const ShopMenuChips: React.FC<{ items: ShopMenuItem[] }> = ({ items }) =>
   </SectionCard>
 );
 
-export const ShopReviewList: React.FC<{ reviews: ExperienceReviewItem[] }> = ({ reviews }) => (
+export interface ShopReviewListProps {
+  reviews: ExperienceReviewItem[];
+  totalCount: number;
+  loading?: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
+  /** Nút hành động cho từng bài (Sửa/Xoá với bài của mình, Báo cáo với bài người khác). */
+  renderActions?: (review: ExperienceReviewItem) => ReactNode;
+}
+
+export const ShopReviewList: React.FC<ShopReviewListProps> = ({
+  reviews,
+  totalCount,
+  loading = false,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
+  renderActions,
+}) => (
   <SectionCard
-    title={`ĐÁNH GIÁ THỰC TẾ TỪ CỘNG ĐỒNG (${reviews.length})`}
+    title={`ĐÁNH GIÁ THỰC TẾ TỪ CỘNG ĐỒNG (${totalCount})`}
     icon={<Ionicons name="chatbubbles-outline" size={16} color={COLORS.primary} />}
   >
-    {reviews.length > 0 ? (
+    {loading ? (
+      <ActivityIndicator color={COLORS.primary} />
+    ) : reviews.length > 0 ? (
       reviews.map((rev) => (
-        <View key={rev.id} style={styles.reviewItem}>
-          <View style={styles.reviewHeaderRow}>
-            <Text style={styles.reviewerName}>{rev.user?.fullName || "Coffee Lover"}</Text>
-            {rev.isVerifiedVisit ? (
-              <View style={styles.verifiedBadge}>
-                <Ionicons name="checkmark-circle" size={12} color={COLORS.success} />
-                <Text style={styles.verifiedBadgeText}>Đã xác thực GPS (&lt;=150m)</Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={styles.reviewScores}>
-            Đồ uống: {rev.drinkRating} • Phục vụ: {rev.serviceRating} • Không gian:{" "}
-            {rev.spaceRating}
-          </Text>
-          <Text style={styles.reviewContent}>{rev.reviewMarkdown}</Text>
-        </View>
+        <ReviewCard key={rev.id} review={rev} actions={renderActions?.(rev)} />
       ))
     ) : (
       <Text style={styles.emptyText}>
         Chưa có đánh giá cộng đồng. Hãy là người đầu tiên chấm điểm GPS tại quán!
       </Text>
     )}
+    {hasMore && onLoadMore ? (
+      <TouchableOpacity
+        style={styles.loadMoreBtn}
+        onPress={onLoadMore}
+        disabled={loadingMore}
+      >
+        {loadingMore ? (
+          <ActivityIndicator color={COLORS.primary} />
+        ) : (
+          <Text style={styles.loadMoreText}>Xem thêm đánh giá</Text>
+        )}
+      </TouchableOpacity>
+    ) : null}
   </SectionCard>
 );
 
@@ -173,30 +201,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   drinkChipText: { fontSize: 12, fontWeight: "700", color: COLORS.textMain },
-  reviewItem: {
-    backgroundColor: COLORS.subtle,
-    padding: 12,
-    borderRadius: 12,
-    gap: 4,
-  },
-  reviewHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  reviewerName: { flexShrink: 1, fontWeight: "700", fontSize: 12, color: COLORS.textMain },
-  verifiedBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#D1FAE5",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-  },
-  verifiedBadgeText: { fontSize: 10, fontWeight: "700", color: COLORS.success },
-  reviewScores: { fontSize: 11, fontWeight: "600", color: COLORS.primary },
-  reviewContent: { fontSize: 12.5, color: COLORS.textMain, marginTop: 2 },
   emptyText: { color: COLORS.textMuted, fontSize: 12 },
+  loadMoreBtn: {
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  loadMoreText: { fontSize: 12.5, fontWeight: "800", color: COLORS.primary },
 });

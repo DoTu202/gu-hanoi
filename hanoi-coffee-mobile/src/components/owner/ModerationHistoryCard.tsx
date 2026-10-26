@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { COLORS } from "../../theme/theme";
 import {
   ModerationRequestItem,
@@ -10,6 +10,10 @@ import { StatusBadge } from "../ui/StatusBadge";
 
 interface ModerationHistoryCardProps {
   request: ModerationRequestItem;
+  /** Rút đơn (khi đơn còn PENDING hoặc NEEDS_REVISION). */
+  onCancel?: (request: ModerationRequestItem) => void;
+  /** Mở form sửa và gửi lại (khi Admin yêu cầu bổ sung). */
+  onResubmit?: (request: ModerationRequestItem) => void;
 }
 
 function getRequestTypeMeta(type: ModerationRequestType) {
@@ -39,7 +43,9 @@ function getRequestTypeMeta(type: ModerationRequestType) {
  * Domain Component (Memoized): Thẻ hiển thị 1 phiếu kiểm duyệt trong tab Lịch sử của Chủ Quán.
  */
 export const ModerationHistoryCard: React.FC<ModerationHistoryCardProps> =
-  React.memo(({ request }) => {
+  React.memo(({ request, onCancel, onResubmit }) => {
+    const canCancel = request.status === "PENDING" || request.status === "NEEDS_REVISION";
+    const canResubmit = request.status === "NEEDS_REVISION";
     const meta = getRequestTypeMeta(request.requestType);
     const payload = request.submittedPayload || {};
     const displayShopName =
@@ -108,8 +114,31 @@ export const ModerationHistoryCard: React.FC<ModerationHistoryCardProps> =
           <View style={styles.rejectFeedbackBox}>
             <Ionicons name="alert-circle" size={14} color="#B91C1C" />
             <Text style={styles.rejectFeedbackText}>
-              Lý do cần bổ sung: {request.rejectionOrRevisionReason}
+              {request.status === "REJECTED" ? "Lý do từ chối" : "Admin yêu cầu bổ sung"}:{" "}
+              {request.rejectionOrRevisionReason}
             </Text>
+          </View>
+        ) : null}
+
+        {(canResubmit && onResubmit) || (canCancel && onCancel) ? (
+          <View style={styles.actionsRow}>
+            {canResubmit && onResubmit ? (
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.actionPrimary]}
+                onPress={() => onResubmit(request)}
+              >
+                <Ionicons name="create-outline" size={14} color={COLORS.white} />
+                <Text style={[styles.actionText, { color: COLORS.white }]}>
+                  Chỉnh sửa & gửi lại
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {canCancel && onCancel ? (
+              <TouchableOpacity style={styles.actionBtn} onPress={() => onCancel(request)}>
+                <Ionicons name="close-circle-outline" size={14} color={COLORS.danger} />
+                <Text style={[styles.actionText, { color: COLORS.danger }]}>Rút đơn</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -197,5 +226,30 @@ const styles = StyleSheet.create({
     color: "#B91C1C",
     fontWeight: "600",
     flex: 1,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 10,
+  },
+  actionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
+  },
+  actionPrimary: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  actionText: {
+    fontSize: 12,
+    fontWeight: "800",
   },
 });

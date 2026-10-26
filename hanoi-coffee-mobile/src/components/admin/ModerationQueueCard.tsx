@@ -14,6 +14,10 @@ interface ModerationQueueCardProps {
   onViewTargetShop: (shopId: string, slug?: string) => void;
   onOpenApprove: (request: ModerationRequestItem) => void;
   onOpenReject: (request: ModerationRequestItem) => void;
+  /** Yêu cầu chủ quán sửa và gửi lại (NEEDS_REVISION). */
+  onOpenRevision: (request: ModerationRequestItem) => void;
+  /** Xem lịch sử thay đổi trạng thái (audit log). */
+  onOpenHistory: (request: ModerationRequestItem) => void;
 }
 
 export function getModerationRequestMeta(type: ModerationRequestType) {
@@ -48,7 +52,14 @@ export function getModerationRequestMeta(type: ModerationRequestType) {
  */
 export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
   React.memo(
-    ({ request, onViewTargetShop, onOpenApprove, onOpenReject }) => {
+    ({
+      request,
+      onViewTargetShop,
+      onOpenApprove,
+      onOpenReject,
+      onOpenRevision,
+      onOpenHistory,
+    }) => {
       const meta = getModerationRequestMeta(request.requestType);
       const payload = request.submittedPayload || {};
       const displayShopTitle =
@@ -223,7 +234,15 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
             </TouchableOpacity>
           ) : null}
 
-          {/* DẢI NÚT HÀNH ĐỘNG DUYỆT / TỪ CHỐI (CHỈ HIỆN KHI PENDING) */}
+          <TouchableOpacity
+            style={styles.previewShopLink}
+            onPress={() => onOpenHistory(request)}
+          >
+            <Ionicons name="time-outline" size={14} color={COLORS.primary} />
+            <Text style={styles.previewShopLinkText}>Xem lịch sử xử lý phiếu</Text>
+          </TouchableOpacity>
+
+          {/* DẢI NÚT HÀNH ĐỘNG (CHỈ HIỆN KHI PENDING): từ chối hẳn / yêu cầu bổ sung / duyệt */}
           {request.status === "PENDING" ? (
             <View style={styles.actionBtnRow}>
               <TouchableOpacity
@@ -236,7 +255,16 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                   size={16}
                   color="#B91C1C"
                 />
-                <Text style={styles.rejectBtnText}>Yêu Cầu Sửa</Text>
+                <Text style={styles.rejectBtnText}>Từ Chối</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.revisionBtn}
+                onPress={() => onOpenRevision(request)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="create-outline" size={16} color="#4338CA" />
+                <Text style={styles.revisionBtnText}>Cần Bổ Sung</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -280,9 +308,13 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                   ? `Đã phê duyệt xuất bản • ${
                       request.adminQualityNotes || "Đạt chuẩn @bemycoffee.hn"
                     }`
-                  : `Lý do từ chối: ${
-                      request.rejectionOrRevisionReason || "Cần bổ sung hồ sơ"
-                    }`}
+                  : request.status === "NEEDS_REVISION"
+                    ? `Đang chờ chủ quán bổ sung: ${request.rejectionOrRevisionReason || ""}`
+                    : request.status === "CANCELLED"
+                      ? "Chủ quán đã rút đơn"
+                      : `Lý do từ chối: ${
+                          request.rejectionOrRevisionReason || "Cần bổ sung hồ sơ"
+                        }`}
               </Text>
             </View>
           )}
@@ -443,6 +475,21 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "800",
     color: "#B91C1C",
+  },
+  revisionBtn: {
+    flex: 1.2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: "#E0E7FF",
+  },
+  revisionBtnText: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: "#4338CA",
   },
   approveBtn: {
     flex: 1.5,

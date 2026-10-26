@@ -30,10 +30,17 @@ export interface UserTasteProfile {
   maxPricePreference: number;
 }
 
+/** Trang dữ liệu phân trang theo cursor của backend (`?limit=&cursor=`). */
+export interface CursorPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
   fullName: string;
+  avatarUrl?: string | null;
   role: UserRole;
   businessName?: string | null;
   isVerifiedOwner?: boolean;
@@ -82,6 +89,8 @@ export interface NearbyShopItem {
   markerColor: string | null;
   distanceMeters: number;
   recommendationRankScore: number;
+  /** Chỉ có khi gọi với `personalized=true`: điểm cộng theo Hồ sơ Gu. */
+  personalizationBoost?: number;
 }
 
 export interface NearbyShopsResponse {
@@ -91,6 +100,8 @@ export interface NearbyShopsResponse {
     lng: number;
     radiusMeters: number;
   };
+  /** Chỉ có khi gọi với `personalized=true`; `false` nếu chưa đăng nhập. */
+  personalized?: boolean;
   items: NearbyShopItem[];
 }
 
@@ -113,12 +124,50 @@ export interface ExperienceReviewItem {
   visitPurpose?: string | null;
   reviewMarkdown: string;
   isVerifiedVisit: boolean;
+  status?: ReviewStatus;
   createdAt: string;
+  /** Có giá trị khi tác giả đã sửa đánh giá. */
+  updatedAt?: string | null;
+  shopId?: string;
+  userId?: string;
   user?: {
     id: string;
     fullName: string;
     avatarUrl?: string | null;
   };
+}
+
+export type ReviewStatus = "PUBLISHED" | "HIDDEN";
+
+export interface MyReviewItem extends ExperienceReviewItem {
+  status: ReviewStatus;
+  shop: { id: string; name: string; slug: string; coverImageUrl?: string | null };
+}
+
+export interface ReviewMutationResponse {
+  review: ExperienceReviewItem;
+  updatedShopMetrics: { totalReviewsCount: number; overallExperienceScore: number };
+}
+
+export interface UpdateReviewPayload {
+  drinkRating?: number;
+  serviceRating?: number;
+  spaceRating?: number;
+  reviewMarkdown?: string;
+  visitPurpose?: string;
+  orderedItems?: string[];
+}
+
+export interface ReportedReviewItem extends ExperienceReviewItem {
+  status: ReviewStatus;
+  shop: { id: string; name: string; slug: string };
+  reports: Array<{
+    id: string;
+    reason: string;
+    createdAt: string;
+    reporter: { id: string; fullName: string };
+  }>;
+  _count: { reports: number };
 }
 
 export interface ShopDetailData {
@@ -414,4 +463,42 @@ export interface OwnerInboxConversationItem {
   lastMessageAt: string;
   unreadByShop: number;
   messages: ChatMessageItem[];
+}
+export interface ModerationAuditLogItem {
+  id: string;
+  requestId: string;
+  previousStatus?: ModerationStatus | null;
+  newStatus: ModerationStatus;
+  comment?: string | null;
+  createdAt: string;
+  actor: { id: string; fullName: string; role: UserRole };
+}
+
+export type AccountStatusFilter = "ACTIVE" | "INACTIVE" | "DELETED";
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl?: string | null;
+  role: UserRole;
+  authProvider: string;
+  isActive: boolean;
+  isVerifiedOwner: boolean;
+  businessName?: string | null;
+  createdAt: string;
+  deletedAt?: string | null;
+  _count: { ownedShops: number; reviews: number };
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  avatarUrl?: string;
+}
+
+export interface ChangePasswordResponse {
+  success: boolean;
+  message: string;
+  accessToken: string;
+  refreshToken: string;
 }

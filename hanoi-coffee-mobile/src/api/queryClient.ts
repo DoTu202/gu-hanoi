@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
-import type { NearbyShopsParams } from "./endpoints";
-import type { ModerationStatus } from "../types/api.types";
+import type { AdminUserFilters, NearbyShopsParams } from "./endpoints";
+import type { ModerationStatus, ReviewStatus } from "../types/api.types";
 
 /**
  * QueryClient dùng chung cho toàn app (cache dữ liệu server).
@@ -41,6 +41,17 @@ export const queryKeys = {
     catalogSearch: (keyword: string) => ["admin", "catalog", keyword.trim()] as const,
     moderation: ["admin", "moderation"] as const,
     moderationQueue: (status: ModerationStatus) => ["admin", "moderation", status] as const,
+    auditLogs: (requestId: string) => ["admin", "moderation", "audit", requestId] as const,
+    users: (filters: AdminUserFilters) => ["admin", "users", filters] as const,
+    usersAll: ["admin", "users"] as const,
+    reportedReviewsAll: ["admin", "reported-reviews"] as const,
+    reportedReviews: (status: ReviewStatus | undefined) =>
+      ["admin", "reported-reviews", status ?? "ALL"] as const,
+  },
+  reviews: {
+    all: ["reviews"] as const,
+    shop: (shopId: string) => ["reviews", "shop", shopId] as const,
+    mine: ["reviews", "me"] as const,
   },
   chat: {
     conversations: ["chat", "conversations"] as const,

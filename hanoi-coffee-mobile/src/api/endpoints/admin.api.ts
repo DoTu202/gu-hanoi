@@ -1,6 +1,11 @@
 import { apiClient } from "../client";
 import { ApiMessageBody, unwrapList } from "../unwrap";
 import {
+  AccountStatusFilter,
+  AdminUserItem,
+  CursorPage,
+  ModerationAuditLogItem,
+  UserRole,
   AdminCatalogShopItem,
   AdminDirectCreateShopPayload,
   ApproveModerationPayload,
@@ -8,6 +13,12 @@ import {
   ModerationStatus,
   ShopStatus,
 } from "../../types/api.types";
+
+export interface AdminUserFilters {
+  q?: string;
+  role?: UserRole;
+  status?: AccountStatusFilter;
+}
 
 export const adminApi = {
   /** Tìm trong danh mục quán; Chủ quán cũng dùng endpoint này để tìm quán cần claim. */
@@ -58,6 +69,60 @@ export const adminApi = {
       `/admin/moderation-requests/${requestId}/approve`,
       payload
     );
+    return res.data;
+  },
+
+  async requestRevision(
+    requestId: string,
+    revisionReason: string
+  ): Promise<ApiMessageBody> {
+    const res = await apiClient.post(
+      `/admin/moderation-requests/${requestId}/request-revision`,
+      { revisionReason }
+    );
+    return res.data;
+  },
+
+  async getAuditLogs(
+    requestId: string,
+    signal?: AbortSignal
+  ): Promise<ModerationAuditLogItem[]> {
+    const res = await apiClient.get<ModerationAuditLogItem[]>(
+      `/admin/moderation-requests/${requestId}/audit-logs`,
+      { signal }
+    );
+    return res.data;
+  },
+
+  async listUsers(
+    filters: AdminUserFilters,
+    cursor?: string,
+    signal?: AbortSignal
+  ): Promise<CursorPage<AdminUserItem>> {
+    const res = await apiClient.get<CursorPage<AdminUserItem>>("/admin/users", {
+      params: {
+        q: filters.q?.trim() || undefined,
+        role: filters.role,
+        status: filters.status,
+        limit: 20,
+        cursor,
+      },
+      signal,
+    });
+    return res.data;
+  },
+
+  async setUserActive(userId: string, isActive: boolean): Promise<AdminUserItem> {
+    const res = await apiClient.patch<AdminUserItem>(`/admin/users/${userId}/status`, {
+      isActive,
+    });
+    return res.data;
+  },
+
+  async setUserRole(userId: string, role: UserRole): Promise<AdminUserItem> {
+    const res = await apiClient.patch<AdminUserItem>(`/admin/users/${userId}/role`, {
+      role,
+    });
     return res.data;
   },
 

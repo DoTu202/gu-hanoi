@@ -25,6 +25,9 @@ export function useTasteProfile() {
   const [needsCarParking, setNeedsCarParking] = useState<boolean>(
     initialTaste?.needsCarParking ?? false
   );
+  const [needsPetFriendly, setNeedsPetFriendly] = useState<boolean>(
+    initialTaste?.needsPetFriendly ?? false
+  );
   const [saving, setSaving] = useState<boolean>(false);
 
   const toggleDistrict = useCallback(
@@ -45,11 +48,19 @@ export function useTasteProfile() {
         preferredStyles: styleCodes,
         needsWorkTable,
         needsCarParking,
+        needsPetFriendly,
       });
     } finally {
       setSaving(false);
     }
-  }, [updateTasteProfile, districts, styleCodes, needsWorkTable, needsCarParking]);
+  }, [
+    updateTasteProfile,
+    districts,
+    styleCodes,
+    needsWorkTable,
+    needsCarParking,
+    needsPetFriendly,
+  ]);
 
   return {
     districts,
@@ -60,6 +71,8 @@ export function useTasteProfile() {
     setNeedsWorkTable,
     needsCarParking,
     setNeedsCarParking,
+    needsPetFriendly,
+    setNeedsPetFriendly,
     saving,
     save,
   };

@@ -62,20 +62,30 @@ export const HomeScreen: React.FC = () => {
           <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refreshRecommendations} />
         }
         ListHeaderComponent={
-          <HomeHeader
-            userName={user?.fullName}
-            keyword={feed.keyword}
-            onKeywordChange={feed.setKeyword}
-            activeStyle={feed.activeStyle}
-            onlyWorkTable={feed.onlyWorkTable}
-            onSelectStyle={handleSelectStyle}
-            onApplyCollection={feed.applyCollectionPreset}
-            resultCount={feed.shops.length}
-            onResetFilters={feed.resetFilters}
-            onOpenProfile={() => navigation.navigate("UserProfile")}
-            onOpenMap={() => navigation.navigate("UserMap")}
-            onOpenChat={() => navigation.navigate("UserChat")}
-          />
+          <>
+            <HomeHeader
+              userName={user?.fullName}
+              keyword={feed.keyword}
+              onKeywordChange={feed.setKeyword}
+              activeStyle={feed.activeStyle}
+              onlyWorkTable={feed.onlyWorkTable}
+              onSelectStyle={handleSelectStyle}
+              onApplyCollection={feed.applyCollectionPreset}
+              resultCount={feed.shops.length}
+              onResetFilters={feed.resetFilters}
+              onOpenProfile={() => navigation.navigate("UserProfile")}
+              onOpenMap={() => navigation.navigate("UserMap")}
+              onOpenChat={() => navigation.navigate("UserChat")}
+            />
+            {feed.personalized ? (
+              <View style={styles.personalizedBanner}>
+                <Ionicons name="sparkles" size={14} color={COLORS.accent} />
+                <Text style={styles.personalizedText}>
+                  Đang ưu tiên những quán hợp Gu của bạn
+                </Text>
+              </View>
+            ) : null}
+          </>
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
@@ -116,5 +126,21 @@ const styles = StyleSheet.create({
   emptyText: {
     color: COLORS.textMuted,
     textAlign: "center",
+  },
+  personalizedBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FDF3EE",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 4,
+  },
+  personalizedText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: COLORS.accent,
   },
 });

@@ -17,8 +17,21 @@ import {
   ShopReviewModal,
 } from "../../components/shop";
 import { EmptyStateCard, LoadingView, SectionCard } from "../../components/ui";
+import {
+  EditReviewModal,
+  ReportReviewModal,
+  ReviewActionButton,
+} from "../../components/reviews";
+import { ExperienceReviewItem, UpdateReviewPayload } from "../../types/api.types";
 import { useAuth } from "../../context/AuthContext";
-import { ReviewScores, useCopyToClipboard, useResponsive, useShopDetail } from "../../hooks";
+import {
+  ReviewScores,
+  useCopyToClipboard,
+  useResponsive,
+  useReviewMutations,
+  useShopDetail,
+  useShopReviews,
+} from "../../hooks";
 import { RootStackNavigation, RootStackParamList } from "../../navigation/types";
 import { getShopGalleryImages } from "../../theme/shopImages";
 import { COLORS } from "../../theme/theme";
@@ -33,6 +46,10 @@ export const ShopDetailScreen: React.FC = () => {
   const detail = useShopDetail(route.params?.slug);
   const [reviewModalVisible, setReviewModalVisible] = useState<boolean>(false);
   const { shop } = detail;
+  const shopReviews = useShopReviews(shop?.id);
+  const reviewMutations = useReviewMutations();
+  const [editingReview, setEditingReview] = useState<ExperienceReviewItem | null>(null);
+  const [reportingReviewId, setReportingReviewId] = useState<string | null>(null);
 
   if (detail.loading) {
     return <LoadingView />;
@@ -102,6 +119,87 @@ export const ShopDetailScreen: React.FC = () => {
     }
   };
 
+  const handleUpdateReview = async (reviewId: string, payload: UpdateReviewPayload) => {
+    try {
+      await reviewMutations.updateReview(reviewId, payload);
+      setEditingReview(null);
+    } catch (error) {
+      Alert.alert("Lỗi", getApiErrorMessage(error, "Không thể lưu đánh giá."));
+      throw error;
+    }
+  };
+
+  const handleReportReview = async (reviewId: string, reason: string) => {
+    try {
+      const hidden = await reviewMutations.reportReview(reviewId, reason);
+      setReportingReviewId(null);
+      Alert.alert(
+        "Đã gửi báo cáo",
+        hidden
+          ? "Bài đánh giá đã tạm ẩn để Admin kiểm tra."
+          : "Cảm ơn bạn! Admin sẽ xem xét báo cáo này.",
+      );
+    } catch (error) {
+      Alert.alert("Lỗi", getApiErrorMessage(error, "Không thể gửi báo cáo."));
+      throw error;
+    }
+  };
+
+  const confirmDeleteReview = (review: ExperienceReviewItem) => {
+    Alert.alert("Xoá đánh giá?", "Điểm trải nghiệm của quán sẽ được tính lại.", [
+      { text: "Hủy", style: "cancel" },
+      {
+        text: "Xoá",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await reviewMutations.deleteReview(review.id);
+          } catch (error) {
+            Alert.alert("Lỗi", getApiErrorMessage(error, "Không thể xoá đánh giá."));
+          }
+        },
+      },
+    ]);
+  };
+
+  const renderReviewActions = (review: ExperienceReviewItem) => {
+    const isMine = Boolean(user && review.user?.id === user.id);
+    if (isMine) {
+      return (
+        <>
+          <ReviewActionButton
+            label="Sửa"
+            icon="create-outline"
+            onPress={() => setEditingReview(review)}
+          />
+          <ReviewActionButton
+            label="Xoá"
+            icon="trash-outline"
+            tone="danger"
+            onPress={() => confirmDeleteReview(review)}
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        <ReviewActionButton
+          label="Báo cáo"
+          icon="flag-outline"
+          onPress={() => setReportingReviewId(review.id)}
+        />
+        {user?.role === "ADMIN" ? (
+          <ReviewActionButton
+            label="Xoá"
+            icon="trash-outline"
+            tone="danger"
+            onPress={() => confirmDeleteReview(review)}
+          />
+        ) : null}
+      </>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <ShopDetailTopBar
@@ -158,7 +256,15 @@ export const ShopDetailScreen: React.FC = () => {
             </Markdown>
           </SectionCard>
 
-          <ShopReviewList reviews={shop.reviews || []} />
+          <ShopReviewList
+            reviews={shopReviews.reviews}
+            totalCount={shop.totalReviewsCount}
+            loading={shopReviews.loading}
+            hasMore={shopReviews.hasMore}
+            loadingMore={shopReviews.loadingMore}
+            onLoadMore={() => shopReviews.loadMore()}
+            renderActions={user ? renderReviewActions : undefined}
+          />
         </View>
       </ScrollView>
 
@@ -167,6 +273,18 @@ export const ShopDetailScreen: React.FC = () => {
         submitting={detail.submittingReview}
         onClose={() => setReviewModalVisible(false)}
         onSubmit={handleSubmitReview}
+      />
+      <EditReviewModal
+        review={editingReview}
+        submitting={reviewMutations.updating}
+        onClose={() => setEditingReview(null)}
+        onSubmit={handleUpdateReview}
+      />
+      <ReportReviewModal
+        reviewId={reportingReviewId}
+        submitting={reviewMutations.reporting}
+        onClose={() => setReportingReviewId(null)}
+        onSubmit={handleReportReview}
       />
     </SafeAreaView>
   );

@@ -41,13 +41,21 @@ export function useAdminModeration() {
     onSuccess: invalidateAfterDecision,
   });
 
+  // Từ chối hẳn (đơn kết thúc), khác với yêu cầu bổ sung bên dưới.
   const rejectMutation = useMutation({
     mutationFn: ({ requestId, reason }: { requestId: string; reason: string }) =>
       adminApi.rejectRequest(requestId, reason.trim()),
     onSuccess: invalidateAfterDecision,
   });
 
+  const revisionMutation = useMutation({
+    mutationFn: ({ requestId, reason }: { requestId: string; reason: string }) =>
+      adminApi.requestRevision(requestId, reason.trim()),
+    onSuccess: invalidateAfterDecision,
+  });
+
   const { mutateAsync: approve } = approveMutation;
+  const { mutateAsync: askRevision } = revisionMutation;
   const { mutateAsync: reject } = rejectMutation;
 
   const approveRequest = useCallback(
@@ -64,6 +72,17 @@ export function useAdminModeration() {
       return getApiMessage(body, "Đã gửi phản hồi yêu cầu chỉnh sửa cho Chủ quán.");
     },
     [reject]
+  );
+
+  const requestRevision = useCallback(
+    async (requestId: string, revisionReason: string): Promise<string> => {
+      const body = await askRevision({ requestId, reason: revisionReason });
+      return getApiMessage(
+        body,
+        "Đã gửi yêu cầu bổ sung. Chủ quán sẽ sửa và gửi lại phiếu này."
+      );
+    },
+    [askRevision]
   );
 
   const visibleRequests = useMemo(
@@ -85,5 +104,7 @@ export function useAdminModeration() {
     approveRequest,
     submittingReject: rejectMutation.isPending,
     rejectRequest,
+    submittingRevision: revisionMutation.isPending,
+    requestRevision,
   };
 }

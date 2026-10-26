@@ -14,6 +14,7 @@ import {
   ChatComposer,
   ConversationSelector,
   DirectMessageItem,
+  WaitingForOwnerHint,
 } from "../../components/chat";
 import {
   AppScreenHeader,
@@ -178,6 +179,12 @@ export const ChatScreen: React.FC = () => {
                   keyExtractor={(item) => item.id}
                   contentContainerStyle={[styles.listContent, { gap: 10 }]}
                   renderItem={({ item }) => <DirectMessageItem message={item} />}
+                  ListFooterComponent={
+                    !direct.sending &&
+                    direct.messages[direct.messages.length - 1]?.senderRole === "USER" ? (
+                      <WaitingForOwnerHint />
+                    ) : undefined
+                  }
                 />
               )}
 

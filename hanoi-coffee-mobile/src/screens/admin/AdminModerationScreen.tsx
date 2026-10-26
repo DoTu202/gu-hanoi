@@ -2,8 +2,10 @@ import React, { useCallback, useState } from "react";
 import { Alert, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { getApiErrorMessage } from "../../api/unwrap";
 import {
+  AdminDecisionMode,
   AdminRejectModal,
   AdminScoringModal,
+  AuditLogModal,
   ModerationQueueCard,
 } from "../../components/admin";
 import {
@@ -26,6 +28,7 @@ import {
 
 const STATUS_TABS: Array<{ value: ModerationStatus; label: string }> = [
   { value: "PENDING", label: "Chờ Duyệt" },
+  { value: "NEEDS_REVISION", label: "Bổ Sung" },
   { value: "APPROVED", label: "Đã Duyệt" },
   { value: "REJECTED", label: "Từ Chối" },
 ];
@@ -37,7 +40,9 @@ const TYPE_FILTER_OPTIONS: ChipOption<string>[] = [
   { value: "UPDATE_SHOP_INFO", label: "Cập nhật vận hành" },
 ];
 
-type ActiveModal = { kind: "approve" | "reject"; request: ModerationRequestItem } | null;
+type ActiveModal =
+  | { kind: "approve" | "reject" | "revision" | "history"; request: ModerationRequestItem }
+  | null;
 
 export const AdminModerationScreen: React.FC = () => {
   const { horizontalPadding, contentMaxWidth } = useResponsive();
@@ -62,7 +67,17 @@ export const AdminModerationScreen: React.FC = () => {
     (request: ModerationRequestItem) => setActiveModal({ kind: "reject", request }),
     []
   );
+  const handleOpenRevision = useCallback(
+    (request: ModerationRequestItem) => setActiveModal({ kind: "revision", request }),
+    []
+  );
+  const handleOpenHistory = useCallback(
+    (request: ModerationRequestItem) => setActiveModal({ kind: "history", request }),
+    []
+  );
   const closeModal = () => setActiveModal(null);
+  const decisionMode: AdminDecisionMode =
+    activeModal?.kind === "revision" ? "revision" : "reject";
 
   const handleConfirmApprove = async (
     requestId: string,
@@ -77,13 +92,22 @@ export const AdminModerationScreen: React.FC = () => {
     }
   };
 
-  const handleConfirmReject = async (requestId: string, reason: string) => {
+  const handleConfirmDecision = async (requestId: string, reason: string) => {
+    const isRevision = decisionMode === "revision";
     try {
-      const message = await moderation.rejectRequest(requestId, reason);
+      const message = isRevision
+        ? await moderation.requestRevision(requestId, reason)
+        : await moderation.rejectRequest(requestId, reason);
       closeModal();
-      Alert.alert("Đã từ chối hồ sơ", message);
+      Alert.alert(isRevision ? "Đã gửi yêu cầu bổ sung" : "Đã từ chối hồ sơ", message);
     } catch (error) {
-      Alert.alert("Lỗi", getApiErrorMessage(error, "Không thể từ chối phiếu này."));
+      Alert.alert(
+        "Lỗi",
+        getApiErrorMessage(
+          error,
+          isRevision ? "Không thể gửi yêu cầu bổ sung." : "Không thể từ chối phiếu này."
+        )
+      );
     }
   };
 
@@ -149,6 +173,8 @@ export const AdminModerationScreen: React.FC = () => {
                   onViewTargetShop={handleViewTargetShop}
                   onOpenApprove={handleOpenApprove}
                   onOpenReject={handleOpenReject}
+                  onOpenRevision={handleOpenRevision}
+                  onOpenHistory={handleOpenHistory}
                 />
               ))
             )}
@@ -164,11 +190,24 @@ export const AdminModerationScreen: React.FC = () => {
         onConfirmApprove={handleConfirmApprove}
       />
       <AdminRejectModal
-        visible={activeModal?.kind === "reject"}
-        request={activeModal?.kind === "reject" ? activeModal.request : null}
-        submitting={moderation.submittingReject}
+        visible={activeModal?.kind === "reject" || activeModal?.kind === "revision"}
+        mode={decisionMode}
+        request={
+          activeModal?.kind === "reject" || activeModal?.kind === "revision"
+            ? activeModal.request
+            : null
+        }
+        submitting={
+          decisionMode === "revision"
+            ? moderation.submittingRevision
+            : moderation.submittingReject
+        }
         onClose={closeModal}
-        onConfirmReject={handleConfirmReject}
+        onConfirm={handleConfirmDecision}
+      />
+      <AuditLogModal
+        request={activeModal?.kind === "history" ? activeModal.request : null}
+        onClose={closeModal}
       />
     </View>
   );
