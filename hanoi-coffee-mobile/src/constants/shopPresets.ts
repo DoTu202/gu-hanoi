@@ -15,6 +15,10 @@ export const HANOI_DISTRICT_PRESETS: DistrictPreset[] = [
   { district: "Cầu Giấy", lat: 21.0362, lng: 105.7906 },
   { district: "Long Biên", lat: 21.0445, lng: 105.8752 },
   { district: "Hà Đông", lat: 20.9714, lng: 105.7788 },
+  { district: "Thanh Xuân", lat: 20.9936, lng: 105.8114 },
+  { district: "Hoàng Mai", lat: 20.9745, lng: 105.8636 },
+  { district: "Bắc Từ Liêm", lat: 21.0717, lng: 105.7639 },
+  { district: "Nam Từ Liêm", lat: 21.0122, lng: 105.7656 },
 ];
 
 export const PRICE_PRESETS = [

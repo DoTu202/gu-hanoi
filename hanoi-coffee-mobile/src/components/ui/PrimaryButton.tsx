@@ -3,14 +3,16 @@ import {
   ActivityIndicator,
   StyleProp,
   StyleSheet,
-  Text,
   TouchableOpacity,
   ViewStyle,
 } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../theme/theme";
+import { COLORS, RADIUS, SPACING } from "../../theme/theme";
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
+
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 export interface PrimaryButtonProps {
   label: string;
@@ -18,11 +20,20 @@ export interface PrimaryButtonProps {
   loading?: boolean;
   disabled?: boolean;
   icon?: IoniconsName;
+  /** `primary`: cam đậm; `secondary`: cam nhạt; `ghost`: viền; `danger`: đỏ. */
+  variant?: ButtonVariant;
   style?: StyleProp<ViewStyle>;
 }
 
+const VARIANT_STYLE: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+  primary: { bg: COLORS.primary, fg: COLORS.onPrimary },
+  secondary: { bg: COLORS.brandSoft, fg: COLORS.primaryDark },
+  ghost: { bg: COLORS.card, fg: COLORS.textMain, border: COLORS.border },
+  danger: { bg: COLORS.danger, fg: COLORS.white },
+};
+
 /**
- * Nút hành động chính (submit form/modal). Hiện spinner và tự khóa khi `loading`.
+ * Nút hành động (submit form/modal). Hiện spinner và tự khóa khi `loading`.
  */
 export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
   label,
@@ -30,23 +41,33 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
   loading = false,
   disabled = false,
   icon,
+  variant = "primary",
   style,
 }) => {
   const isDisabled = disabled || loading;
+  const tone = VARIANT_STYLE[variant];
 
   return (
     <TouchableOpacity
-      style={[styles.button, isDisabled && styles.buttonDisabled, style]}
+      style={[
+        styles.button,
+        { backgroundColor: tone.bg },
+        tone.border ? { borderWidth: 1, borderColor: tone.border } : null,
+        isDisabled && styles.buttonDisabled,
+        style,
+      ]}
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.85}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
     >
       {loading ? (
-        <ActivityIndicator color={COLORS.white} />
+        <ActivityIndicator color={tone.fg} />
       ) : (
         <>
-          {icon ? <Ionicons name={icon} size={18} color={COLORS.white} /> : null}
-          <Text style={styles.label}>{label}</Text>
+          {icon ? <Ionicons name={icon} size={18} color={tone.fg} /> : null}
+          <Text style={[styles.label, { color: tone.fg }]}>{label}</Text>
         </>
       )}
     </TouchableOpacity>
@@ -55,21 +76,21 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    marginTop: 18,
-    backgroundColor: COLORS.primary,
-    borderRadius: 14,
-    paddingVertical: 14,
+    marginTop: SPACING.md,
+    minHeight: 48,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: SPACING.xs,
   },
   buttonDisabled: {
-    opacity: 0.7,
+    opacity: 0.5,
   },
   label: {
-    color: COLORS.white,
-    fontWeight: "800",
-    fontSize: 14,
+    fontWeight: "700",
+    fontSize: 15,
   },
 });

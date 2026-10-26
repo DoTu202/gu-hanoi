@@ -70,6 +70,9 @@ export interface NearbyShopItem {
   openTime: string;
   closeTime: string;
   isOpenNow: boolean;
+  /** Chỉ có giá trị khi chủ quán đang bật Tạm nghỉ (khi đó `isOpenNow` luôn false). */
+  temporarilyClosedUntil?: string | null;
+  temporaryClosureNote?: string | null;
   priceMin: number;
   priceMax: number;
   wifiPassword: string | null;
@@ -105,13 +108,24 @@ export interface NearbyShopsResponse {
   items: NearbyShopItem[];
 }
 
+export type MenuCategory = "SIGNATURE" | "COFFEE" | "MATCHA_TEA" | "PASTRY_BRUNCH" | "OTHER";
+
 export interface ShopMenuItem {
   id: string;
   name: string;
-  category: string;
-  price: number;
+  category: MenuCategory | string;
+  price: number | null;
   description?: string | null;
   isMustTry: boolean;
+  imageUrl?: string | null;
+}
+
+export interface MenuItemPayload {
+  name: string;
+  category: MenuCategory;
+  price?: number | null;
+  description?: string | null;
+  isMustTry?: boolean;
   imageUrl?: string | null;
 }
 
@@ -129,6 +143,9 @@ export interface ExperienceReviewItem {
   createdAt: string;
   /** Có giá trị khi tác giả đã sửa đánh giá. */
   updatedAt?: string | null;
+  /** Phản hồi công khai của chủ quán (mỗi đánh giá tối đa một phản hồi). */
+  ownerReply?: string | null;
+  ownerReplyAt?: string | null;
   shopId?: string;
   userId?: string;
   user?: {
@@ -208,6 +225,9 @@ export interface ShopDetailData {
   sourceReferenceUrl?: string | null;
   coverImageUrl?: string | null;
   galleryImages?: string[];
+  /** Hết hiệu lực khi đã qua thời điểm này; dùng `isTemporarilyClosed()` để kiểm tra. */
+  temporarilyClosedUntil?: string | null;
+  temporaryClosureNote?: string | null;
   menuItems: ShopMenuItem[];
   tags: {
     isPrimaryStyle: boolean;
@@ -315,6 +335,8 @@ export interface OwnedShopItem {
   ownerAnnouncementMarkdown?: string | null;
   coverImageUrl?: string | null;
   galleryImages?: string[];
+  temporarilyClosedUntil?: string | null;
+  temporaryClosureNote?: string | null;
   status: ShopStatus;
   ownerId?: string | null;
   menuItems?: ShopMenuItem[];
@@ -333,7 +355,13 @@ export interface OwnedShopItem {
   };
 }
 
+/** Phiếu cập nhật gửi Admin duyệt: đổi tên, địa chỉ, vị trí (và các trường vận hành cũ). */
 export interface UpdateShopInfoPayload {
+  name?: string;
+  addressLine?: string;
+  district?: string;
+  lat?: number;
+  lng?: number;
   openTime?: string;
   closeTime?: string;
   closedDays?: string[];
@@ -345,6 +373,27 @@ export interface UpdateShopInfoPayload {
   parkingInfo?: string;
   ownerAnnouncementMarkdown?: string;
   signatureDrinks?: string[];
+}
+
+/** Sửa trực tiếp (không cần duyệt). `null` để xoá trống các trường tuỳ chọn. */
+export interface OwnerQuickUpdatePayload {
+  openTime?: string;
+  closeTime?: string;
+  closedDays?: string[];
+  priceMin?: number;
+  priceMax?: number;
+  wifiPassword?: string | null;
+  parkingInfo?: string | null;
+  hasCarParking?: boolean;
+  isPetFriendly?: boolean;
+  ownerAnnouncementMarkdown?: string | null;
+  coverImageUrl?: string | null;
+  galleryImages?: string[];
+}
+
+export interface OwnerReviewsPage extends CursorPage<ExperienceReviewItem> {
+  /** Tổng số đánh giá đang hiển thị mà chủ quán chưa phản hồi. */
+  unrepliedCount: number;
 }
 
 export interface SubmitNewShopPayload {
@@ -385,6 +434,9 @@ export interface ModerationRequestItem {
     slug?: string;
     district?: string;
     addressLine?: string;
+    /** Toạ độ hiện tại (có trong hàng đợi Admin) để so với vị trí mới đề xuất. */
+    latitude?: number;
+    longitude?: number;
     status?: ShopStatus;
   } | null;
   requester?: {
@@ -509,7 +561,9 @@ export type NotificationType =
   | "MODERATION_NEW_REQUEST"
   | "MODERATION_DECISION"
   | "CHAT_MESSAGE"
-  | "REVIEW_HIDDEN";
+  | "REVIEW_HIDDEN"
+  | "REVIEW_OWNER_REPLY"
+  | "SHOP_TEMPORARILY_CLOSED";
 
 /** `data` chứa id để mở đúng màn hình (requestId, conversationId, shopId, shopSlug, reviewId…). */
 export interface NotificationItem {
@@ -529,13 +583,9 @@ export interface ShopInsights {
   shopName: string;
   range: InsightsRange;
   from: string;
-  totals: {
-    views: number;
-    detailReads: number;
-    directions: number;
-    shares: number;
-    newBookmarks: number;
-  };
+  totals: InsightsTotals;
+  /** Cùng chỉ số cho kỳ liền trước có cùng độ dài, để so sánh tăng/giảm. */
+  previousTotals: InsightsTotals;
   activeBookmarks: number;
   /** Đủ N ngày theo giờ Hà Nội (YYYY-MM-DD), cũ nhất trước; ngày trống = 0. */
   daily: Array<{ date: string; views: number; detailReads: number; directions: number }>;
@@ -544,7 +594,20 @@ export interface ShopInsights {
     avgDrink: number | null;
     avgService: number | null;
     avgSpace: number | null;
+    previousCount: number;
+    /** Mọi đánh giá đang hiển thị chưa được phản hồi (không giới hạn theo kỳ). */
+    unrepliedCount: number;
   };
   chats: { newConversations: number; customerMessages: number };
   score: { overallExperienceScore: number; totalReviewsCount: number };
+  /** Hạng theo điểm tổng trong các quán đang hiển thị cùng quận; null nếu quán chưa hiển thị. */
+  districtRank: { district: string; rank: number; total: number } | null;
+}
+
+export interface InsightsTotals {
+  views: number;
+  detailReads: number;
+  directions: number;
+  shares: number;
+  newBookmarks: number;
 }

@@ -36,6 +36,9 @@ export const queryKeys = {
     requests: ["merchant", "requests"] as const,
     insights: (shopId: string, range: string) =>
       ["merchant", "insights", shopId, range] as const,
+    reviewsAll: ["merchant", "reviews"] as const,
+    reviews: (shopId: string, unreplied: boolean) =>
+      ["merchant", "reviews", shopId, unreplied] as const,
   },
   admin: {
     all: ["admin"] as const,

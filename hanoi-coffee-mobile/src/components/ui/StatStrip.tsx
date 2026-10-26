@@ -1,5 +1,6 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import { COLORS } from "../../theme/theme";
 
 export interface StatStripItem {
@@ -50,7 +51,7 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   label: {

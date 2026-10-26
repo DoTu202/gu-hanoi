@@ -5,10 +5,10 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 
@@ -87,7 +87,7 @@ export const BottomSheetModal: React.FC<BottomSheetModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(35, 24, 16, 0.58)",
+    backgroundColor: COLORS.overlay,
     justifyContent: "flex-end",
   },
   card: {
@@ -115,14 +115,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   kicker: {
-    fontSize: 10,
-    fontWeight: "800",
+    fontSize: 12,
+    fontWeight: "600",
     color: COLORS.accent,
-    letterSpacing: 0.8,
   },
   title: {
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   closeBtn: {

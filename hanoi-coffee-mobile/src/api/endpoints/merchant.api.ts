@@ -1,10 +1,15 @@
 import { apiClient } from "../client";
 import { ApiMessageBody, unwrapList } from "../unwrap";
 import {
+  ExperienceReviewItem,
   InsightsRange,
+  MenuItemPayload,
   ShopInsights,
   ModerationRequestItem,
   OwnedShopItem,
+  OwnerQuickUpdatePayload,
+  OwnerReviewsPage,
+  ShopMenuItem,
   SubmitNewShopPayload,
   UpdateShopInfoPayload,
 } from "../../types/api.types";
@@ -75,6 +80,76 @@ export const merchantApi = {
     const res = await apiClient.post(`/merchant/shops/${shopId}/claim`, {
       proofNote,
     });
+    return res.data;
+  },
+
+  /** Sửa trực tiếp giờ, giá, Wi-Fi, gửi xe, thông báo, ảnh: áp dụng ngay, không cần duyệt. */
+  async quickUpdateShop(shopId: string, payload: OwnerQuickUpdatePayload): Promise<OwnedShopItem> {
+    const res = await apiClient.patch<OwnedShopItem>(`/merchant/shops/${shopId}`, payload);
+    return res.data;
+  },
+
+  async createMenuItem(shopId: string, payload: MenuItemPayload): Promise<ShopMenuItem> {
+    const res = await apiClient.post<ShopMenuItem>(`/merchant/shops/${shopId}/menu-items`, payload);
+    return res.data;
+  },
+
+  async updateMenuItem(
+    shopId: string,
+    itemId: string,
+    payload: Partial<MenuItemPayload>
+  ): Promise<ShopMenuItem> {
+    const res = await apiClient.patch<ShopMenuItem>(
+      `/merchant/shops/${shopId}/menu-items/${itemId}`,
+      payload
+    );
+    return res.data;
+  },
+
+  async deleteMenuItem(shopId: string, itemId: string): Promise<void> {
+    await apiClient.delete(`/merchant/shops/${shopId}/menu-items/${itemId}`);
+  },
+
+  /** Tạm nghỉ đến `until` (ISO). Quán vẫn hiện trên bản đồ nhưng luôn tính là đang đóng. */
+  async setTemporaryClosure(
+    shopId: string,
+    until: string,
+    note?: string
+  ): Promise<OwnedShopItem> {
+    const res = await apiClient.put<OwnedShopItem>(`/merchant/shops/${shopId}/temporary-closure`, {
+      until,
+      ...(note ? { note } : {}),
+    });
+    return res.data;
+  },
+
+  async clearTemporaryClosure(shopId: string): Promise<OwnedShopItem> {
+    const res = await apiClient.delete<OwnedShopItem>(`/merchant/shops/${shopId}/temporary-closure`);
+    return res.data;
+  },
+
+  async getShopReviews(
+    shopId: string,
+    params: { unreplied?: boolean; cursor?: string; limit?: number },
+    signal?: AbortSignal
+  ): Promise<OwnerReviewsPage> {
+    const res = await apiClient.get<OwnerReviewsPage>(`/merchant/shops/${shopId}/reviews`, {
+      params,
+      signal,
+    });
+    return res.data;
+  },
+
+  /** Gửi hoặc sửa phản hồi công khai cho một đánh giá. */
+  async replyToReview(reviewId: string, content: string): Promise<ExperienceReviewItem> {
+    const res = await apiClient.put<ExperienceReviewItem>(`/merchant/reviews/${reviewId}/reply`, {
+      content,
+    });
+    return res.data;
+  },
+
+  async deleteReviewReply(reviewId: string): Promise<ExperienceReviewItem> {
+    const res = await apiClient.delete<ExperienceReviewItem>(`/merchant/reviews/${reviewId}/reply`);
     return res.data;
   },
 };

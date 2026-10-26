@@ -1,6 +1,6 @@
 import { apiClient } from "../client";
 
-export type UploadPurpose = "avatar" | "shop-cover" | "shop-gallery" | "review-photo" | "proof";
+export type UploadPurpose = "avatar" | "shop-cover" | "shop-gallery" | "menu-item" | "review-photo" | "proof";
 
 interface UploadSignature {
   uploadUrl: string;

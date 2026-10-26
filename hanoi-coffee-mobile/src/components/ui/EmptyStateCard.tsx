@@ -1,5 +1,6 @@
 import React, { ComponentProps } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 
@@ -23,7 +24,7 @@ export const EmptyStateCard: React.FC<EmptyStateCardProps> = React.memo(
     iconName = "sparkles-outline",
     materialIconName,
     iconColor = COLORS.accent,
-    iconBgColor = "#FDF3EE",
+    iconBgColor = COLORS.brandSoft,
     title,
     description,
     steps,
@@ -95,7 +96,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
     textAlign: "center",
     marginBottom: 6,
@@ -131,7 +132,7 @@ const styles = StyleSheet.create({
   },
   stepNumText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.white,
   },
   stepText: {
@@ -153,7 +154,7 @@ const styles = StyleSheet.create({
   },
   actionBtnText: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 14,
   },
 });

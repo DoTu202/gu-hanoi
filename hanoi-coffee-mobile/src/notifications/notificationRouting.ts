@@ -43,6 +43,16 @@ export function openNotificationTarget(
     case "REVIEW_HIDDEN":
       if (role === "USER") navigationRef.navigate("MyReviews");
       return;
+    case "REVIEW_OWNER_REPLY":
+    case "SHOP_TEMPORARILY_CLOSED": {
+      const slug = str("slug");
+      if (slug) {
+        navigationRef.navigate("ShopDetail", { slug, shopId: str("shopId") });
+      } else {
+        navigationRef.navigate("NotificationCenter");
+      }
+      return;
+    }
     default:
       navigationRef.navigate("NotificationCenter");
   }

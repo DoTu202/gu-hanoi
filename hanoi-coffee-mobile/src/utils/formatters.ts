@@ -82,3 +82,22 @@ export function formatShortDate(iso?: string | null): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}/${d.getFullYear()}`;
 }
+
+/** Quán đang trong thời gian Tạm nghỉ do chủ quán đặt (mốc `until` còn ở tương lai). */
+export function isTemporarilyClosed(until?: string | null, now: number = Date.now()): boolean {
+  if (!until) return false;
+  const t = new Date(until).getTime();
+  return !Number.isNaN(t) && t > now;
+}
+
+/** "14:30 28/10" theo giờ máy; dùng cho mốc mở lại sau Tạm nghỉ. */
+export function formatHourAndDay(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${hh}:${min} ${dd}/${mm}`;
+}

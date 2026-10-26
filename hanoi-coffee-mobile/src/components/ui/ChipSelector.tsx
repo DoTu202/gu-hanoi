@@ -1,5 +1,6 @@
 import React, { ComponentProps } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 
@@ -40,7 +41,7 @@ export function ChipSelector<T extends string>({
     const iconColor = active
       ? isPrimary
         ? COLORS.white
-        : COLORS.accent
+        : COLORS.primaryDark
       : isPrimary
         ? COLORS.primary
         : COLORS.textMuted;
@@ -98,7 +99,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -107,13 +108,13 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   chipActiveAccent: {
-    backgroundColor: "#FDF3EE",
-    borderColor: COLORS.accent,
+    backgroundColor: COLORS.brandSoft,
+    borderColor: COLORS.brand,
   },
   chipText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.textMuted,
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: COLORS.textMain,
   },
   chipTextPrimary: {
     color: COLORS.primary,
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   chipTextActiveAccent: {
-    color: COLORS.accent,
-    fontWeight: "800",
+    color: COLORS.primaryDark,
+    fontWeight: "700",
   },
 });

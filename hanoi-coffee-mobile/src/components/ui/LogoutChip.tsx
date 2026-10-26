@@ -1,8 +1,10 @@
 import React from "react";
-import { Alert, Platform, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { Alert, Platform, StyleSheet, TouchableOpacity } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { useResponsive } from "../../hooks/useResponsive";
+import { COLORS } from "../../theme/theme";
 
 export interface LogoutChipProps {
   label?: string;
@@ -34,7 +36,7 @@ export const LogoutChip: React.FC<LogoutChipProps> = ({ label = "Đăng xuất",
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Ionicons name="log-out-outline" size={15} color="#FCA5A5" />
+      <Ionicons name="log-out-outline" size={15} color={COLORS.danger} />
       {isSmallPhone ? null : (
         <Text style={styles.text} numberOfLines={1}>
           {label}
@@ -49,9 +51,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(239, 68, 68, 0.2)",
-    borderWidth: 1,
-    borderColor: "rgba(239, 68, 68, 0.35)",
+    backgroundColor: COLORS.dangerSoft,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 12,
-    fontWeight: "800",
-    color: "#FCA5A5",
+    fontWeight: "600",
+    color: COLORS.danger,
   },
 });

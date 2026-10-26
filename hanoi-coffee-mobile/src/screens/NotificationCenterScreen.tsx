@@ -4,10 +4,10 @@ import {
   FlatList,
   RefreshControl,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../components/ui/Text";
 import { useNavigation } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { AppScreenHeader, EmptyStateCard, LoadingView } from "../components/ui";
@@ -25,6 +25,8 @@ const TYPE_ICON: Record<NotificationType, IoniconsName> = {
   MODERATION_DECISION: "shield-checkmark-outline",
   CHAT_MESSAGE: "chatbubble-ellipses-outline",
   REVIEW_HIDDEN: "eye-off-outline",
+  REVIEW_OWNER_REPLY: "return-down-forward-outline",
+  SHOP_TEMPORARILY_CLOSED: "pause-circle-outline",
 };
 
 function timeAgo(iso: string): string {
@@ -57,7 +59,7 @@ export const NotificationCenterScreen: React.FC = () => {
           onPress={() => inbox.markRead(undefined)}
           disabled={inbox.markingAll}
         >
-          <Ionicons name="checkmark-done" size={14} color={COLORS.white} />
+          <Ionicons name="checkmark-done" size={14} color={COLORS.accent} />
           <Text style={styles.headerChipText}>Đọc hết</Text>
         </TouchableOpacity>
       ) : null}
@@ -66,14 +68,14 @@ export const NotificationCenterScreen: React.FC = () => {
         onPress={() => navigation.goBack()}
         accessibilityLabel="Đóng"
       >
-        <Ionicons name="close" size={20} color={COLORS.white} />
+        <Ionicons name="close" size={20} color={COLORS.textMain} />
       </TouchableOpacity>
     </View>
   );
 
   return (
     <View style={styles.safeArea}>
-      <AppScreenHeader kicker="THÔNG BÁO" title="Hộp Thư Của Bạn" rightSlot={headerActions} />
+      <AppScreenHeader kicker="Thông báo" title="Hộp thư của bạn" rightSlot={headerActions} />
 
       {inbox.loading ? (
         <LoadingView />
@@ -147,14 +149,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  headerChipText: { color: COLORS.white, fontSize: 12, fontWeight: "800" },
+  headerChipText: { color: COLORS.textMain, fontSize: 12, fontWeight: "600" },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -168,7 +174,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  itemUnread: { backgroundColor: "#FDF3EE", borderColor: "#F4D7C8" },
+  itemUnread: { backgroundColor: COLORS.brandSoft, borderColor: COLORS.brandSoft },
   iconCircle: {
     width: 38,
     height: 38,
@@ -177,7 +183,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 13.5, fontWeight: "800", color: COLORS.textMain },
+  title: { fontSize: 13.5, fontWeight: "700", color: COLORS.textMain },
   body: { fontSize: 12.5, color: COLORS.textMain, lineHeight: 17 },
   time: { fontSize: 11, color: COLORS.textMuted },
   unreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: COLORS.accent },

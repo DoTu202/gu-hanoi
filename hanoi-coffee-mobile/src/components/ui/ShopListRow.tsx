@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { getShopCoverImage } from "../../theme/shopImages";
@@ -48,7 +49,7 @@ export const ShopListRow: React.FC<ShopListRowProps> = React.memo(
             {hasScore ? (
               <View style={styles.scoreInline}>
                 <Text style={styles.scoreText}>{shop.score}</Text>
-                <Ionicons name="star" size={11} color="#B45309" />
+                <Ionicons name="star" size={11} color={COLORS.warning} />
               </View>
             ) : null}
           </View>
@@ -102,9 +103,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.subtle,
   },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { fontWeight: "800", color: COLORS.textMain, flexShrink: 1 },
+  name: { fontWeight: "700", color: COLORS.textMain, flexShrink: 1 },
   scoreInline: { flexDirection: "row", alignItems: "center", gap: 2 },
-  scoreText: { fontSize: 12, fontWeight: "800", color: "#B45309" },
+  scoreText: { fontSize: 12, fontWeight: "700", color: COLORS.warning },
   addrRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 },
   addr: { fontSize: 12, color: COLORS.textMuted, flex: 1 },
   summary: { fontSize: 12, color: COLORS.textMain, marginTop: 4 },
