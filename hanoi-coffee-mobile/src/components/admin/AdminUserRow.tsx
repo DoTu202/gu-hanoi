@@ -1,14 +1,15 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 import { AdminUserItem, UserRole } from "../../types/api.types";
 import { formatShortDate } from "../../utils/formatters";
 
 export const ROLE_META: Record<UserRole, { label: string; color: string; bg: string }> = {
-  USER: { label: "Khách hàng", color: "#0369A1", bg: "#E0F2FE" },
-  SHOP_OWNER: { label: "Chủ quán", color: "#B45309", bg: "#FEF3C7" },
-  ADMIN: { label: "Admin", color: "#7C3AED", bg: "#EDE9FE" },
+  USER: { label: "Khách hàng", color: COLORS.info, bg: COLORS.infoSoft },
+  SHOP_OWNER: { label: "Chủ quán", color: COLORS.warning, bg: COLORS.warningSoft },
+  ADMIN: { label: "Admin", color: COLORS.info, bg: COLORS.infoSoft },
 };
 
 export interface AdminUserRowProps {
@@ -52,7 +53,7 @@ export const AdminUserRow: React.FC<AdminUserRowProps> = React.memo(
         </View>
 
         <Text style={styles.meta}>
-          <Text style={{ color: statusColor, fontWeight: "800" }}>{statusLabel}</Text>
+          <Text style={{ color: statusColor, fontWeight: "700" }}>{statusLabel}</Text>
           {` • Tham gia ${formatShortDate(user.createdAt)} • ${user._count.reviews} đánh giá`}
           {user._count.ownedShops > 0 ? ` • ${user._count.ownedShops} quán` : ""}
         </Text>
@@ -106,10 +107,10 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   topRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  name: { fontSize: 14.5, fontWeight: "800", color: COLORS.textMain },
+  name: { fontSize: 14.5, fontWeight: "700", color: COLORS.textMain },
   email: { fontSize: 12, color: COLORS.textMuted },
   roleBadge: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
-  roleText: { fontSize: 11, fontWeight: "800" },
+  roleText: { fontSize: 11, fontWeight: "700" },
   meta: { fontSize: 11.5, color: COLORS.textMuted, lineHeight: 16 },
   actionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   actionBtn: {
@@ -123,5 +124,5 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     backgroundColor: COLORS.background,
   },
-  actionText: { fontSize: 12, fontWeight: "800" },
+  actionText: { fontSize: 12, fontWeight: "700" },
 });

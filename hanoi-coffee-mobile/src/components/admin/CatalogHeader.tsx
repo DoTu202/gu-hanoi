@@ -1,5 +1,6 @@
 import React from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,7 +20,7 @@ export interface CatalogHeaderProps {
   onPressCreate: () => void;
 }
 
-/** Header tối của Danh mục Admin: tiêu đề, nút Tạo trực tiếp, dải KPI lọc trạng thái và ô tìm kiếm. */
+/** Header Danh mục Admin: tiêu đề, nút Tạo quán, dải KPI lọc trạng thái và ô tìm kiếm. */
 export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
   totalCount,
   publishedCount,
@@ -40,9 +41,9 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
     label: string;
     color: string;
   }> = [
-    { filter: "ALL", value: totalCount, label: "Tổng số quán", color: COLORS.white },
-    { filter: "PUBLISHED", value: publishedCount, label: "Đang hiển thị", color: "#6EE7B7" },
-    { filter: "TEMPORARILY_CLOSED", value: closedCount, label: "Tạm đóng", color: "#FDE68A" },
+    { filter: "ALL", value: totalCount, label: "Tổng số quán", color: COLORS.textMain },
+    { filter: "PUBLISHED", value: publishedCount, label: "Đang hiển thị", color: COLORS.success },
+    { filter: "TEMPORARILY_CLOSED", value: closedCount, label: "Đang ẩn", color: COLORS.warning },
   ];
 
   return (
@@ -52,17 +53,17 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
         { paddingTop: insets.top + 10, paddingHorizontal: horizontalPadding },
       ]}
     >
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.headerTop}>
         <View style={styles.titleCol}>
           <Text style={[styles.kicker, { fontSize: rf(10.5) }]} numberOfLines={1}>
-            POSTGIS MASTER CATALOG
+            Quản trị
           </Text>
           <Text
             style={[styles.title, { fontSize: rf(20), lineHeight: rf(25) }]}
             numberOfLines={2}
           >
-            Quản Trị {totalCount || 95} Quán Hà Nội
+            Danh mục {totalCount} quán
           </Text>
         </View>
         <TouchableOpacity
@@ -70,8 +71,8 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
           onPress={onPressCreate}
           activeOpacity={0.85}
         >
-          <Ionicons name="add-circle" size={16} color={COLORS.textMain} />
-          <Text style={styles.directCreateBtnText}>Tạo Trực Tiếp</Text>
+          <Ionicons name="add-circle" size={16} color={COLORS.onPrimary} />
+          <Text style={styles.directCreateBtnText}>Tạo quán</Text>
         </TouchableOpacity>
       </View>
 
@@ -94,7 +95,7 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
           </TouchableOpacity>
         ))}
         <View style={styles.kpiPill}>
-          <Text style={[styles.kpiPillVal, { color: "#FDBA74" }]}>{verifiedOwnersCount}</Text>
+          <Text style={[styles.kpiPillVal, { color: COLORS.accent }]}>{verifiedOwnersCount}</Text>
           <Text
             style={styles.kpiPillLbl}
             numberOfLines={1}
@@ -107,17 +108,17 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
       </View>
 
       <View style={styles.searchBar}>
-        <Ionicons name="search" size={16} color="#D8C8B8" />
+        <Ionicons name="search" size={16} color={COLORS.textMuted} />
         <TextInput
           style={styles.searchInput}
           value={searchQuery}
           onChangeText={onSearchQueryChange}
           placeholder="Tìm theo tên quán, đường phố hoặc quận..."
-          placeholderTextColor="#B09E8C"
+          placeholderTextColor={COLORS.textMuted}
         />
         {searchQuery.length > 0 ? (
           <TouchableOpacity onPress={() => onSearchQueryChange("")}>
-            <Ionicons name="close-circle" size={16} color="#D8C8B8" />
+            <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -127,10 +128,8 @@ export const CatalogHeader: React.FC<CatalogHeaderProps> = ({
 
 const styles = StyleSheet.create({
   header: {
-    backgroundColor: COLORS.textMain,
-    paddingBottom: 14,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    backgroundColor: COLORS.background,
+    paddingBottom: 12,
   },
   headerTop: {
     flexDirection: "row",
@@ -143,15 +142,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   kicker: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#FDE68A",
-    letterSpacing: 0.9,
+    fontWeight: "600",
+    color: COLORS.accent,
   },
   title: {
-    fontWeight: "800",
-    color: COLORS.white,
-    marginTop: 3,
+    fontWeight: "700",
+    color: COLORS.textMain,
+    marginTop: 2,
     letterSpacing: -0.2,
   },
   directCreateBtn: {
@@ -159,15 +156,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FDE68A",
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: 999,
   },
   directCreateBtnText: {
     fontSize: 12,
-    fontWeight: "800",
-    color: COLORS.textMain,
+    fontWeight: "700",
+    color: COLORS.onPrimary,
   },
   kpiRow: {
     flexDirection: "row",
@@ -177,34 +174,36 @@ const styles = StyleSheet.create({
   kpiPill: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: COLORS.card,
     borderRadius: 12,
     paddingVertical: 9,
     paddingHorizontal: 4,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
+    borderColor: COLORS.border,
   },
   kpiPillActive: {
-    borderColor: "#FDE68A",
-    backgroundColor: "rgba(253, 230, 138, 0.14)",
+    borderColor: COLORS.brand,
+    backgroundColor: COLORS.brandSoft,
   },
   kpiPillVal: {
     fontSize: 16,
-    fontWeight: "800",
-    color: COLORS.white,
+    fontWeight: "700",
+    color: COLORS.textMain,
   },
   kpiPillLbl: {
     fontSize: 10.5,
-    color: "#D8C8B8",
+    color: COLORS.textMuted,
     marginTop: 1,
     fontWeight: "600",
   },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.1)",
+    backgroundColor: COLORS.card,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     paddingHorizontal: 12,
   },
   searchInput: {
@@ -212,6 +211,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginLeft: 8,
     fontSize: 13,
-    color: COLORS.white,
+    color: COLORS.textMain,
   },
 });

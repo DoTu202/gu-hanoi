@@ -1,13 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { COLORS } from "../../theme/theme";
+import React, { useState } from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
+import { COLORS, RADIUS, SHADOW, SPACING } from "../../theme/theme";
 import {
   ModerationRequestItem,
   ModerationRequestType,
 } from "../../types/api.types";
 import { formatShortPriceRange } from "../../utils/formatters";
 import { StatusBadge } from "../ui/StatusBadge";
+import { LocationCompareMap } from "../map/LocationCompareMap";
 
 interface ModerationQueueCardProps {
   request: ModerationRequestItem;
@@ -24,31 +26,31 @@ export function getModerationRequestMeta(type: ModerationRequestType) {
   switch (type) {
     case "NEW_SHOP_SUBMISSION":
       return {
-        labelVi: "Đề Xuất Quán Mới",
+        labelVi: "Đề xuất quán mới",
         icon: "storefront-outline" as const,
-        bg: "#FDF3EE",
+        bg: COLORS.brandSoft,
         color: COLORS.accent,
       };
     case "CLAIM_EXISTING_SHOP":
       return {
-        labelVi: "Claim Quyền Sở Hữu",
+        labelVi: "Nhận quán",
         icon: "key-outline" as const,
-        bg: "#FEF3C7",
-        color: "#B45309",
+        bg: COLORS.warningSoft,
+        color: COLORS.warning,
       };
     default:
       return {
-        labelVi: "Cập Nhật Vận Hành",
+        labelVi: "Đổi thông tin quán",
         icon: "options-outline" as const,
-        bg: "#E0F2FE",
-        color: "#0369A1",
+        bg: COLORS.infoSoft,
+        color: COLORS.info,
       };
   }
 }
 
 /**
- * Domain Component (Memoized): Thẻ hiển thị 1 hồ sơ trong hàng đợi kiểm duyệt của Admin (@bemycoffee.hn).
- * Trực quan hóa dữ liệu payload thành các Chip có icon thay vì hiển thị JSON thô.
+ * Thẻ một đơn trong hàng đợi kiểm duyệt của Admin: loại đơn, quán, người gửi, nội dung đề xuất
+ * (gập được) và hàng nút Từ chối / Bổ sung / Duyệt khi đơn đang chờ.
  */
 export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
   React.memo(
@@ -61,6 +63,7 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
       onOpenHistory,
     }) => {
       const meta = getModerationRequestMeta(request.requestType);
+      const [showDetails, setShowDetails] = useState<boolean>(request.status === "PENDING");
       const payload = request.submittedPayload || {};
       const displayShopTitle =
         request.targetShop?.name || payload.name || "Quán cà phê đề xuất";
@@ -101,28 +104,75 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
             </View>
           </View>
 
-          {/* THÔNG TIN CHỦ QUÁN GỬI PHIẾU */}
+          {/* NGƯỜI GỬI */}
           <View style={styles.requesterStrip}>
             <View style={styles.requesterAvatar}>
-              <Ionicons name="person" size={14} color={COLORS.primary} />
+              <Ionicons name="person" size={14} color={COLORS.accent} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.requesterName}>
-                {request.requester?.fullName || "Chủ quán đối tác"} (
-                {request.requester?.businessName || "Merchant"})
+              <Text style={styles.requesterName} numberOfLines={1}>
+                {request.requester?.fullName || "Chủ quán"}
+                {request.requester?.businessName ? ` · ${request.requester.businessName}` : ""}
               </Text>
-              <Text style={styles.requesterEmail}>
-                {request.requester?.email || "owner@hanoicoffee.vn"} •{" "}
-                {new Date(request.createdAt).toLocaleDateString("vi-VN")}
+              <Text style={styles.requesterEmail} numberOfLines={1}>
+                {[request.requester?.email, new Date(request.createdAt).toLocaleDateString("vi-VN")]
+                  .filter(Boolean)
+                  .join(" · ")}
               </Text>
             </View>
           </View>
 
-          {/* HỘP TRỰC QUAN HÓA PAYLOAD (VISUAL DIFF / SPEC PREVIEW) */}
+          {/* NỘI DUNG ĐỀ XUẤT: mở sẵn khi đơn đang chờ, gập lại khi đã xử lý */}
+          <TouchableOpacity
+            style={styles.detailsToggle}
+            onPress={() => setShowDetails((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDetails }}
+          >
+            <Text style={styles.payloadBoxTitle}>Nội dung đề xuất</Text>
+            <Ionicons
+              name={showDetails ? "chevron-up" : "chevron-down"}
+              size={16}
+              color={COLORS.textMuted}
+            />
+          </TouchableOpacity>
+          {showDetails ? (
           <View style={styles.payloadBox}>
-            <Text style={styles.payloadBoxTitle}>
-              CHI TIẾT DỮ LIỆU ĐỀ XUẤT CẬP NHẬT:
-            </Text>
+
+            {request.requestType === "UPDATE_SHOP_INFO" &&
+            (payload.name || payload.addressLine || payload.district) ? (
+              <View style={styles.identityBox}>
+                {payload.name ? (
+                  <Text style={styles.payloadDetailLine}>
+                    • Tên: {request.targetShop?.name} →{" "}
+                    <Text style={styles.identityNew}>{payload.name}</Text>
+                  </Text>
+                ) : null}
+                {payload.addressLine || payload.district ? (
+                  <Text style={styles.payloadDetailLine}>
+                    • Địa chỉ mới:{" "}
+                    <Text style={styles.identityNew}>
+                      {[payload.addressLine, payload.district && `Quận ${payload.district}`]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </Text>
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            {request.requestType === "UPDATE_SHOP_INFO" &&
+            payload.lat !== undefined &&
+            request.targetShop?.latitude !== undefined &&
+            request.targetShop?.longitude !== undefined ? (
+              <LocationCompareMap
+                current={{
+                  lat: request.targetShop.latitude,
+                  lng: request.targetShop.longitude,
+                }}
+                proposed={{ lat: Number(payload.lat), lng: Number(payload.lng) }}
+              />
+            ) : null}
 
             <View style={styles.specChipsWrap}>
               {payload.openTime ? (
@@ -169,7 +219,7 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                     name="car-outline"
                     size={12}
                     color={
-                      payload.hasCarParking ? "#1E7A4C" : COLORS.textMuted
+                      payload.hasCarParking ? COLORS.success : COLORS.textMuted
                     }
                   />
                   <Text style={styles.specChipText}>
@@ -215,32 +265,25 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
               </Text>
             ) : null}
           </View>
-
-          {/* NÚT XEM QUÁN GỐC NẾU CÓ TARGET SHOP */}
-          {request.targetShop?.id ? (
-            <TouchableOpacity
-              style={styles.previewShopLink}
-              onPress={() =>
-                onViewTargetShop(
-                  request.targetShop!.id,
-                  request.targetShop?.slug
-                )
-              }
-            >
-              <Ionicons name="open-outline" size={14} color={COLORS.primary} />
-              <Text style={styles.previewShopLinkText}>
-                Mở xem trang quán hiện tại trên ứng dụng
-              </Text>
-            </TouchableOpacity>
           ) : null}
 
-          <TouchableOpacity
-            style={styles.previewShopLink}
-            onPress={() => onOpenHistory(request)}
-          >
-            <Ionicons name="time-outline" size={14} color={COLORS.primary} />
-            <Text style={styles.previewShopLinkText}>Xem lịch sử xử lý phiếu</Text>
-          </TouchableOpacity>
+          <View style={styles.linkRow}>
+            {request.targetShop?.id ? (
+              <TouchableOpacity
+                style={styles.previewShopLink}
+                onPress={() =>
+                  onViewTargetShop(request.targetShop!.id, request.targetShop?.slug)
+                }
+              >
+                <Ionicons name="open-outline" size={14} color={COLORS.accent} />
+                <Text style={styles.previewShopLinkText}>Trang quán hiện tại</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity style={styles.previewShopLink} onPress={() => onOpenHistory(request)}>
+              <Ionicons name="time-outline" size={14} color={COLORS.accent} />
+              <Text style={styles.previewShopLinkText}>Lịch sử xử lý</Text>
+            </TouchableOpacity>
+          </View>
 
           {/* DẢI NÚT HÀNH ĐỘNG (CHỈ HIỆN KHI PENDING): từ chối hẳn / yêu cầu bổ sung / duyệt */}
           {request.status === "PENDING" ? (
@@ -253,9 +296,9 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                 <Ionicons
                   name="close-circle-outline"
                   size={16}
-                  color="#B91C1C"
+                  color={COLORS.danger}
                 />
-                <Text style={styles.rejectBtnText}>Từ Chối</Text>
+                <Text style={styles.rejectBtnText}>Từ chối</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -263,8 +306,8 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                 onPress={() => onOpenRevision(request)}
                 activeOpacity={0.85}
               >
-                <Ionicons name="create-outline" size={16} color="#4338CA" />
-                <Text style={styles.revisionBtnText}>Cần Bổ Sung</Text>
+                <Ionicons name="create-outline" size={16} color={COLORS.info} />
+                <Text style={styles.revisionBtnText}>Bổ sung</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -278,9 +321,7 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                   color={COLORS.white}
                 />
                 <Text style={styles.approveBtnText}>
-                  {request.requestType === "NEW_SHOP_SUBMISSION"
-                    ? "Chấm Điểm & Xuất Bản"
-                    : "Phê Duyệt Ngay"}
+                  {request.requestType === "NEW_SHOP_SUBMISSION" ? "Chấm điểm & đăng" : "Duyệt"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -293,21 +334,19 @@ export const ModerationQueueCard: React.FC<ModerationQueueCardProps> =
                     : "information-circle"
                 }
                 size={16}
-                color={request.status === "APPROVED" ? "#1E7A4C" : "#B91C1C"}
+                color={request.status === "APPROVED" ? COLORS.success : COLORS.danger}
               />
               <Text
                 style={[
                   styles.reviewedNoticeText,
                   {
                     color:
-                      request.status === "APPROVED" ? "#1E7A4C" : "#B91C1C",
+                      request.status === "APPROVED" ? COLORS.success : COLORS.danger,
                   },
                 ]}
               >
                 {request.status === "APPROVED"
-                  ? `Đã phê duyệt xuất bản • ${
-                      request.adminQualityNotes || "Đạt chuẩn @bemycoffee.hn"
-                    }`
+                  ? `Đã duyệt${request.adminQualityNotes ? ` · ${request.adminQualityNotes}` : ""}`
                   : request.status === "NEEDS_REVISION"
                     ? `Đang chờ chủ quán bổ sung: ${request.rejectionOrRevisionReason || ""}`
                     : request.status === "CANCELLED"
@@ -327,12 +366,10 @@ ModerationQueueCard.displayName = "ModerationQueueCard";
 
 const styles = StyleSheet.create({
   reqCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 18,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: 13,
+    backgroundColor: COLORS.card,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    ...SHADOW.card,
   },
   reqTopRow: {
     flexDirection: "row",
@@ -350,7 +387,7 @@ const styles = StyleSheet.create({
   },
   typeBadgeText: {
     fontSize: 11.5,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   statusAndDateRow: {
     flexDirection: "row",
@@ -362,7 +399,7 @@ const styles = StyleSheet.create({
   },
   shopTitle: {
     fontSize: 16.5,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   addressRow: {
@@ -380,7 +417,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     padding: 9,
     borderRadius: 11,
     marginBottom: 10,
@@ -389,7 +426,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 9,
-    backgroundColor: "#EFE8DC",
+    backgroundColor: COLORS.subtle,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -411,12 +448,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   payloadBoxTitle: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: COLORS.textMuted,
-    letterSpacing: 0.4,
-    marginBottom: 8,
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.textMain,
   },
+  detailsToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  linkRow: { flexDirection: "row", flexWrap: "wrap", gap: SPACING.md },
   specChipsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -452,9 +495,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   previewShopLinkText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.primary,
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: COLORS.accent,
   },
   actionBtnRow: {
     flexDirection: "row",
@@ -467,14 +510,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: "#FEE2E2",
+    minHeight: 46,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.dangerSoft,
   },
   rejectBtnText: {
     fontSize: 12.5,
-    fontWeight: "800",
-    color: "#B91C1C",
+    fontWeight: "700",
+    color: COLORS.danger,
   },
   revisionBtn: {
     flex: 1.2,
@@ -482,14 +525,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: "#E0E7FF",
+    minHeight: 46,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.infoSoft,
   },
   revisionBtnText: {
     fontSize: 12.5,
-    fontWeight: "800",
-    color: "#4338CA",
+    fontWeight: "700",
+    color: COLORS.info,
   },
   approveBtn: {
     flex: 1.5,
@@ -497,14 +540,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
+    minHeight: 46,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
   },
   approveBtnText: {
-    fontSize: 12.5,
-    fontWeight: "800",
-    color: COLORS.white,
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: COLORS.onPrimary,
   },
   reviewedNoticeRow: {
     flexDirection: "row",
@@ -520,4 +563,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flex: 1,
   },
+  identityBox: { gap: 2, marginBottom: 6 },
+  identityNew: { fontWeight: "700", color: COLORS.accent },
 });

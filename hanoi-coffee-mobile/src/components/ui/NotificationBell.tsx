@@ -1,25 +1,20 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useUnreadNotificationCount } from "../../hooks/useNotifications";
 import { RootStackNavigation } from "../../navigation/types";
 import { COLORS } from "../../theme/theme";
 
-export interface NotificationBellProps {
-  /** `dark`: đặt trên header tối; `light`: trên nền sáng. */
-  variant?: "dark" | "light";
-}
-
 /** Chuông mở Trung tâm thông báo, kèm badge số chưa đọc. */
-export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = "dark" }) => {
+export const NotificationBell: React.FC = () => {
   const navigation = useNavigation<RootStackNavigation>();
   const unread = useUnreadNotificationCount();
-  const isDark = variant === "dark";
 
   return (
     <TouchableOpacity
-      style={[styles.button, isDark ? styles.buttonDark : styles.buttonLight]}
+      style={styles.button}
       onPress={() => navigation.navigate("NotificationCenter")}
       accessibilityRole="button"
       accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
@@ -27,7 +22,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ variant = "d
       <Ionicons
         name={unread > 0 ? "notifications" : "notifications-outline"}
         size={18}
-        color={isDark ? COLORS.white : COLORS.primary}
+        color={COLORS.textMain}
       />
       {unread > 0 ? (
         <View style={styles.badge}>
@@ -45,9 +40,6 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
-  },
-  buttonDark: { backgroundColor: "rgba(255,255,255,0.14)" },
-  buttonLight: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -64,5 +56,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { color: COLORS.white, fontSize: 10, fontWeight: "800" },
+  badgeText: { color: COLORS.white, fontSize: 10, fontWeight: "700" },
 });

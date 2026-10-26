@@ -1,7 +1,8 @@
 import React, { ComponentProps } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../theme/theme";
+import { COLORS, RADIUS, SHADOW } from "../../theme/theme";
 import { useResponsive } from "../../hooks/useResponsive";
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
@@ -18,7 +19,6 @@ export interface SegmentedControlProps<T extends string> {
   options: SegmentOption<T>[];
   value: T;
   onChange: (next: T) => void;
-  variant?: "light" | "dark";
 }
 
 /**
@@ -29,34 +29,24 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
-  variant = "light",
 }: SegmentedControlProps<T>) {
-  const isDark = variant === "dark";
   const { rf } = useResponsive();
 
   return (
     <View
-      style={[
-        styles.container,
-        isDark ? styles.containerDark : styles.containerLight,
-      ]}
+      style={styles.container}
     >
       {options.map((opt) => {
         const active = opt.value === value;
         const iconToRender = active ? opt.activeIcon || opt.icon : opt.icon;
-        const contentColor = active
-          ? COLORS.white
-          : isDark
-            ? "#D6C7B8"
-            : COLORS.primary;
+        const contentColor = active ? COLORS.accent : COLORS.textMuted;
 
         return (
           <TouchableOpacity
             key={opt.value}
             style={[
               styles.segmentBtn,
-              active &&
-                (isDark ? styles.segmentBtnActiveDark : styles.segmentBtnActiveLight),
+              active && styles.segmentBtnActive,
             ]}
             onPress={() => onChange(opt.value)}
             activeOpacity={0.85}
@@ -82,17 +72,13 @@ export function SegmentedControl<T extends string>({
               <View
                 style={[
                   styles.badge,
-                  active
-                    ? styles.badgeActive
-                    : isDark
-                      ? styles.badgeDark
-                      : styles.badgeLight,
+                  active ? styles.badgeActive : styles.badgeIdle,
                 ]}
               >
                 <Text
                   style={[
                     styles.badgeText,
-                    { color: active ? COLORS.white : contentColor },
+                    { color: active ? COLORS.primaryDark : COLORS.textMuted },
                   ]}
                 >
                   {opt.badgeCount}
@@ -109,41 +95,32 @@ export function SegmentedControl<T extends string>({
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    borderRadius: 14,
+    borderRadius: RADIUS.md + 2,
     padding: 4,
-  },
-  containerLight: {
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  containerDark: {
-    backgroundColor: "rgba(255,255,255,0.09)",
+    backgroundColor: COLORS.subtle,
   },
   segmentBtn: {
     flex: 1,
     minWidth: 0,
-    minHeight: 40,
+    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 8,
-    borderRadius: 10,
+    borderRadius: RADIUS.md - 2,
     gap: 6,
   },
-  segmentBtnActiveLight: {
-    backgroundColor: COLORS.primary,
-  },
-  segmentBtnActiveDark: {
-    backgroundColor: COLORS.accent,
+  segmentBtnActive: {
+    backgroundColor: COLORS.card,
+    ...SHADOW.card,
   },
   segmentText: {
     flexShrink: 1,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   segmentTextActive: {
-    fontWeight: "800",
+    fontWeight: "700",
   },
   badge: {
     minWidth: 20,
@@ -154,16 +131,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeActive: {
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: COLORS.brandSoft,
   },
-  badgeDark: {
-    backgroundColor: "rgba(255,255,255,0.12)",
-  },
-  badgeLight: {
-    backgroundColor: COLORS.subtle,
+  badgeIdle: {
+    backgroundColor: COLORS.card,
   },
   badgeText: {
     fontSize: 10.5,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 });

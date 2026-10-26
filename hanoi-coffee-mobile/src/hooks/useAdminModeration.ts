@@ -108,3 +108,12 @@ export function useAdminModeration() {
     requestRevision,
   };
 }
+
+/** Số đơn đang chờ duyệt, cho badge trên tab Kiểm duyệt (dùng chung cache với hàng đợi PENDING). */
+export function usePendingModerationCount(): number {
+  const query = useQuery({
+    queryKey: queryKeys.admin.moderationQueue("PENDING"),
+    queryFn: ({ signal }) => adminApi.getModerationRequests("PENDING", signal),
+  });
+  return query.data?.length ?? 0;
+}

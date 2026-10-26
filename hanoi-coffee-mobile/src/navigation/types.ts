@@ -25,6 +25,7 @@ export type OwnerTabParamList = {
   OwnerDashboardTab: undefined;
   OwnerSubmitTab: { initialSubTab?: "FORM" | "HISTORY" } | undefined;
   OwnerInboxTab: undefined;
+  OwnerAccountTab: undefined;
 };
 
 export type AdminTabParamList = {

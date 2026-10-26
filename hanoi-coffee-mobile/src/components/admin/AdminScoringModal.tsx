@@ -3,11 +3,10 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import {
   ApproveModerationPayload,
@@ -43,18 +42,17 @@ export const AdminScoringModal: React.FC<AdminScoringModalProps> = ({
   const [drinkScore, setDrinkScore] = useState<string>("9.0");
   const [serviceScore, setServiceScore] = useState<string>("8.8");
   const [spaceScore, setSpaceScore] = useState<string>("9.2");
-  const [editorialMarkdown, setEditorialMarkdown] = useState<string>(
-    "Không gian có gu thẩm mỹ rõ nét, chiết xuất cà phê cân bằng và đội ngũ Barista nhiệt tình. Đạt chuẩn xuất bản @bemycoffee.hn."
-  );
-  const [adminNotes, setAdminNotes] = useState<string>(
-    "Đã kiểm tra thực tế và phê duyệt xuất bản lên Bản đồ PostGIS."
-  );
+  const [editorialMarkdown, setEditorialMarkdown] = useState<string>("");
+  const [adminNotes, setAdminNotes] = useState<string>("");
 
   useEffect(() => {
     if (visible && request) {
       setDrinkScore("9.0");
       setServiceScore("8.8");
       setSpaceScore("9.2");
+      // Mỗi đơn bắt đầu với bài nhận xét và ghi chú trống, không mang chữ của đơn trước sang.
+      setEditorialMarkdown("");
+      setAdminNotes("");
     }
   }, [visible, request]);
 
@@ -75,7 +73,8 @@ export const AdminScoringModal: React.FC<AdminScoringModalProps> = ({
       payload.drinkScore = Number(drinkScore) || 8.8;
       payload.serviceScore = Number(serviceScore) || 8.8;
       payload.spaceScore = Number(spaceScore) || 8.8;
-      payload.editorialMarkdown = editorialMarkdown.trim();
+      // Để trống thì backend tự tạo bài giới thiệu từ địa chỉ và mô tả của quán.
+      payload.editorialMarkdown = editorialMarkdown.trim() || undefined;
     }
 
     onConfirmApprove(request.id, payload);
@@ -84,7 +83,7 @@ export const AdminScoringModal: React.FC<AdminScoringModalProps> = ({
   return (
     <BottomSheetModal
       visible={visible}
-      kicker="CHẤM ĐIỂM CHUẨN @BEMYCOFFEE.HN"
+      kicker="Chấm điểm biên tập"
       title={
         request?.targetShop?.name ||
         request?.submittedPayload?.name ||
@@ -98,17 +97,17 @@ export const AdminScoringModal: React.FC<AdminScoringModalProps> = ({
           <View style={styles.overallPreviewBanner}>
             <View>
               <Text style={styles.overallPreviewLabel}>
-                ĐIỂM TỔNG TRẢI NGHIỆM (TỰ ĐỘNG TÍNH)
+                Điểm tổng (tự tính)
               </Text>
               <Text style={styles.overallPreviewSub}>
-                45% Đồ uống + 35% Dịch vụ + 20% Không gian
+                45% đồ uống + 35% dịch vụ + 20% không gian
               </Text>
             </View>
             <View style={styles.overallScoreBadge}>
               <Text style={styles.overallScoreVal}>
                 {computedOverallPreview}
               </Text>
-              <Ionicons name="star" size={14} color="#FDE68A" />
+              <Ionicons name="star" size={14} color={COLORS.white} />
             </View>
           </View>
 
@@ -215,22 +214,27 @@ export const AdminScoringModal: React.FC<AdminScoringModalProps> = ({
           </View>
 
           <Text style={styles.fieldLabel}>
-            Bài nhận xét Biên tập viên (Editorial Review Markdown)
+            Bài nhận xét của biên tập viên
           </Text>
           <TextInput
             style={[styles.input, { minHeight: 74 }]}
             value={editorialMarkdown}
             onChangeText={setEditorialMarkdown}
+            placeholder="Cảm nhận về đồ uống, không gian, phục vụ… Để trống để dùng bài giới thiệu tự động."
+            placeholderTextColor={COLORS.textMuted}
             multiline
+            textAlignVertical="top"
           />
         </>
       ) : null}
 
-      <Text style={styles.fieldLabel}>Ghi chú kiểm duyệt gửi Chủ Quán</Text>
+      <Text style={styles.fieldLabel}>Ghi chú kiểm duyệt gửi chủ quán</Text>
       <TextInput
         style={styles.input}
         value={adminNotes}
         onChangeText={setAdminNotes}
+        placeholder="Không bắt buộc. Chủ quán sẽ thấy ghi chú này trong thông báo."
+        placeholderTextColor={COLORS.textMuted}
       />
 
       <TouchableOpacity
@@ -248,7 +252,7 @@ export const AdminScoringModal: React.FC<AdminScoringModalProps> = ({
               color={COLORS.white}
             />
             <Text style={styles.primaryModalBtnText}>
-              Xác Nhận Phê Duyệt & Xuất Bản
+              Xác nhận phê duyệt & xuất bản
             </Text>
           </>
         )}
@@ -262,34 +266,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: COLORS.textMain,
+    backgroundColor: COLORS.brandSoft,
     padding: 13,
     borderRadius: 14,
     marginTop: 12,
   },
   overallPreviewLabel: {
     fontSize: 10.5,
-    fontWeight: "800",
-    color: "#FDE68A",
-    letterSpacing: 0.4,
+    fontWeight: "700",
+    color: COLORS.primaryDark,
   },
   overallPreviewSub: {
     fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
+    color: COLORS.textMuted,
     marginTop: 2,
   },
   overallScoreBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: COLORS.accent,
+    backgroundColor: COLORS.primary,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
   },
   overallScoreVal: {
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.white,
   },
   fieldLabel: {
@@ -313,7 +316,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     textAlign: "center",
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   presetRow: {
@@ -326,7 +329,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     borderRadius: 9,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -364,7 +367,7 @@ const styles = StyleSheet.create({
   },
   primaryModalBtnText: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 14,
   },
 });

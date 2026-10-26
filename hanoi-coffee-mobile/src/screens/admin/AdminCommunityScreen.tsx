@@ -6,10 +6,9 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../../components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import { AdminUserRow, ROLE_META } from "../../components/admin";
@@ -82,16 +81,15 @@ export const AdminCommunityScreen: React.FC = () => {
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="ADMIN • CỘNG ĐỒNG"
+        kicker="Quản trị"
         kickerIcon="account-group"
-        title="Người Dùng & Đánh Giá"
+        title="Người dùng & đánh giá"
         rightSlot={<LogoutChip label="Thoát" />}
       >
         <SegmentedControl
           options={SECTION_OPTIONS}
           value={section}
           onChange={setSection}
-          variant="dark"
         />
       </AppScreenHeader>
       {section === "USERS" ? (
@@ -243,7 +241,7 @@ const ChangeRoleModal: React.FC<{
     <BottomSheetModal
       visible={Boolean(target)}
       onClose={onClose}
-      kicker="PHÂN QUYỀN"
+      kicker="Phân quyền"
       title={target ? `Vai trò của ${target.fullName}` : "Đổi vai trò"}
     >
       <Text style={styles.modalNote}>
@@ -252,7 +250,7 @@ const ChangeRoleModal: React.FC<{
       </Text>
       <ChipSelector options={ROLE_OPTIONS} value={role} onChange={setRole} tone="primary" />
       <PrimaryButton
-        label="Lưu Vai Trò"
+        label="Lưu vai trò"
         icon="checkmark-circle-outline"
         loading={submitting}
         disabled={!target || role === target.role}
@@ -324,7 +322,7 @@ const ReportedReviewsSection: React.FC = () => {
             <EmptyStateCard
               iconName="shield-checkmark-outline"
               iconColor={COLORS.success}
-              iconBgColor="#E7F6EC"
+              iconBgColor={COLORS.successSoft}
               title="Không có đánh giá bị báo cáo"
               description="Cộng đồng đang đánh giá rất văn minh!"
             />
@@ -399,11 +397,11 @@ const styles = StyleSheet.create({
   modalNote: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17, marginBottom: 8 },
   reportsBox: {
     marginTop: 8,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: COLORS.dangerSoft,
     borderRadius: 10,
     padding: 10,
     gap: 3,
   },
-  reportsTitle: { fontSize: 11, fontWeight: "800", color: COLORS.danger },
+  reportsTitle: { fontSize: 11, fontWeight: "700", color: COLORS.danger },
   reportLine: { fontSize: 12, color: COLORS.textMain, lineHeight: 17 },
 });

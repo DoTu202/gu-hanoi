@@ -1,5 +1,6 @@
 import React from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { useQuery } from "@tanstack/react-query";
 import { adminApi } from "../../api/endpoints";
 import { queryKeys } from "../../api/queryClient";
@@ -34,8 +35,8 @@ export const AuditLogModal: React.FC<AuditLogModalProps> = ({ request, onClose }
     <BottomSheetModal
       visible={Boolean(request)}
       onClose={onClose}
-      kicker="AUDIT LOG"
-      title="Lịch Sử Xử Lý Phiếu"
+      kicker="Lịch sử xử lý"
+      title="Lịch sử xử lý phiếu"
     >
       {query.isPending ? (
         <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 20 }} />

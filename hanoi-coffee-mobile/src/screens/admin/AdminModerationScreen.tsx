@@ -28,17 +28,17 @@ import {
 } from "../../types/api.types";
 
 const STATUS_TABS: Array<{ value: ModerationStatus; label: string }> = [
-  { value: "PENDING", label: "Chờ Duyệt" },
-  { value: "NEEDS_REVISION", label: "Bổ Sung" },
-  { value: "APPROVED", label: "Đã Duyệt" },
-  { value: "REJECTED", label: "Từ Chối" },
+  { value: "PENDING", label: "Chờ duyệt" },
+  { value: "NEEDS_REVISION", label: "Bổ sung" },
+  { value: "APPROVED", label: "Đã duyệt" },
+  { value: "REJECTED", label: "Từ chối" },
 ];
 
 const TYPE_FILTER_OPTIONS: ChipOption<string>[] = [
-  { value: "ALL", label: "Tất cả loại phiếu" },
+  { value: "ALL", label: "Tất cả loại đơn" },
   { value: "NEW_SHOP_SUBMISSION", label: "Quán mới" },
-  { value: "CLAIM_EXISTING_SHOP", label: "Claim chủ quán" },
-  { value: "UPDATE_SHOP_INFO", label: "Cập nhật vận hành" },
+  { value: "CLAIM_EXISTING_SHOP", label: "Nhận quán" },
+  { value: "UPDATE_SHOP_INFO", label: "Đổi thông tin" },
 ];
 
 type ActiveModal =
@@ -87,9 +87,9 @@ export const AdminModerationScreen: React.FC = () => {
     try {
       const message = await moderation.approveRequest(requestId, payload);
       closeModal();
-      Alert.alert("Đã phê duyệt & Xuất bản!", message);
+      Alert.alert("Đã duyệt", message);
     } catch (error) {
-      Alert.alert("Lỗi phê duyệt", getApiErrorMessage(error, "Không thể phê duyệt phiếu này."));
+      Alert.alert("Lỗi phê duyệt", getApiErrorMessage(error, "Không thể duyệt đơn này."));
     }
   };
 
@@ -100,13 +100,13 @@ export const AdminModerationScreen: React.FC = () => {
         ? await moderation.requestRevision(requestId, reason)
         : await moderation.rejectRequest(requestId, reason);
       closeModal();
-      Alert.alert(isRevision ? "Đã gửi yêu cầu bổ sung" : "Đã từ chối hồ sơ", message);
+      Alert.alert(isRevision ? "Đã gửi yêu cầu bổ sung" : "Đã từ chối đơn", message);
     } catch (error) {
       Alert.alert(
         "Lỗi",
         getApiErrorMessage(
           error,
-          isRevision ? "Không thể gửi yêu cầu bổ sung." : "Không thể từ chối phiếu này."
+          isRevision ? "Không thể gửi yêu cầu bổ sung." : "Không thể từ chối đơn này."
         )
       );
     }
@@ -115,9 +115,9 @@ export const AdminModerationScreen: React.FC = () => {
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="ADMIN EDITORIAL CONSOLE"
+        kicker="Quản trị"
         kickerIcon="shield-crown"
-        title="Kiểm Duyệt & Chấm Điểm"
+        title="Kiểm duyệt & chấm điểm"
         showBrandLogo
         rightSlot={
           <View style={styles.headerActions}>
@@ -130,7 +130,6 @@ export const AdminModerationScreen: React.FC = () => {
           options={statusOptions}
           value={moderation.statusFilter}
           onChange={moderation.setStatusFilter}
-          variant="dark"
         />
       </AppScreenHeader>
 
@@ -145,7 +144,7 @@ export const AdminModerationScreen: React.FC = () => {
       </View>
 
       {moderation.loading && !moderation.refreshing ? (
-        <LoadingView message="Đang đồng bộ hàng đợi kiểm duyệt..." />
+        <LoadingView message="Đang tải hàng đợi kiểm duyệt…" />
       ) : (
         <ScrollView
           contentContainerStyle={{
@@ -167,9 +166,9 @@ export const AdminModerationScreen: React.FC = () => {
               <EmptyStateCard
                 iconName="checkmark-done-circle"
                 iconColor={COLORS.success}
-                iconBgColor="#E7F6EC"
-                title="Không có phiếu nào ở mục này"
-                description="Toàn bộ yêu cầu từ Chủ quán đã được hội đồng biên tập xử lý sạch sẽ!"
+                iconBgColor={COLORS.successSoft}
+                title="Không có đơn nào ở mục này"
+                description="Đơn mới từ chủ quán sẽ hiện ở đây, kèm thông báo cho bạn."
               />
             ) : (
               moderation.visibleRequests.map((request) => (

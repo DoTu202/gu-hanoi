@@ -3,10 +3,10 @@ import {
   ActivityIndicator,
   Image,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getShopCoverImage } from "../../theme/shopImages";
 import { COLORS, getStyleMeta } from "../../theme/theme";
@@ -40,7 +40,7 @@ export const CatalogShopRow: React.FC<CatalogShopRowProps> = React.memo(
           <View style={styles.thumbWrapper}>
             <Image source={{ uri: coverUri }} style={styles.thumb} resizeMode="cover" />
             <View style={styles.thumbScoreBadge}>
-              <Ionicons name="star" size={9} color="#FDE68A" />
+              <Ionicons name="star" size={9} color={COLORS.star} />
               <Text style={styles.thumbScoreText}>
                 {shop.overallExperienceScore
                   ? Number(shop.overallExperienceScore).toFixed(1)
@@ -51,7 +51,7 @@ export const CatalogShopRow: React.FC<CatalogShopRowProps> = React.memo(
 
           <View style={{ flex: 1 }}>
             <View style={styles.metaRow}>
-              <Text style={styles.districtTag}>{shop.district.toUpperCase()}</Text>
+              <Text style={styles.districtTag}>{shop.district}</Text>
               <View
                 style={[styles.styleMiniPill, { backgroundColor: styleMeta.color + "18" }]}
               >
@@ -61,7 +61,7 @@ export const CatalogShopRow: React.FC<CatalogShopRowProps> = React.memo(
               </View>
               {shop.ownerId ? (
                 <View style={styles.ownerBadge}>
-                  <Ionicons name="shield-checkmark" size={10} color="#1E7A4C" />
+                  <Ionicons name="shield-checkmark" size={10} color={COLORS.success} />
                   <Text style={styles.ownerBadgeText}>Owned</Text>
                 </View>
               ) : null}
@@ -101,10 +101,10 @@ export const CatalogShopRow: React.FC<CatalogShopRowProps> = React.memo(
               <Ionicons
                 name={isPublished ? "checkmark-circle" : "pause-circle"}
                 size={14}
-                color={isPublished ? "#1E7A4C" : "#B45309"}
+                color={isPublished ? COLORS.success : COLORS.warning}
               />
               <Text
-                style={[styles.toggleText, { color: isPublished ? "#1E7A4C" : "#B45309" }]}
+                style={[styles.toggleText, { color: isPublished ? COLORS.success : COLORS.warning }]}
               >
                 {isPublished ? "ĐANG MỞ" : "TẠM ĐÓNG"}
               </Text>
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   },
   thumbScoreText: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.white,
   },
   metaRow: {
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   },
   districtTag: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.accent,
   },
   styleMiniPill: {
@@ -181,25 +181,25 @@ const styles = StyleSheet.create({
   },
   styleMiniText: {
     fontSize: 9.5,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   ownerBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 2,
-    backgroundColor: "#E7F6EC",
+    backgroundColor: COLORS.successSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   ownerBadgeText: {
     fontSize: 9.5,
-    fontWeight: "800",
-    color: "#1E7A4C",
+    fontWeight: "700",
+    color: COLORS.success,
   },
   shopName: {
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
     marginBottom: 2,
   },
@@ -228,13 +228,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   btnPublished: {
-    backgroundColor: "#E7F6EC",
+    backgroundColor: COLORS.successSoft,
   },
   btnClosed: {
-    backgroundColor: "#FEF3C7",
+    backgroundColor: COLORS.warningSoft,
   },
   toggleText: {
     fontSize: 10.5,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 });

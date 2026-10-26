@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { BottomSheetModal, FormField, PrimaryButton } from "../ui";
+import { LocationField } from "../map/LocationPickerModal";
 import { buildUniqueShopSlug } from "../../utils/formatters";
 import { DEFAULT_HANOI_CENTER } from "../../utils/location";
 import { AdminDirectCreateShopPayload } from "../../types/api.types";
@@ -76,8 +77,8 @@ export const CreateShopModal: React.FC<CreateShopModalProps> = ({
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      kicker="ADMIN DIRECT PUBLISH"
-      title="Xuất Bản Quán Mới Lên Bản Đồ"
+      kicker="Tạo và đăng ngay"
+      title="Xuất bản quán mới lên bản đồ"
     >
       <FormField
         label="Tên quán cà phê *"
@@ -100,14 +101,16 @@ export const CreateShopModal: React.FC<CreateShopModalProps> = ({
         </View>
       </View>
 
-      <View style={styles.row}>
-        <View style={{ flex: 1 }}>
-          <FormField label="Latitude" value={lat} onChangeText={setLat} keyboardType="numeric" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <FormField label="Longitude" value={lng} onChangeText={setLng} keyboardType="numeric" />
-        </View>
-      </View>
+      <LocationField
+        lat={Number(lat)}
+        lng={Number(lng)}
+        onPick={(picked) => {
+          setLat(picked.lat.toFixed(6));
+          setLng(picked.lng.toFixed(6));
+          if (picked.district) setDistrict(picked.district);
+          if (picked.addressLine && !addressLine.trim()) setAddressLine(picked.addressLine);
+        }}
+      />
 
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
@@ -145,7 +148,7 @@ export const CreateShopModal: React.FC<CreateShopModalProps> = ({
       />
 
       <PrimaryButton
-        label="Xuất Bản Ngay Lên PostGIS"
+        label="Đăng quán ngay"
         icon="sparkles"
         loading={submitting}
         onPress={handleSubmit}

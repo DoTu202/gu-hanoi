@@ -15,9 +15,10 @@ import { useAuth } from "../context/AuthContext";
 import { queryKeys } from "../api/queryClient";
 import { navigationRef } from "./navigationRef";
 import { openNotificationTarget } from "../notifications/notificationRouting";
+import { usePendingModerationCount } from "../hooks/useAdminModeration";
 import { NotificationCenterScreen } from "../screens/NotificationCenterScreen";
 import { UserRole } from "../types/api.types";
-import { COLORS } from "../theme/theme";
+import { COLORS, FONTS, RADIUS } from "../theme/theme";
 import {
   AdminTabParamList,
   OwnerTabParamList,
@@ -41,6 +42,7 @@ import { MyReviewsScreen } from "../screens/user/MyReviewsScreen";
 import { OwnerDashboardScreen } from "../screens/owner/OwnerDashboardScreen";
 import { OwnerSubmitShopScreen } from "../screens/owner/OwnerSubmitShopScreen";
 import { OwnerInboxScreen } from "../screens/owner/OwnerInboxScreen";
+import { OwnerAccountScreen } from "../screens/owner/OwnerAccountScreen";
 
 // ADMIN Role Screens
 import { AdminModerationScreen } from "../screens/admin/AdminModerationScreen";
@@ -53,61 +55,50 @@ const OwnerTab = createBottomTabNavigator<OwnerTabParamList>();
 const AdminTab = createBottomTabNavigator<AdminTabParamList>();
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
+/** Icon [khi không chọn, khi đang chọn] cho từng tab. */
+type TabIcons = Record<string, [IoniconsName, IoniconsName]>;
+
+/**
+ * Tuỳ chọn tab dùng chung cho cả 3 vai trò: nền sáng, tab đang chọn có icon trong
+ * "viên thuốc" màu cam nhạt và nhãn cam đậm.
+ */
+function tabScreenOptions(icons: TabIcons) {
+  return ({ route }: { route: { name: string } }) => ({
+    headerShown: false,
+    tabBarActiveTintColor: COLORS.accent,
+    tabBarInactiveTintColor: COLORS.textMuted,
+    tabBarStyle: styles.tabBar,
+    tabBarLabelStyle: styles.tabLabel,
+    tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => {
+      const [idle, active] = icons[route.name] ?? ["ellipse-outline", "ellipse"];
+      return (
+        <View style={[styles.tabIconPill, focused && styles.tabIconPillActive]}>
+          <Ionicons name={focused ? active : idle} size={21} color={color} />
+        </View>
+      );
+    },
+  });
+}
 
 // ============================================================================
 // 1. BOTTOM TABS CHO VAI TRÒ USER (KHÁCH HÀNG)
 // ============================================================================
+const USER_TAB_ICONS: TabIcons = {
+  UserHome: ["home-outline", "home"],
+  UserMap: ["map-outline", "map"],
+  UserChat: ["chatbubbles-outline", "chatbubbles"],
+  UserSaved: ["heart-outline", "heart"],
+  UserProfile: ["person-outline", "person"],
+};
+
 function UserBottomTabs() {
   return (
-    <UserTab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarStyle: styles.tabBar,
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName: IoniconsName = "home-outline";
-          if (route.name === "UserHome") {
-            iconName = focused ? "home" : "home-outline";
-          } else if (route.name === "UserMap") {
-            iconName = focused ? "map" : "map-outline";
-          } else if (route.name === "UserChat") {
-            iconName = focused ? "chatbubbles" : "chatbubbles-outline";
-          } else if (route.name === "UserSaved") {
-            iconName = focused ? "heart" : "heart-outline";
-          } else if (route.name === "UserProfile") {
-            iconName = focused ? "person" : "person-outline";
-          }
-          return <Ionicons name={iconName} size={size ?? 22} color={color} />;
-        },
-      })}
-    >
-      <UserTab.Screen
-        name="UserHome"
-        component={HomeScreen}
-        options={{ tabBarLabel: "Trang Chủ" }}
-      />
-      <UserTab.Screen
-        name="UserMap"
-        component={MapScreen}
-        options={{ tabBarLabel: "Bản Đồ" }}
-      />
-      <UserTab.Screen
-        name="UserChat"
-        component={ChatScreen}
-        options={{ tabBarLabel: "Chat & AI" }}
-      />
-      <UserTab.Screen
-        name="UserSaved"
-        component={SavedScreen}
-        options={{ tabBarLabel: "Đã Lưu" }}
-      />
-      <UserTab.Screen
-        name="UserProfile"
-        component={ProfileScreen}
-        options={{ tabBarLabel: "Hồ Sơ Gu" }}
-      />
+    <UserTab.Navigator screenOptions={tabScreenOptions(USER_TAB_ICONS)}>
+      <UserTab.Screen name="UserHome" component={HomeScreen} options={{ tabBarLabel: "Trang chủ" }} />
+      <UserTab.Screen name="UserMap" component={MapScreen} options={{ tabBarLabel: "Bản đồ" }} />
+      <UserTab.Screen name="UserChat" component={ChatScreen} options={{ tabBarLabel: "Trò chuyện" }} />
+      <UserTab.Screen name="UserSaved" component={SavedScreen} options={{ tabBarLabel: "Đã lưu" }} />
+      <UserTab.Screen name="UserProfile" component={ProfileScreen} options={{ tabBarLabel: "Tôi" }} />
     </UserTab.Navigator>
   );
 }
@@ -115,42 +106,35 @@ function UserBottomTabs() {
 // ============================================================================
 // 2. BOTTOM TABS CHO VAI TRÒ SHOP_OWNER (CHỦ QUÁN)
 // ============================================================================
+const OWNER_TAB_ICONS: TabIcons = {
+  OwnerDashboardTab: ["storefront-outline", "storefront"],
+  OwnerSubmitTab: ["add-circle-outline", "add-circle"],
+  OwnerInboxTab: ["chatbubbles-outline", "chatbubbles"],
+  OwnerAccountTab: ["person-outline", "person"],
+};
+
 function OwnerBottomTabs() {
   return (
-    <OwnerTab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarStyle: styles.tabBar,
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName: IoniconsName = "storefront-outline";
-          if (route.name === "OwnerDashboardTab") {
-            iconName = focused ? "storefront" : "storefront-outline";
-          } else if (route.name === "OwnerSubmitTab") {
-            iconName = focused ? "add-circle" : "add-circle-outline";
-          } else if (route.name === "OwnerInboxTab") {
-            iconName = focused ? "chatbubbles" : "chatbubbles-outline";
-          }
-          return <Ionicons name={iconName} size={size ?? 22} color={color} />;
-        },
-      })}
-    >
+    <OwnerTab.Navigator screenOptions={tabScreenOptions(OWNER_TAB_ICONS)}>
       <OwnerTab.Screen
         name="OwnerDashboardTab"
         component={OwnerDashboardScreen}
-        options={{ tabBarLabel: "Quán Của Tôi" }}
+        options={{ tabBarLabel: "Quán của tôi" }}
       />
       <OwnerTab.Screen
         name="OwnerSubmitTab"
         component={OwnerSubmitShopScreen}
-        options={{ tabBarLabel: "Đề Xuất Quán" }}
+        options={{ tabBarLabel: "Đề xuất" }}
       />
       <OwnerTab.Screen
         name="OwnerInboxTab"
         component={OwnerInboxScreen}
-        options={{ tabBarLabel: "CSKH & Hồ Sơ" }}
+        options={{ tabBarLabel: "Tin nhắn" }}
+      />
+      <OwnerTab.Screen
+        name="OwnerAccountTab"
+        component={OwnerAccountScreen}
+        options={{ tabBarLabel: "Tài khoản" }}
       />
     </OwnerTab.Navigator>
   );
@@ -159,54 +143,40 @@ function OwnerBottomTabs() {
 // ============================================================================
 // 3. BOTTOM TABS CHO VAI TRÒ ADMIN (QUẢN TRỊ VIÊN)
 // ============================================================================
+const ADMIN_TAB_ICONS: TabIcons = {
+  AdminModerationTab: ["shield-checkmark-outline", "shield-checkmark"],
+  AdminCatalogTab: ["layers-outline", "layers"],
+  AdminCommunityTab: ["people-outline", "people"],
+  AdminMapPreviewTab: ["map-outline", "map"],
+};
+
 function AdminBottomTabs() {
+  const pendingCount = usePendingModerationCount();
   return (
-    <AdminTab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: "#FDE68A",
-        tabBarInactiveTintColor: "#A89888",
-        tabBarStyle: [
-          styles.tabBar,
-          { backgroundColor: COLORS.textMain, borderTopColor: "#3A281B" },
-        ],
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName: IoniconsName = "shield-checkmark-outline";
-          if (route.name === "AdminModerationTab") {
-            iconName = focused
-              ? "shield-checkmark"
-              : "shield-checkmark-outline";
-          } else if (route.name === "AdminCatalogTab") {
-            iconName = focused ? "layers" : "layers-outline";
-          } else if (route.name === "AdminCommunityTab") {
-            iconName = focused ? "people" : "people-outline";
-          } else if (route.name === "AdminMapPreviewTab") {
-            iconName = focused ? "map" : "map-outline";
-          }
-          return <Ionicons name={iconName} size={size ?? 22} color={color} />;
-        },
-      })}
-    >
+    <AdminTab.Navigator screenOptions={tabScreenOptions(ADMIN_TAB_ICONS)}>
       <AdminTab.Screen
         name="AdminModerationTab"
         component={AdminModerationScreen}
-        options={{ tabBarLabel: "Kiểm Duyệt" }}
+        options={{
+          tabBarLabel: "Kiểm duyệt",
+          tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
+          tabBarBadgeStyle: styles.tabBadge,
+        }}
       />
       <AdminTab.Screen
         name="AdminCatalogTab"
         component={AdminCatalogScreen}
-        options={{ tabBarLabel: "95+ Quán" }}
+        options={{ tabBarLabel: "Danh mục" }}
       />
       <AdminTab.Screen
         name="AdminCommunityTab"
         component={AdminCommunityScreen}
-        options={{ tabBarLabel: "Cộng Đồng" }}
+        options={{ tabBarLabel: "Cộng đồng" }}
       />
       <AdminTab.Screen
         name="AdminMapPreviewTab"
         component={MapScreen}
-        options={{ tabBarLabel: "Bản Đồ Live" }}
+        options={{ tabBarLabel: "Bản đồ" }}
       />
     </AdminTab.Navigator>
   );
@@ -297,15 +267,33 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   tabBar: {
-    height: Platform.OS === "ios" ? 84 : 64,
-    paddingTop: 6,
-    paddingBottom: Platform.OS === "ios" ? 24 : 8,
+    height: Platform.OS === "ios" ? 86 : 68,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === "ios" ? 26 : 10,
     backgroundColor: COLORS.card,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
+  // Tab bar không đi qua `ui/Text`, nên đặt thẳng font theo độ đậm.
   tabLabel: {
     fontSize: 11,
-    fontWeight: "700",
+    fontFamily: FONTS.semibold,
+    marginTop: 2,
+  },
+  tabIconPill: {
+    width: 52,
+    height: 28,
+    borderRadius: RADIUS.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabIconPillActive: {
+    backgroundColor: COLORS.brandSoft,
+  },
+  tabBadge: {
+    backgroundColor: COLORS.danger,
+    color: COLORS.white,
+    fontSize: 10,
+    fontFamily: FONTS.bold,
   },
 });

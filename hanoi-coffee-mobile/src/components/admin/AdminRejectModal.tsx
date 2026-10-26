@@ -4,10 +4,9 @@ import {
   ActivityIndicator,
   Alert,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import { ModerationRequestItem } from "../../types/api.types";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
@@ -38,19 +37,19 @@ const MODE_COPY: Record<
 > = {
   reject: {
     kicker: "TỪ CHỐI HỒ SƠ",
-    title: "Từ Chối Phiếu Này",
+    title: "Từ chối đơn này",
     label: "Lý do từ chối:",
     button: "Xác Nhận Từ Chối",
-    color: "#B91C1C",
+    color: COLORS.danger,
     defaultReason: "",
     note: "Phiếu sẽ kết thúc; chủ quán phải tạo phiếu mới nếu muốn gửi lại.",
   },
   revision: {
     kicker: "YÊU CẦU BỔ SUNG",
-    title: "Yêu Cầu Chủ Quán Bổ Sung",
+    title: "Yêu cầu chủ quán bổ sung",
     label: "Những điểm chủ quán cần sửa:",
     button: "Gửi Yêu Cầu Bổ Sung",
-    color: "#4338CA",
+    color: COLORS.info,
     defaultReason:
       "Vui lòng bổ sung địa chỉ số nhà cụ thể và xác nhận lại khung giờ mở cửa thực tế của quán.",
     note: "Chủ quán sẽ sửa ngay trên phiếu này và gửi lại vào hàng đợi.",
@@ -149,7 +148,7 @@ const styles = StyleSheet.create({
   },
   dangerModalBtn: {
     marginTop: 16,
-    backgroundColor: "#B91C1C",
+    backgroundColor: COLORS.danger,
     borderRadius: 14,
     paddingVertical: 14,
     flexDirection: "row",
@@ -159,7 +158,7 @@ const styles = StyleSheet.create({
   },
   primaryModalBtnText: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 14,
   },
 });
