@@ -78,6 +78,17 @@ export class AuthController {
     return this.authService.changePassword(user.id, dto);
   }
 
+  // PATCH is the documented method and what the mobile app sends.
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/taste-profile')
+  async patchTasteProfile(
+    @CurrentUser() user: ActiveUserData,
+    @Body() dto: UpdateTasteProfileDto,
+  ) {
+    return this.authService.updateMyTasteProfile(user.id, dto);
+  }
+
+  // Kept for clients that already use POST.
   @UseGuards(JwtAuthGuard)
   @Post('me/taste-profile')
   async updateTasteProfile(

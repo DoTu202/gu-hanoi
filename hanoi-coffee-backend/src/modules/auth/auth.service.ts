@@ -133,6 +133,7 @@ export class AuthService {
         id: true,
         email: true,
         fullName: true,
+        avatarUrl: true,
         role: true,
         businessName: true,
         isVerifiedOwner: true,

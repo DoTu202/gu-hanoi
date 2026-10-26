@@ -561,11 +561,12 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
 
   it('gợi ý cá nhân hoá theo khẩu vị chỉ khi yêu cầu kèm token', async () => {
     const user = await register('taste');
+    // PATCH is what the mobile app sends.
     await http()
-      .post('/api/v1/auth/me/taste-profile')
+      .patch('/api/v1/auth/me/taste-profile')
       .set(bearer(user.accessToken))
       .send({ preferredDistricts: ['Tây Hồ'], preferredStyles: ['SPECIALTY'] })
-      .expect(201);
+      .expect(200);
 
     const query = { lat: 21.045, lng: 105.836, radiusMeters: 2000 };
     const personalized = await http()
