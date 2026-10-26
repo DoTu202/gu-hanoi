@@ -219,45 +219,50 @@ export class ShopsService {
       throw new NotFoundException('Không tìm thấy quán cà phê cần lưu.');
     }
 
-    const existingBookmark = await this.prisma.userShopInteraction.findFirst({
-      where: {
-        userId,
-        shopId,
-        interactionType: 'BOOKMARK',
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize toggles for the same user+shop so a double tap cannot create duplicate bookmarks.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bookmark:${userId}:${shopId}`}))`;
 
-    if (existingBookmark) {
-      await this.prisma.userShopInteraction.deleteMany({
+      const existingBookmark = await tx.userShopInteraction.findFirst({
         where: {
           userId,
           shopId,
           interactionType: 'BOOKMARK',
         },
       });
+
+      if (existingBookmark) {
+        await tx.userShopInteraction.deleteMany({
+          where: {
+            userId,
+            shopId,
+            interactionType: 'BOOKMARK',
+          },
+        });
+        return {
+          bookmarked: false,
+          shopId,
+          shopName: shop.name,
+          message: `Đã bỏ lưu "${shop.name}" khỏi danh sách yêu thích.`,
+        };
+      }
+
+      const created = await tx.userShopInteraction.create({
+        data: {
+          userId,
+          shopId,
+          interactionType: 'BOOKMARK',
+        },
+      });
+
       return {
-        bookmarked: false,
+        bookmarked: true,
+        interactionId: created.id.toString(), // BigInt is not JSON-serializable.
         shopId,
         shopName: shop.name,
-        message: `Đã bỏ lưu "${shop.name}" khỏi danh sách yêu thích.`,
+        message: `Đã lưu "${shop.name}" vào danh sách yêu thích!`,
       };
-    }
-
-    const created = await this.prisma.userShopInteraction.create({
-      data: {
-        userId,
-        shopId,
-        interactionType: 'BOOKMARK',
-      },
     });
-
-    return {
-      bookmarked: true,
-      interactionId: created.id.toString(), // BigInt is not JSON-serializable.
-      shopId,
-      shopName: shop.name,
-      message: `Đã lưu "${shop.name}" vào danh sách yêu thích!`,
-    };
   }
 
   // List a user's bookmarked shops.

@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ModerationService } from './moderation.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -8,24 +12,39 @@ import {
   ModerationStatus,
   ShopOriginType,
   ShopStatus,
+  UserRole,
 } from '@prisma/client';
 
 const mockTx = {
-  coffeeShop: { create: vi.fn(), update: vi.fn() },
+  coffeeShop: {
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    findUnique: vi.fn(),
+  },
   user: { update: vi.fn() },
-  shopModerationRequest: { update: vi.fn() },
+  shopModerationRequest: {
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+  },
   moderationAuditLog: { create: vi.fn() },
+  styleTag: { findMany: vi.fn() },
+  coffeeShopTag: { createMany: vi.fn() },
+  shopMenuItem: { createMany: vi.fn() },
   $executeRaw: vi.fn(),
 };
 
 const mockPrisma = {
-  coffeeShop: { findUnique: vi.fn() },
+  coffeeShop: { findUnique: vi.fn(), findMany: vi.fn() },
   shopModerationRequest: {
     create: vi.fn(),
     findMany: vi.fn(),
     findUnique: vi.fn(),
+    findFirst: vi.fn(),
     update: vi.fn(),
   },
+  moderationAuditLog: { findMany: vi.fn() },
   $transaction: vi.fn((cb: (tx: typeof mockTx) => Promise<unknown>) => cb(mockTx)),
 };
 
@@ -34,6 +53,9 @@ describe('ModerationService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockPrisma.shopModerationRequest.findFirst.mockResolvedValue(null);
+    mockTx.shopModerationRequest.updateMany.mockResolvedValue({ count: 1 });
+    mockTx.coffeeShop.findUnique.mockResolvedValue(null);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -86,7 +108,10 @@ describe('ModerationService', () => {
     const dto = { proofNote: 'Tôi là chủ quán. FB: https://fb.com/test' };
 
     it('tạo đơn claim thành công khi quán tồn tại', async () => {
-      mockPrisma.coffeeShop.findUnique.mockResolvedValue({ id: 'shop-1' });
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({
+        id: 'shop-1',
+        ownerId: null,
+      });
       mockPrisma.shopModerationRequest.create.mockResolvedValue({
         id: 'req-2',
         status: ModerationStatus.PENDING,
@@ -102,6 +127,30 @@ describe('ModerationService', () => {
 
       await expect(service.submitClaimShop('user-1', 'invalid-id', dto))
         .rejects.toThrow(NotFoundException);
+    });
+
+    it('ném ConflictException khi quán đã có chủ sở hữu khác', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({
+        id: 'shop-1',
+        ownerId: 'owner-b',
+      });
+
+      await expect(service.submitClaimShop('owner-a', 'shop-1', dto))
+        .rejects.toThrow(ConflictException);
+      expect(mockPrisma.shopModerationRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('ném ConflictException khi đã có đơn claim đang chờ duyệt', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({
+        id: 'shop-1',
+        ownerId: null,
+      });
+      mockPrisma.shopModerationRequest.findFirst.mockResolvedValue({
+        id: 'req-pending',
+      });
+
+      await expect(service.submitClaimShop('owner-a', 'shop-1', dto))
+        .rejects.toThrow(ConflictException);
     });
   });
 
@@ -174,6 +223,104 @@ describe('ModerationService', () => {
       expect(mockTx.coffeeShop.create).toHaveBeenCalledOnce();
       expect(mockTx.moderationAuditLog.create).toHaveBeenCalledOnce();
     });
+
+    it('ném NotFoundException khi request đã được admin khác duyệt đồng thời', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
+        id: 'req-1',
+        status: ModerationStatus.PENDING,
+        requestType: ModerationRequestType.CLAIM_EXISTING_SHOP,
+        requesterId: 'owner-a',
+        targetShopId: 'shop-1',
+        submittedPayload: {},
+      });
+      mockTx.shopModerationRequest.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.approveRequest('req-1', 'admin-1', {}))
+        .rejects.toThrow(NotFoundException);
+      expect(mockTx.coffeeShop.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('ném ConflictException khi duyệt claim cho quán đã có chủ khác', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
+        id: 'req-1',
+        status: ModerationStatus.PENDING,
+        requestType: ModerationRequestType.CLAIM_EXISTING_SHOP,
+        requesterId: 'owner-a',
+        targetShopId: 'shop-1',
+        submittedPayload: {},
+      });
+      mockTx.coffeeShop.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.approveRequest('req-1', 'admin-1', {}))
+        .rejects.toThrow(ConflictException);
+      expect(mockTx.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('adminDirectCreateShop()', () => {
+    it('gắn style tags với isPrimaryStyle cho tag đầu tiên', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(null);
+      mockTx.coffeeShop.create.mockResolvedValue({ id: 'shop-new' });
+      mockTx.styleTag.findMany.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+
+      await service.adminDirectCreateShop('admin-1', {
+        name: 'Admin Café',
+        slug: 'admin-cafe',
+        addressLine: '1 Tràng Tiền',
+        district: 'Hoàn Kiếm',
+        lat: 21.02,
+        lng: 105.85,
+        openTime: '07:00',
+        closeTime: '22:00',
+        priceMin: 30000,
+        priceMax: 60000,
+        shortSummary: 'Quán test',
+        tagCodes: ['SPECIALTY', 'WORK_STUDY'],
+        drinkScore: 9,
+        serviceScore: 8,
+        spaceScore: 8,
+        editorialMarkdown: '## Test',
+      });
+
+      expect(mockTx.coffeeShopTag.createMany).toHaveBeenCalledWith({
+        data: [
+          { shopId: 'shop-new', tagId: 1, isPrimaryStyle: true },
+          { shopId: 'shop-new', tagId: 2, isPrimaryStyle: false },
+        ],
+        skipDuplicates: true,
+      });
+    });
+  });
+
+  describe('listAllShopsForCatalog()', () => {
+    const shops = [
+      {
+        id: 'shop-1',
+        owner: { id: 'owner-b', fullName: 'Owner B', email: 'b@test.vn' },
+      },
+      { id: 'shop-2', owner: null },
+    ];
+
+    it('ẩn email chủ quán khi người xem là SHOP_OWNER', async () => {
+      mockPrisma.coffeeShop.findMany.mockResolvedValue(shops);
+
+      const result = await service.listAllShopsForCatalog(UserRole.SHOP_OWNER);
+
+      expect(result[0].owner).toEqual({
+        id: 'owner-b',
+        fullName: 'Owner B',
+        email: null,
+      });
+      expect(result[1].owner).toBeNull();
+    });
+
+    it('giữ nguyên email chủ quán khi người xem là ADMIN', async () => {
+      mockPrisma.coffeeShop.findMany.mockResolvedValue(shops);
+
+      const result = await service.listAllShopsForCatalog(UserRole.ADMIN);
+
+      expect(result[0].owner?.email).toBe('b@test.vn');
+    });
   });
 
   describe('rejectRequest()', () => {
@@ -201,6 +348,160 @@ describe('ModerationService', () => {
       await expect(
         service.rejectRequest('bad-id', 'admin-1', { rejectionReason: 'Lý do' })
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('requestRevision()', () => {
+    it('chuyển đơn PENDING sang NEEDS_REVISION và ghi audit log', async () => {
+      mockTx.shopModerationRequest.findUniqueOrThrow.mockResolvedValue({
+        id: 'req-1',
+        status: ModerationStatus.NEEDS_REVISION,
+      });
+
+      const result = await service.requestRevision('req-1', 'admin-1', {
+        revisionReason: 'Bổ sung ảnh mặt tiền.',
+      });
+
+      expect(result.status).toBe(ModerationStatus.NEEDS_REVISION);
+      expect(mockTx.shopModerationRequest.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'req-1', status: ModerationStatus.PENDING },
+        }),
+      );
+      expect(mockTx.moderationAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          previousStatus: ModerationStatus.PENDING,
+          newStatus: ModerationStatus.NEEDS_REVISION,
+        }),
+      });
+    });
+
+    it('ném NotFoundException khi đơn không còn PENDING', async () => {
+      mockTx.shopModerationRequest.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.requestRevision('req-1', 'admin-1', { revisionReason: 'x' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockTx.moderationAuditLog.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resubmitRequest()', () => {
+    const revisionRequest = {
+      id: 'req-1',
+      requesterId: 'owner-a',
+      status: ModerationStatus.NEEDS_REVISION,
+      requestType: ModerationRequestType.CLAIM_EXISTING_SHOP,
+      targetShopId: 'shop-1',
+    };
+
+    it('ném NotFoundException khi đơn không thuộc người gửi', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue(
+        revisionRequest,
+      );
+
+      await expect(
+        service.resubmitRequest('owner-b', UserRole.SHOP_OWNER, 'req-1', {
+          proofNote: 'x',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('ném ConflictException khi đơn không ở trạng thái NEEDS_REVISION', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
+        ...revisionRequest,
+        status: ModerationStatus.PENDING,
+      });
+
+      await expect(
+        service.resubmitRequest('owner-a', UserRole.SHOP_OWNER, 'req-1', {
+          proofNote: 'x',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('ném BadRequestException khi payload không hợp lệ với loại đơn', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue(
+        revisionRequest,
+      );
+
+      await expect(
+        service.resubmitRequest('owner-a', UserRole.SHOP_OWNER, 'req-1', {
+          proofNote: '',
+          unexpectedField: true,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTx.shopModerationRequest.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('lưu payload mới và đưa đơn về PENDING', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue(
+        revisionRequest,
+      );
+      mockTx.shopModerationRequest.findUniqueOrThrow.mockResolvedValue({
+        id: 'req-1',
+        status: ModerationStatus.PENDING,
+      });
+
+      const result = await service.resubmitRequest(
+        'owner-a',
+        UserRole.SHOP_OWNER,
+        'req-1',
+        { proofNote: 'Fanpage chính chủ: fb.com/nomi' },
+      );
+
+      expect(result.status).toBe(ModerationStatus.PENDING);
+      expect(mockTx.shopModerationRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 'req-1', status: ModerationStatus.NEEDS_REVISION },
+        data: {
+          submittedPayload: { proofNote: 'Fanpage chính chủ: fb.com/nomi' },
+          status: ModerationStatus.PENDING,
+        },
+      });
+    });
+  });
+
+  describe('cancelRequest()', () => {
+    it('rút đơn đang chờ duyệt và ghi audit log', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
+        requesterId: 'owner-a',
+        status: ModerationStatus.PENDING,
+      });
+      mockTx.shopModerationRequest.findUniqueOrThrow.mockResolvedValue({
+        id: 'req-1',
+        status: ModerationStatus.CANCELLED,
+      });
+
+      const result = await service.cancelRequest('owner-a', 'req-1');
+
+      expect(result.status).toBe(ModerationStatus.CANCELLED);
+      expect(mockTx.moderationAuditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          actorId: 'owner-a',
+          newStatus: ModerationStatus.CANCELLED,
+        }),
+      });
+    });
+
+    it('ném ConflictException khi đơn đã được duyệt', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue({
+        requesterId: 'owner-a',
+        status: ModerationStatus.APPROVED,
+      });
+
+      await expect(service.cancelRequest('owner-a', 'req-1')).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('getRequestAuditLogs()', () => {
+    it('ném NotFoundException khi đơn không tồn tại', async () => {
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue(null);
+
+      await expect(service.getRequestAuditLogs('req-x')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 });

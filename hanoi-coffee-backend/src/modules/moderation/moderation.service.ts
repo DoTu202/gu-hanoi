@@ -1,8 +1,10 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
+  ValidationPipe,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -21,10 +23,31 @@ import {
   AdminRejectRequestDto,
   AdminDirectCreateShopDto,
   AdminUpdateShopStatusDto,
+  AdminRequestRevisionDto,
 } from './dto/moderation.dto.js';
+
+// The DTO a request's submittedPayload must satisfy, by request type.
+const PAYLOAD_DTO_BY_TYPE = {
+  [ModerationRequestType.NEW_SHOP_SUBMISSION]: SubmitNewShopDto,
+  [ModerationRequestType.CLAIM_EXISTING_SHOP]: ClaimExistingShopDto,
+  [ModerationRequestType.UPDATE_SHOP_INFO]: UpdateShopInfoRequestDto,
+};
+
+const CANCELLABLE_STATUSES: ModerationStatus[] = [
+  ModerationStatus.PENDING,
+  ModerationStatus.NEEDS_REVISION,
+];
 
 @Injectable()
 export class ModerationService {
+  // Resubmitted payloads are validated per request type, so they can't use the
+  // route-level pipe; same options as main.ts keep the 400 error format identical.
+  private readonly payloadValidator = new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  });
+
   constructor(private readonly prisma: PrismaService) {}
 
   async submitNewShop(requesterId: string, dto: SubmitNewShopDto) {
@@ -58,6 +81,29 @@ export class ModerationService {
     if (!targetShop) {
       throw new NotFoundException(
         'Không tìm thấy quán cà phê bạn muốn nhận quyền sở hữu.',
+      );
+    }
+    if (targetShop.ownerId === requesterId) {
+      throw new ConflictException('Bạn đã là chủ sở hữu của quán này.');
+    }
+    if (targetShop.ownerId) {
+      throw new ConflictException(
+        'Quán này đã có chủ sở hữu được xác thực. Vui lòng liên hệ Admin nếu bạn là chủ quán thực sự.',
+      );
+    }
+
+    const pendingClaim = await this.prisma.shopModerationRequest.findFirst({
+      where: {
+        requesterId,
+        targetShopId,
+        requestType: ModerationRequestType.CLAIM_EXISTING_SHOP,
+        status: ModerationStatus.PENDING,
+      },
+      select: { id: true },
+    });
+    if (pendingClaim) {
+      throw new ConflictException(
+        'Bạn đã gửi yêu cầu nhận quán này và đang chờ Admin xét duyệt.',
       );
     }
 
@@ -128,6 +174,130 @@ export class ModerationService {
     });
   }
 
+  // Owner edits a request the admin sent back, which returns it to the review queue.
+  async resubmitRequest(
+    requesterId: string,
+    requesterRole: UserRole,
+    requestId: string,
+    body: unknown,
+  ) {
+    const request = await this.prisma.shopModerationRequest.findUnique({
+      where: { id: requestId },
+    });
+    if (!request || request.requesterId !== requesterId) {
+      throw new NotFoundException('Không tìm thấy đơn xét duyệt của bạn.');
+    }
+    if (request.status !== ModerationStatus.NEEDS_REVISION) {
+      throw new ConflictException(
+        'Chỉ có thể chỉnh sửa đơn đang ở trạng thái Cần bổ sung (NEEDS_REVISION).',
+      );
+    }
+
+    const payload: object = await this.payloadValidator.transform(body, {
+      type: 'body',
+      metatype: PAYLOAD_DTO_BY_TYPE[request.requestType],
+    });
+
+    if (request.requestType === ModerationRequestType.NEW_SHOP_SUBMISSION) {
+      const { slug } = payload as SubmitNewShopDto;
+      const existingSlug = await this.prisma.coffeeShop.findUnique({
+        where: { slug },
+        select: { id: true },
+      });
+      if (existingSlug) {
+        throw new BadRequestException(
+          `Slug "${slug}" đã tồn tại trên bản đồ. Vui lòng chọn slug khác.`,
+        );
+      }
+    }
+
+    if (
+      request.requestType === ModerationRequestType.UPDATE_SHOP_INFO &&
+      request.targetShopId &&
+      requesterRole !== UserRole.ADMIN
+    ) {
+      const shop = await this.prisma.coffeeShop.findUnique({
+        where: { id: request.targetShopId },
+        select: { ownerId: true },
+      });
+      if (shop?.ownerId !== requesterId) {
+        throw new ForbiddenException(
+          'Bạn không còn là chủ sở hữu đã xác thực của quán này.',
+        );
+      }
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.shopModerationRequest.updateMany({
+        where: { id: requestId, status: ModerationStatus.NEEDS_REVISION },
+        data: {
+          submittedPayload: payload as Prisma.InputJsonValue,
+          status: ModerationStatus.PENDING,
+        },
+      });
+      if (locked.count === 0) {
+        throw new ConflictException(
+          'Đơn đã được xử lý hoặc gửi lại trước đó. Vui lòng tải lại danh sách.',
+        );
+      }
+
+      await tx.moderationAuditLog.create({
+        data: {
+          requestId,
+          actorId: requesterId,
+          previousStatus: ModerationStatus.NEEDS_REVISION,
+          newStatus: ModerationStatus.PENDING,
+          comment: 'Chủ quán đã chỉnh sửa và gửi lại đơn.',
+        },
+      });
+
+      return tx.shopModerationRequest.findUniqueOrThrow({
+        where: { id: requestId },
+      });
+    });
+  }
+
+  async cancelRequest(requesterId: string, requestId: string) {
+    const request = await this.prisma.shopModerationRequest.findUnique({
+      where: { id: requestId },
+      select: { requesterId: true, status: true },
+    });
+    if (!request || request.requesterId !== requesterId) {
+      throw new NotFoundException('Không tìm thấy đơn xét duyệt của bạn.');
+    }
+    if (!CANCELLABLE_STATUSES.includes(request.status)) {
+      throw new ConflictException(
+        'Chỉ có thể rút đơn đang chờ duyệt hoặc đang cần bổ sung.',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.shopModerationRequest.updateMany({
+        where: { id: requestId, status: { in: CANCELLABLE_STATUSES } },
+        data: { status: ModerationStatus.CANCELLED },
+      });
+      if (locked.count === 0) {
+        throw new ConflictException(
+          'Đơn vừa được Admin xử lý nên không thể rút lại.',
+        );
+      }
+
+      await tx.moderationAuditLog.create({
+        data: {
+          requestId,
+          actorId: requesterId,
+          previousStatus: request.status,
+          newStatus: ModerationStatus.CANCELLED,
+          comment: 'Chủ quán đã rút lại đơn.',
+        },
+      });
+
+      return tx.shopModerationRequest.findUniqueOrThrow({
+        where: { id: requestId },
+      });
+    });
+  }
+
   async listRequestsByStatus(
     status: ModerationStatus = ModerationStatus.PENDING,
   ) {
@@ -175,6 +345,17 @@ export class ModerationService {
     const payload = request.submittedPayload as Record<string, any>;
 
     return this.prisma.$transaction(async (tx) => {
+      // Lock the request to PENDING -> APPROVED atomically so a double submit cannot apply it twice.
+      const locked = await tx.shopModerationRequest.updateMany({
+        where: { id: requestId, status: ModerationStatus.PENDING },
+        data: { status: ModerationStatus.APPROVED },
+      });
+      if (locked.count === 0) {
+        throw new NotFoundException(
+          'Yêu cầu xét duyệt không tồn tại hoặc đã được xử lý trước đó.',
+        );
+      }
+
       let publishedShopId = request.targetShopId;
 
       // Approve a new shop submission.
@@ -189,6 +370,16 @@ export class ModerationService {
         const markdown =
           dto.editorialMarkdown ||
           `### Trải Nghiệm Tại ${payload.name}\n- **Địa chỉ:** ${payload.addressLine}, Quận ${payload.district}\n- **Điểm nhấn:** ${payload.shortSummary}`;
+
+        const slugTaken = await tx.coffeeShop.findUnique({
+          where: { slug: payload.slug },
+          select: { id: true },
+        });
+        if (slugTaken) {
+          throw new ConflictException(
+            `Slug "${payload.slug}" đã được quán khác sử dụng trong lúc chờ duyệt. Vui lòng từ chối đơn và yêu cầu chủ quán gửi lại.`,
+          );
+        }
 
         const createdShop = await tx.coffeeShop.create({
           data: {
@@ -272,10 +463,19 @@ export class ModerationService {
         request.requestType === ModerationRequestType.CLAIM_EXISTING_SHOP &&
         request.targetShopId
       ) {
-        await tx.coffeeShop.update({
-          where: { id: request.targetShopId },
+        // Never silently take a shop away from an existing verified owner.
+        const claimed = await tx.coffeeShop.updateMany({
+          where: {
+            id: request.targetShopId,
+            OR: [{ ownerId: null }, { ownerId: request.requesterId }],
+          },
           data: { ownerId: request.requesterId },
         });
+        if (claimed.count === 0) {
+          throw new ConflictException(
+            'Quán này đã thuộc về một chủ sở hữu khác. Vui lòng từ chối đơn claim hoặc gỡ quyền chủ cũ trước.',
+          );
+        }
         await tx.user.update({
           where: { id: request.requesterId },
           data: { isVerifiedOwner: true },
@@ -332,8 +532,9 @@ export class ModerationService {
             Array.isArray(payload.signatureDrinks) &&
             payload.signatureDrinks.length > 0
           ) {
+            // Only replace signature items; keep the rest of the menu.
             await tx.shopMenuItem.deleteMany({
-              where: { shopId: request.targetShopId },
+              where: { shopId: request.targetShopId, category: 'SIGNATURE' },
             });
             await tx.shopMenuItem.createMany({
               data: payload.signatureDrinks.map((drinkName: string) => ({
@@ -419,6 +620,61 @@ export class ModerationService {
     });
   }
 
+  async requestRevision(
+    requestId: string,
+    adminId: string,
+    dto: AdminRequestRevisionDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.shopModerationRequest.updateMany({
+        where: { id: requestId, status: ModerationStatus.PENDING },
+        data: {
+          status: ModerationStatus.NEEDS_REVISION,
+          adminReviewerId: adminId,
+          rejectionOrRevisionReason: dto.revisionReason,
+          reviewedAt: new Date(),
+        },
+      });
+      if (locked.count === 0) {
+        throw new NotFoundException(
+          'Yêu cầu xét duyệt không tồn tại hoặc đã được xử lý.',
+        );
+      }
+
+      await tx.moderationAuditLog.create({
+        data: {
+          requestId,
+          actorId: adminId,
+          previousStatus: ModerationStatus.PENDING,
+          newStatus: ModerationStatus.NEEDS_REVISION,
+          comment: dto.revisionReason,
+        },
+      });
+
+      return tx.shopModerationRequest.findUniqueOrThrow({
+        where: { id: requestId },
+      });
+    });
+  }
+
+  async getRequestAuditLogs(requestId: string) {
+    const request = await this.prisma.shopModerationRequest.findUnique({
+      where: { id: requestId },
+      select: { id: true },
+    });
+    if (!request) {
+      throw new NotFoundException('Không tìm thấy yêu cầu xét duyệt.');
+    }
+
+    return this.prisma.moderationAuditLog.findMany({
+      where: { requestId },
+      include: {
+        actor: { select: { id: true, fullName: true, role: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   // Create and publish a shop without the review queue.
   async adminDirectCreateShop(adminId: string, dto: AdminDirectCreateShopDto) {
     const existingSlug = await this.prisma.coffeeShop.findUnique({
@@ -493,10 +749,10 @@ export class ModerationService {
         });
         if (styleTags.length > 0) {
           await tx.coffeeShopTag.createMany({
-            data: styleTags.map((t) => ({
+            data: styleTags.map((t, idx) => ({
               shopId: createdShop.id,
               tagId: t.id,
-              weight: 1.0,
+              isPrimaryStyle: idx === 0,
             })),
             skipDuplicates: true,
           });
@@ -508,9 +764,9 @@ export class ModerationService {
   }
 
   // List all shops for Admin Catalog & Merchant Claim search.
-  async listAllShopsForCatalog(q?: string) {
+  async listAllShopsForCatalog(viewerRole: UserRole, q?: string) {
     const keyword = q?.trim();
-    return this.prisma.coffeeShop.findMany({
+    const shops = await this.prisma.coffeeShop.findMany({
       where: keyword
         ? {
             OR: [
@@ -531,6 +787,14 @@ export class ModerationService {
       orderBy: [{ overallExperienceScore: 'desc' }, { updatedAt: 'desc' }],
       take: 150,
     });
+
+    if (viewerRole === UserRole.ADMIN) {
+      return shops;
+    }
+    // Owners only use this list to find shops to claim; hide other owners' emails.
+    return shops.map((shop) =>
+      shop.owner ? { ...shop, owner: { ...shop.owner, email: null } } : shop,
+    );
   }
 
   // Update shop visibility status.

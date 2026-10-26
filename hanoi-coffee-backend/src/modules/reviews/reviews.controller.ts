@@ -1,4 +1,11 @@
-import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ReviewsService } from './reviews.service.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
@@ -12,7 +19,7 @@ export class ReviewsController {
   @Post()
   async createReview(
     @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
-    @Param('shopId') shopId: string,
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
     @Body() dto: CreateReviewDto,
   ) {
     return this.reviewsService.createExperienceReview(user.id, shopId, dto);

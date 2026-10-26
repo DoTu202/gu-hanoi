@@ -1,4 +1,13 @@
-import { Controller, Get, Param, Query, Post, UseGuards, Body} from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ShopsService } from './shops.service.js';
 import { NearbyShopsQueryDto, RecordInteractionDto } from './dto/nearby-shops.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
@@ -38,7 +47,7 @@ export class ShopsController {
   @Post(':shopId/bookmark')
   async toggleBookmark(
     @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
-    @Param('shopId') shopId: string,
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
   ) {
     return this.shopsService.toggleBookmarkShop(user.id, shopId);
   }
@@ -47,7 +56,7 @@ export class ShopsController {
   @Post(':shopId/interactions')
   async recordInteraction(
     @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
-    @Param('shopId') shopId: string,
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
     @Body() dto: RecordInteractionDto,
   ) {
     return this.shopsService.recordUserInteraction(user.id, shopId, dto);

@@ -77,9 +77,13 @@ export class RecordInteractionDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   userLat?: number;
 
   @IsOptional()
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   userLng?: number;
 }

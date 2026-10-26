@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   MinLength,
   IsArray,
   IsBoolean,
@@ -15,6 +16,7 @@ import { UserRole } from '@prisma/client';
 
 export class RegisterDto {
   @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
+  @MaxLength(255)
   email: string;
 
   @IsString()
@@ -23,6 +25,7 @@ export class RegisterDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Họ và tên không được để trống' })
+  @MaxLength(150)
   fullName: string;
 
   // Public registration must not grant ADMIN access.

@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+const REVIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
 
@@ -14,8 +21,13 @@ export class ReviewsService {
     const shop = await this.prisma.coffeeShop.findUnique({
       where: { id: shopId },
     });
-    if (!shop) {
+    if (!shop || shop.status !== 'PUBLISHED') {
       throw new NotFoundException('Không tìm thấy quán cà phê cần đánh giá.');
+    }
+    if (shop.ownerId === userId) {
+      throw new ForbiddenException(
+        'Chủ quán không thể tự đánh giá quán của mình.',
+      );
     }
 
     // Verify the visit location is within 150 meters of the shop.
@@ -37,6 +49,23 @@ export class ReviewsService {
 
     // Save the review and recalculate shop scores in one transaction.
     return this.prisma.$transaction(async (tx) => {
+      // Serialize reviews per shop so concurrent aggregates always see each other's rows.
+      await tx.$queryRaw`SELECT id FROM coffee_shops WHERE id = ${shopId}::uuid FOR UPDATE`;
+
+      const recentReview = await tx.experienceReview.findFirst({
+        where: {
+          shopId,
+          userId,
+          createdAt: { gte: new Date(Date.now() - REVIEW_COOLDOWN_MS) },
+        },
+        select: { id: true },
+      });
+      if (recentReview) {
+        throw new ConflictException(
+          'Bạn đã đánh giá quán này trong 24 giờ qua. Vui lòng quay lại sau nhé!',
+        );
+      }
+
       const review = await tx.experienceReview.create({
         data: {
           shopId,

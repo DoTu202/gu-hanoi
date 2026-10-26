@@ -2,7 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
+  ParseEnumPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -17,6 +21,7 @@ import {
   UpdateShopInfoRequestDto,
   AdminDirectCreateShopDto,
   AdminUpdateShopStatusDto,
+  AdminRequestRevisionDto,
 } from './dto/moderation.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
@@ -46,7 +51,7 @@ export class ModerationController {
   async claimExistingShop(
     @currentUserDecorator.CurrentUser()
     user: currentUserDecorator.ActiveUserData,
-    @Param('shopId') shopId: string,
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
     @Body() dto: ClaimExistingShopDto,
   ) {
     return this.moderationService.submitClaimShop(user.id, shopId, dto);
@@ -66,7 +71,7 @@ export class ModerationController {
   async requestShopInfoUpdate(
     @currentUserDecorator.CurrentUser()
     user: currentUserDecorator.ActiveUserData,
-    @Param('shopId') shopId: string,
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
     @Body() dto: UpdateShopInfoRequestDto,
   ) {
     return this.moderationService.submitUpdateShopInfo(
@@ -86,12 +91,43 @@ export class ModerationController {
     return this.moderationService.getMyRequests(user.id);
   }
 
+  // Body shape depends on the request type, so it is validated in the service.
+  @Patch('merchant/requests/:id')
+  @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
+  async resubmitRequest(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+    @Param('id', new ParseUUIDPipe()) requestId: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.moderationService.resubmitRequest(
+      user.id,
+      user.role as UserRole,
+      requestId,
+      body,
+    );
+  }
+
+  @Post('merchant/requests/:id/cancel')
+  @Roles(UserRole.SHOP_OWNER, UserRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async cancelRequest(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+    @Param('id', new ParseUUIDPipe()) requestId: string,
+  ) {
+    return this.moderationService.cancelRequest(user.id, requestId);
+  }
+
 
   // Admin moderation endpoints.
 
   @Get('admin/moderation-requests')
   @Roles(UserRole.ADMIN)
-  async listPending(@Query('status') status?: ModerationStatus) {
+  async listPending(
+    @Query('status', new ParseEnumPipe(ModerationStatus, { optional: true }))
+    status?: ModerationStatus,
+  ) {
     return this.moderationService.listRequestsByStatus(
       status || ModerationStatus.PENDING,
     );
@@ -100,7 +136,7 @@ export class ModerationController {
   @Post('admin/moderation-requests/:id/approve')
   @Roles(UserRole.ADMIN)
   async approve(
-    @Param('id') requestId: string,
+    @Param('id', new ParseUUIDPipe()) requestId: string,
     @currentUserDecorator.CurrentUser()
     admin: currentUserDecorator.ActiveUserData,
     @Body() dto: AdminApproveRequestDto,
@@ -108,10 +144,27 @@ export class ModerationController {
     return this.moderationService.approveRequest(requestId, admin.id, dto);
   }
 
+  @Post('admin/moderation-requests/:id/request-revision')
+  @Roles(UserRole.ADMIN)
+  async requestRevision(
+    @Param('id', new ParseUUIDPipe()) requestId: string,
+    @currentUserDecorator.CurrentUser()
+    admin: currentUserDecorator.ActiveUserData,
+    @Body() dto: AdminRequestRevisionDto,
+  ) {
+    return this.moderationService.requestRevision(requestId, admin.id, dto);
+  }
+
+  @Get('admin/moderation-requests/:id/audit-logs')
+  @Roles(UserRole.ADMIN)
+  async getAuditLogs(@Param('id', new ParseUUIDPipe()) requestId: string) {
+    return this.moderationService.getRequestAuditLogs(requestId);
+  }
+
   @Post('admin/moderation-requests/:id/reject')
   @Roles(UserRole.ADMIN)
   async reject(
-    @Param('id') requestId: string,
+    @Param('id', new ParseUUIDPipe()) requestId: string,
     @currentUserDecorator.CurrentUser()
     admin: currentUserDecorator.ActiveUserData,
     @Body() dto: AdminRejectRequestDto,
@@ -122,8 +175,15 @@ export class ModerationController {
   // List all shops for Admin Catalog & Merchant Claim search.
   @Get('admin/shops')
   @Roles(UserRole.ADMIN, UserRole.SHOP_OWNER)
-  async adminListShops(@Query('q') q?: string) {
-    return this.moderationService.listAllShopsForCatalog(q);
+  async adminListShops(
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
+    @Query('q') q?: string,
+  ) {
+    return this.moderationService.listAllShopsForCatalog(
+      user.role as UserRole,
+      q,
+    );
   }
 
   // Create and publish a shop without the review queue.
@@ -141,7 +201,7 @@ export class ModerationController {
   @Patch('admin/shops/:shopId/status')
   @Roles(UserRole.ADMIN)
   async adminUpdateStatus(
-    @Param('shopId') shopId: string,
+    @Param('shopId', new ParseUUIDPipe()) shopId: string,
     @Body() dto: AdminUpdateShopStatusDto,
   ) {
     return this.moderationService.adminUpdateShopStatus(shopId, dto);

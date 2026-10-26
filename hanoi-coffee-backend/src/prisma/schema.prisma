@@ -43,6 +43,7 @@ enum ModerationRequestType {
 
 enum ModerationStatus {
   PENDING
+  NEEDS_REVISION // Admin sent the request back; the owner edits and resubmits it.
   APPROVED
   REJECTED
   CANCELLED
@@ -222,6 +223,7 @@ model CoffeeShop {
 
   @@index([status, district, overallExperienceScore(sort: Desc)], name: "idx_shops_published_score")
   @@index([location], name: "idx_shops_location_gist", type: Gist)
+  @@index([ownerId], name: "idx_shops_owner")
   @@map("coffee_shops")
 }
 
@@ -248,6 +250,7 @@ model ShopMenuItem {
   imageUrl    String?    @map("image_url")
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([shopId], name: "idx_menu_items_shop")
   @@map("shop_menu_items")
 }
 
@@ -272,6 +275,8 @@ model ShopModerationRequest {
   auditLogs                 ModerationAuditLog[]
 
   @@index([status, createdAt(sort: Asc)], name: "idx_moderation_pending")
+  @@index([requesterId, createdAt(sort: Desc)], name: "idx_moderation_requester")
+  @@index([targetShopId], name: "idx_moderation_target_shop")
   @@map("shop_moderation_requests")
 }
 
@@ -286,6 +291,7 @@ model ModerationAuditLog {
   comment        String?
   createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([requestId], name: "idx_audit_logs_request")
   @@map("moderation_audit_logs")
 }
 
@@ -306,6 +312,8 @@ model ExperienceReview {
   status          String     @default("PUBLISHED") @db.VarChar(20)
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([shopId, status, createdAt(sort: Desc)], name: "idx_reviews_shop_status_time")
+  @@index([userId, shopId, createdAt(sort: Desc)], name: "idx_reviews_user_shop_time")
   @@map("experience_reviews")
 }
 
@@ -321,6 +329,8 @@ model UserShopInteraction {
   userLng         Float?     @map("user_lng")
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([userId, interactionType, createdAt(sort: Desc)], name: "idx_interactions_user_type_time")
+  @@index([shopId], name: "idx_interactions_shop")
   @@map("user_shop_interactions")
 }
 
@@ -339,7 +349,7 @@ model ChatConversation {
 
   messages        ChatMessage[]
 
-  @@unique([userId, shopId], name: "uq_chat_user_shop")
+  @@unique([userId, shopId], name: "uq_chat_user_shop", map: "uq_chat_user_shop")
   @@index([userId, lastMessageAt(sort: Desc)], name: "idx_chat_conv_user_last")
   @@index([shopId, lastMessageAt(sort: Desc)], name: "idx_chat_conv_shop_last")
   @@map("chat_conversations")

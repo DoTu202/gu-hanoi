@@ -6,18 +6,34 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Max,
+  MaxLength,
   Min,
   IsEnum
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const TIME_MESSAGE = 'Giờ phải theo định dạng HH:mm (ví dụ 07:30)';
+
+// The open-now SQL compares times as text, so "7:30" must be stored as "07:30".
+const NormalizeTime = () =>
+  Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return /^\d:[0-5]\d$/.test(trimmed) ? `0${trimmed}` : trimmed;
+  });
 
 export class SubmitNewShopDto {
   @IsString()
   @IsNotEmpty({ message: 'Tên quán không được để trống' })
+  @MaxLength(255)
   name: string;
 
   @IsString()
   @IsNotEmpty({ message: 'Slug định danh không được để trống' })
+  @MaxLength(255)
   slug: string;
 
   @IsString()
@@ -26,6 +42,7 @@ export class SubmitNewShopDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Quận không được để trống' })
+  @MaxLength(100)
   district: string;
 
   @IsNumber()
@@ -38,20 +55,27 @@ export class SubmitNewShopDto {
   @Max(180)
   lng: number;
 
+  @NormalizeTime()
   @IsString()
+  @Matches(TIME_PATTERN, { message: TIME_MESSAGE })
   openTime: string;
 
+  @NormalizeTime()
   @IsString()
+  @Matches(TIME_PATTERN, { message: TIME_MESSAGE })
   closeTime: string;
 
   @IsNumber()
+  @Min(0)
   priceMin: number;
 
   @IsNumber()
+  @Min(0)
   priceMax: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   wifiPassword?: string;
 
   @IsOptional()
@@ -64,6 +88,7 @@ export class SubmitNewShopDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(300)
   shortSummary: string;
 
   @IsOptional()
@@ -106,11 +131,15 @@ export class ClaimExistingShopDto {
 
 export class UpdateShopInfoRequestDto {
   @IsOptional()
+  @NormalizeTime()
   @IsString()
+  @Matches(TIME_PATTERN, { message: TIME_MESSAGE })
   openTime?: string;
 
   @IsOptional()
+  @NormalizeTime()
   @IsString()
+  @Matches(TIME_PATTERN, { message: TIME_MESSAGE })
   closeTime?: string;
 
   @IsOptional()
@@ -120,14 +149,17 @@ export class UpdateShopInfoRequestDto {
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
   priceMin?: number;
 
   @IsOptional()
   @IsNumber()
+  @Min(0)
   priceMax?: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   wifiPassword?: string;
 
   @IsOptional()
@@ -186,6 +218,16 @@ export class AdminRejectRequestDto {
     message: 'Vui lòng nêu rõ lý do từ chối hoặc yêu cầu bổ sung cho chủ quán',
   })
   rejectionReason: string;
+}
+
+// Admin asks the owner to fix and resubmit a pending request.
+export class AdminRequestRevisionDto {
+  @IsString()
+  @IsNotEmpty({
+    message: 'Vui lòng nêu rõ những điểm chủ quán cần chỉnh sửa hoặc bổ sung',
+  })
+  @MaxLength(2000)
+  revisionReason: string;
 }
 
 // Admin request to create and publish a shop.

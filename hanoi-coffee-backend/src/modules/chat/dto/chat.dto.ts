@@ -1,8 +1,10 @@
 import {
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -17,17 +19,23 @@ export class AskAiAssistantDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(-90)
+  @Max(90)
   lat?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
+  @Min(-180)
+  @Max(180)
   lng?: number;
 
+  // Same ceiling as NearbyShopsQueryDto, since the assistant builds that query directly.
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(500)
+  @Max(25000)
   radiusMeters?: number;
 }
 
@@ -36,4 +44,14 @@ export class SendDirectMessageDto {
   @IsNotEmpty({ message: 'Nội dung tin nhắn không được để trống.' })
   @MaxLength(1000)
   content!: string;
+}
+
+// Optional message window; omitting it keeps the full history (original response).
+export class MessageLimitQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  messageLimit?: number;
 }

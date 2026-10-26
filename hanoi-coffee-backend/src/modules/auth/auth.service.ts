@@ -13,9 +13,17 @@ import {
 } from './dto/auth.dto.js';
 import { UserRole, AuthProvider } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import {
+  getJwtAccessSecret,
+  getJwtRefreshSecret,
+} from '../../config/jwt.config.js';
 
 @Injectable()
 export class AuthService {
+  private readonly accessSecret = getJwtAccessSecret();
+  private readonly refreshSecret = getJwtRefreshSecret();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -171,10 +179,7 @@ export class AuthService {
         sub: string;
         email: string;
         role: UserRole;
-      }>(dto.refreshToken, {
-        secret:
-          process.env.JWT_REFRESH_SECRET || 'hanoi_coffee_refresh_secret_2026',
-      });
+      }>(dto.refreshToken, { secret: this.refreshSecret });
 
       const user = await this.prisma.user.findUnique({
         where: { id: payload.sub },
@@ -186,11 +191,9 @@ export class AuthService {
         );
       }
 
-      const isRefreshTokenValid = await bcrypt.compare(
-        dto.refreshToken,
-        user.hashedRefreshToken,
-      );
-      if (!isRefreshTokenValid) {
+      if (
+        !this.matchesRefreshTokenHash(dto.refreshToken, user.hashedRefreshToken)
+      ) {
         throw new UnauthorizedException('Refresh Token không hợp lệ.');
       }
 
@@ -228,23 +231,36 @@ export class AuthService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-        secret:
-          process.env.JWT_ACCESS_SECRET || 'hanoi_coffee_access_secret_2026',
+        secret: this.accessSecret,
         expiresIn: '1d',
       }),
+      // jwtid makes every refresh token unique, even when issued in the same second.
       this.jwtService.signAsync(payload, {
-        secret:
-          process.env.JWT_REFRESH_SECRET || 'hanoi_coffee_refresh_secret_2026',
+        secret: this.refreshSecret,
         expiresIn: '7d',
+        jwtid: randomUUID(),
       }),
     ]);
 
-    const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { hashedRefreshToken },
+      data: { hashedRefreshToken: this.hashRefreshToken(refreshToken) },
     });
 
     return { accessToken, refreshToken };
+  }
+
+  // SHA-256 instead of bcrypt: bcrypt only reads the first 72 bytes, which are
+  // identical for every refresh token of the same user, so old tokens would still match.
+  private hashRefreshToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private matchesRefreshTokenHash(token: string, storedHash: string): boolean {
+    const candidate = Buffer.from(this.hashRefreshToken(token), 'hex');
+    const stored = Buffer.from(storedHash, 'hex');
+    return (
+      candidate.length === stored.length && timingSafeEqual(candidate, stored)
+    );
   }
 }

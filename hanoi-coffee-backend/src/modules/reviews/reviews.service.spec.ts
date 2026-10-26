@@ -1,17 +1,27 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ReviewsService } from './reviews.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const mockTx = {
-  experienceReview: { create: vi.fn(), aggregate: vi.fn() },
+  experienceReview: {
+    create: vi.fn(),
+    aggregate: vi.fn(),
+    findFirst: vi.fn(),
+  },
   coffeeShop: { update: vi.fn() },
+  $queryRaw: vi.fn(),
 };
 
 const mockShop = {
   id: 'shop-1',
   status: 'PUBLISHED',
+  ownerId: 'owner-1',
   editorialDrinkScore: 8.0,
   editorialServiceScore: 7.5,
   editorialSpaceScore: 8.5,
@@ -28,6 +38,7 @@ describe('ReviewsService', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockTx.experienceReview.findFirst.mockResolvedValue(null);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -55,6 +66,35 @@ describe('ReviewsService', () => {
       await expect(
         service.createExperienceReview('user-1', 'bad-shop-id', dto)
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('ném NotFoundException khi quán chưa PUBLISHED', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({
+        ...mockShop,
+        status: 'PENDING_REVIEW',
+      });
+
+      await expect(
+        service.createExperienceReview('user-1', 'shop-1', dto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('ném ForbiddenException khi chủ quán tự đánh giá quán của mình', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(mockShop);
+
+      await expect(
+        service.createExperienceReview('owner-1', 'shop-1', dto),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('ném ConflictException khi user đã đánh giá quán trong 24 giờ qua', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue(mockShop);
+      mockTx.experienceReview.findFirst.mockResolvedValue({ id: 'review-0' });
+
+      await expect(
+        service.createExperienceReview('user-1', 'shop-1', dto),
+      ).rejects.toThrow(ConflictException);
+      expect(mockTx.experienceReview.create).not.toHaveBeenCalled();
     });
 
     it('tạo review thành công, isVerifiedVisit = false khi không gửi tọa độ', async () => {

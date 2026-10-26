@@ -224,3 +224,119 @@ describe('Reviews API (e2e)', () => {
       .expect(400);
   });
 });
+
+describe('Health & Moderation lifecycle (e2e)', () => {
+  let app: INestApplication<any>;
+  let ownerToken: string;
+  let adminToken: string;
+
+  const login = async (email: string) => {
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'Password@123' })
+      .expect(200);
+    return res.body.accessToken as string;
+  };
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    await app.init();
+
+    // Seeded accounts from src/prisma/seed.ts.
+    ownerToken = await login('owner@hanoicoffee.vn');
+    adminToken = await login('admin@hanoicoffee.vn');
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('GET /api/v1/health → 200 khi database hoạt động', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    expect(res.body).toMatchObject({ status: 'ok', database: 'up' });
+  });
+
+  it('đơn đi qua NEEDS_REVISION → gửi lại → rút đơn, ghi đủ audit log', async () => {
+    const slug = `e2e-revision-${Date.now()}`;
+    const submission = {
+      name: 'E2E Revision Café',
+      slug,
+      addressLine: '1 Hàng Bài',
+      district: 'Hoàn Kiếm',
+      lat: 21.02,
+      lng: 105.85,
+      openTime: '7:30',
+      closeTime: '22:00',
+      priceMin: 30000,
+      priceMax: 60000,
+      shortSummary: 'Quán e2e',
+    };
+
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/merchant/submissions')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send(submission)
+      .expect(201);
+    const requestId = created.body.id as string;
+    expect(created.body.submittedPayload.openTime).toBe('07:30');
+
+    const revised = await request(app.getHttpServer())
+      .post(`/api/v1/admin/moderation-requests/${requestId}/request-revision`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ revisionReason: 'Bổ sung ảnh mặt tiền quán.' })
+      .expect(201);
+    expect(revised.body.status).toBe('NEEDS_REVISION');
+
+    // Approving is only possible while PENDING.
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/moderation-requests/${requestId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({})
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/merchant/requests/${requestId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ ...submission, unknownField: 'x' })
+      .expect(400);
+
+    const resubmitted = await request(app.getHttpServer())
+      .patch(`/api/v1/merchant/requests/${requestId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ ...submission, shortSummary: 'Đã bổ sung ảnh' })
+      .expect(200);
+    expect(resubmitted.body.status).toBe('PENDING');
+    expect(resubmitted.body.submittedPayload.shortSummary).toBe('Đã bổ sung ảnh');
+
+    const cancelled = await request(app.getHttpServer())
+      .post(`/api/v1/merchant/requests/${requestId}/cancel`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(cancelled.body.status).toBe('CANCELLED');
+
+    const logs = await request(app.getHttpServer())
+      .get(`/api/v1/admin/moderation-requests/${requestId}/audit-logs`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(logs.body.map((l: { newStatus: string }) => l.newStatus)).toEqual([
+      'NEEDS_REVISION',
+      'PENDING',
+      'CANCELLED',
+    ]);
+  });
+
+  it('owner không xem được audit log của Admin', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/moderation-requests/00000000-0000-0000-0000-000000000000/audit-logs')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(403);
+  });
+});
