@@ -15,6 +15,7 @@ import {
   EmptyStateCard,
   LoadingView,
   LogoutChip,
+  NotificationBell,
   SegmentedControl,
   SegmentOption,
 } from "../../components/ui";
@@ -118,7 +119,12 @@ export const AdminModerationScreen: React.FC = () => {
         kickerIcon="shield-crown"
         title="Kiểm Duyệt & Chấm Điểm"
         showBrandLogo
-        rightSlot={<LogoutChip label="Thoát" />}
+        rightSlot={
+          <View style={styles.headerActions}>
+            <NotificationBell />
+            <LogoutChip label="Thoát" />
+          </View>
+        }
       >
         <SegmentedControl
           options={statusOptions}
@@ -218,6 +224,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   typeFilterBar: {
     paddingTop: 12,
     paddingBottom: 4,

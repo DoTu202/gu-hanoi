@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { RouteProp, useRoute } from "@react-navigation/native";
+import { OwnerTabParamList } from "../../navigation/types";
 import {
   ActivityIndicator,
   Alert,
@@ -29,7 +31,13 @@ type SubTab = "FORM" | "HISTORY";
 
 export const OwnerSubmitShopScreen: React.FC = () => {
   const { horizontalPadding, contentMaxWidth } = useResponsive();
+  const route = useRoute<RouteProp<OwnerTabParamList, "OwnerSubmitTab">>();
   const [activeSubTab, setActiveSubTab] = useState<SubTab>("FORM");
+  // Mở thẳng Lịch sử phiếu khi đến từ thông báo kết quả duyệt.
+  const requestedSubTab = route.params?.initialSubTab;
+  useEffect(() => {
+    if (requestedSubTab) setActiveSubTab(requestedSubTab);
+  }, [requestedSubTab]);
   const submissions = useMerchantSubmissions();
   const form = useSubmitShopForm();
   const { pendingCount, approvedCount, totalCount, needsRevisionCount } = submissions.stats;

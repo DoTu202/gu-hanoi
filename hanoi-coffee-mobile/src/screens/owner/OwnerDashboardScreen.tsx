@@ -17,8 +17,14 @@ import {
   OwnedShopSelector,
   SignatureMenuSection,
   UpdateOperationsModal,
+  ShopInsightsCard,
 } from "../../components/owner";
-import { AppScreenHeader, EmptyStateCard, LoadingView } from "../../components/ui";
+import {
+  AppScreenHeader,
+  EmptyStateCard,
+  LoadingView,
+  NotificationBell,
+} from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useMerchantShops, useResponsive, useShopNavigation } from "../../hooks";
 import { COLORS } from "../../theme/theme";
@@ -92,16 +98,19 @@ export const OwnerDashboardScreen: React.FC = () => {
         title={user?.fullName || "Chủ Quán Gu Hà Nội"}
         showBrandLogo
         rightSlot={
-          <TouchableOpacity
-            style={styles.claimTopBtn}
-            onPress={handleOpenClaimModal}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="key-outline" size={14} color={COLORS.white} />
-            <Text style={styles.claimTopBtnText} numberOfLines={1}>
-              Claim Quán
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <NotificationBell />
+            <TouchableOpacity
+              style={styles.claimTopBtn}
+              onPress={handleOpenClaimModal}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="key-outline" size={14} color={COLORS.white} />
+              <Text style={styles.claimTopBtnText} numberOfLines={1}>
+                Claim Quán
+              </Text>
+            </TouchableOpacity>
+          </View>
         }
       >
         {merchant.ownedShops.length > 0 ? (
@@ -156,6 +165,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                 onEditOperations={handleOpenEdit}
               />
               <SignatureMenuSection shop={activeShop} rf={rf} onEditMenu={handleOpenEdit} />
+              <ShopInsightsCard shopId={activeShop.id} />
             </>
           )}
         </View>
@@ -186,6 +196,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   claimTopBtn: {
     flexDirection: "row",
     alignItems: "center",

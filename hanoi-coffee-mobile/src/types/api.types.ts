@@ -123,6 +123,7 @@ export interface ExperienceReviewItem {
   orderedItems: string[];
   visitPurpose?: string | null;
   reviewMarkdown: string;
+  photos?: string[];
   isVerifiedVisit: boolean;
   status?: ReviewStatus;
   createdAt: string;
@@ -150,6 +151,7 @@ export interface ReviewMutationResponse {
 }
 
 export interface UpdateReviewPayload {
+  photos?: string[];
   drinkRating?: number;
   serviceRating?: number;
   spaceRating?: number;
@@ -501,4 +503,48 @@ export interface ChangePasswordResponse {
   message: string;
   accessToken: string;
   refreshToken: string;
+}
+
+export type NotificationType =
+  | "MODERATION_NEW_REQUEST"
+  | "MODERATION_DECISION"
+  | "CHAT_MESSAGE"
+  | "REVIEW_HIDDEN";
+
+/** `data` chứa id để mở đúng màn hình (requestId, conversationId, shopId, shopSlug, reviewId…). */
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export type InsightsRange = "7d" | "30d";
+
+export interface ShopInsights {
+  shopId: string;
+  shopName: string;
+  range: InsightsRange;
+  from: string;
+  totals: {
+    views: number;
+    detailReads: number;
+    directions: number;
+    shares: number;
+    newBookmarks: number;
+  };
+  activeBookmarks: number;
+  /** Đủ N ngày theo giờ Hà Nội (YYYY-MM-DD), cũ nhất trước; ngày trống = 0. */
+  daily: Array<{ date: string; views: number; detailReads: number; directions: number }>;
+  reviews: {
+    count: number;
+    avgDrink: number | null;
+    avgService: number | null;
+    avgSpace: number | null;
+  };
+  chats: { newConversations: number; customerMessages: number };
+  score: { overallExperienceScore: number; totalReviewsCount: number };
 }

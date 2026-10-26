@@ -1,5 +1,13 @@
 import React, { ReactNode } from "react";
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   HANOI_DISTRICT_PRESETS,
@@ -7,6 +15,7 @@ import {
   PRICE_PRESETS,
 } from "../../constants/shopPresets";
 import { SubmitShopFormState } from "../../hooks/useSubmitShopForm";
+import { useImageUpload } from "../../hooks/useImageUpload";
 import { COLORS, STYLE_TAGS_META } from "../../theme/theme";
 import { slugifyVietnamese } from "../../utils/formatters";
 import { ChipOption, ChipSelector, FormField, PrimaryButton } from "../ui";
@@ -241,6 +250,11 @@ export const SubmitShopForm: React.FC<SubmitShopFormProps> = ({
           </View>
         </View>
 
+        <CoverImageField
+          value={form.coverImageUrl}
+          onChange={form.setCoverImageUrl}
+        />
+
         <FormField
           label="Điểm nhấn không gian & câu chuyện quán (Short Summary) *"
           value={form.shortSummary}
@@ -278,6 +292,72 @@ const SwitchLine: React.FC<{
     />
   </View>
 );
+
+/** Ảnh bìa quán (16:9) tải lên Cloudinary; tuỳ chọn. */
+const CoverImageField: React.FC<{ value: string; onChange: (url: string) => void }> = ({
+  value,
+  onChange,
+}) => {
+  const { pickAndUpload, uploading } = useImageUpload("shop-cover", { aspect: [16, 9] });
+
+  const handlePick = async () => {
+    const url = await pickAndUpload();
+    if (url) onChange(url);
+  };
+
+  return (
+    <View>
+      <Text style={coverStyles.label}>Ảnh bìa quán (không bắt buộc)</Text>
+      <TouchableOpacity
+        style={coverStyles.box}
+        onPress={handlePick}
+        disabled={uploading}
+        activeOpacity={0.85}
+      >
+        {uploading ? (
+          <ActivityIndicator color={COLORS.primary} />
+        ) : value ? (
+          <Image source={{ uri: value }} style={coverStyles.image} />
+        ) : (
+          <View style={coverStyles.placeholder}>
+            <Ionicons name="image-outline" size={26} color={COLORS.primary} />
+            <Text style={coverStyles.placeholderText}>Chọn ảnh mặt tiền hoặc không gian quán</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+      {value ? (
+        <TouchableOpacity onPress={() => onChange("")}>
+          <Text style={coverStyles.remove}>Bỏ ảnh này</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+};
+
+const coverStyles = StyleSheet.create({
+  label: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.textMuted,
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  box: {
+    aspectRatio: 16 / 9,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  image: { width: "100%", height: "100%" },
+  placeholder: { alignItems: "center", gap: 6, paddingHorizontal: 16 },
+  placeholderText: { fontSize: 12, color: COLORS.textMuted, textAlign: "center" },
+  remove: { fontSize: 12, fontWeight: "700", color: COLORS.danger, marginTop: 6 },
+});
 
 const styles = StyleSheet.create({
   label: {

@@ -5,6 +5,7 @@ import { ExperienceReviewItem, UpdateReviewPayload } from "../../types/api.types
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { FormField } from "../ui/FormField";
 import { PrimaryButton } from "../ui/PrimaryButton";
+import { ReviewPhotoPicker } from "./ReviewPhotoPicker";
 
 export interface EditReviewModalProps {
   /** Bài đang sửa; `null` thì đóng modal. */
@@ -31,6 +32,7 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
   const [service, setService] = useState("");
   const [space, setSpace] = useState("");
   const [text, setText] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
 
   useEffect(() => {
     if (!review) return;
@@ -38,6 +40,7 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
     setService(String(review.serviceRating));
     setSpace(String(review.spaceRating));
     setText(review.reviewMarkdown);
+    setPhotos(review.photos ?? []);
   }, [review]);
 
   const handleSubmit = async () => {
@@ -59,6 +62,7 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
         serviceRating,
         spaceRating,
         reviewMarkdown: text.trim(),
+        photos,
       });
     } catch {
       // Màn hình cha đã báo lỗi; giữ nguyên dữ liệu để sửa tiếp.
@@ -111,6 +115,7 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
         value={text}
         onChangeText={setText}
       />
+      <ReviewPhotoPicker photos={photos} onChange={setPhotos} />
       <PrimaryButton
         label="Lưu Thay Đổi"
         icon="checkmark-circle-outline"

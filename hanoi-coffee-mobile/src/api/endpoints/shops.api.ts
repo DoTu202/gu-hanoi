@@ -26,6 +26,7 @@ export interface CreateReviewPayload {
   spaceRating: number;
   reviewMarkdown: string;
   visitPurpose: string;
+  photos?: string[];
   userLat?: number;
   userLng?: number;
 }

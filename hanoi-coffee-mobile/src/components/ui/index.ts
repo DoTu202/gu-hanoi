@@ -14,3 +14,4 @@ export * from "./ShopListRow";
 export * from "./StatStrip";
 export * from "./StatusBadge";
 export * from "./StyleTagChip";
+export * from "./NotificationBell";

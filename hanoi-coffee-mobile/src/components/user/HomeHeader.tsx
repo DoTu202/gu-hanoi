@@ -10,6 +10,7 @@ import {
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS, STYLE_TAGS_META } from "../../theme/theme";
+import { NotificationBell } from "../ui/NotificationBell";
 
 export interface HomeHeaderProps {
   userName?: string | null;
@@ -62,9 +63,12 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
             Hôm nay bạn muốn thưởng thức gì?
           </Text>
         </View>
-        <TouchableOpacity style={styles.avatarCircle} onPress={onOpenProfile}>
-          <Ionicons name="person" size={rf(20)} color={COLORS.white} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <NotificationBell variant="light" />
+          <TouchableOpacity style={styles.avatarCircle} onPress={onOpenProfile}>
+            <Ionicons name="person" size={rf(20)} color={COLORS.white} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Ô TÌM KIẾM + LỐI TẮT */}
@@ -231,6 +235,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMain,
     marginTop: 2,
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   avatarCircle: {
     width: 42,
     height: 42,

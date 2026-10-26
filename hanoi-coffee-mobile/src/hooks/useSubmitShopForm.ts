@@ -39,6 +39,8 @@ export function useSubmitShopForm() {
   const [drink1Name, setDrink1Name] = useState<string>("Cold Brew Kem Muối");
   const [drink2Name, setDrink2Name] = useState<string>("Matcha Latte Uji");
   const [shortSummary, setShortSummary] = useState<string>(DEFAULT_SUMMARY);
+  /** URL ảnh bìa đã tải lên Cloudinary (rỗng nếu chưa chọn). */
+  const [coverImageUrl, setCoverImageUrl] = useState<string>("");
 
   const selectDistrictPreset = useCallback((preset: DistrictPreset) => {
     setDistrict(preset.district);
@@ -86,6 +88,7 @@ export function useSubmitShopForm() {
       parkingInfo: parkingInfo.trim() || undefined,
       tagCodes: selectedTags,
       signatureDrinks,
+      coverImageUrl: coverImageUrl || undefined,
       shortSummary:
         shortSummary.trim() ||
         `Không gian cà phê tuyển chọn tại Quận ${district}, Hà Nội.`,
@@ -96,6 +99,7 @@ export function useSubmitShopForm() {
   const resetIdentity = useCallback(() => {
     setName("");
     setAddressLine("");
+    setCoverImageUrl("");
   }, []);
 
   return {
@@ -116,6 +120,7 @@ export function useSubmitShopForm() {
     drink1Name, setDrink1Name,
     drink2Name, setDrink2Name,
     shortSummary, setShortSummary,
+    coverImageUrl, setCoverImageUrl,
     selectDistrictPreset,
     applyHoursPreset,
     applyPricePreset,

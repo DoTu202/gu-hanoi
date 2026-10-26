@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 import { ExperienceReviewItem } from "../../types/api.types";
 import { formatShortDate } from "../../utils/formatters";
+import { ReviewPhotoStrip } from "./ReviewPhotoPicker";
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 
@@ -59,6 +60,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = React.memo(
           {review.spaceRating}
         </Text>
         <Text style={styles.content}>{review.reviewMarkdown}</Text>
+        <ReviewPhotoStrip photos={review.photos} />
         <Text style={styles.meta}>
           {formatShortDate(review.createdAt)}
           {review.updatedAt ? " • đã chỉnh sửa" : ""}

@@ -1,6 +1,8 @@
 import { apiClient } from "../client";
 import { ApiMessageBody, unwrapList } from "../unwrap";
 import {
+  InsightsRange,
+  ShopInsights,
   ModerationRequestItem,
   OwnedShopItem,
   SubmitNewShopPayload,
@@ -54,6 +56,18 @@ export const merchantApi = {
     const res = await apiClient.post<ModerationRequestItem>(
       `/merchant/requests/${requestId}/cancel`
     );
+    return res.data;
+  },
+
+  async getInsights(
+    shopId: string,
+    range: InsightsRange,
+    signal?: AbortSignal
+  ): Promise<ShopInsights> {
+    const res = await apiClient.get<ShopInsights>(`/merchant/shops/${shopId}/insights`, {
+      params: { range },
+      signal,
+    });
     return res.data;
   },
 

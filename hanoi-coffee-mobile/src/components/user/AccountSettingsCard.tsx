@@ -1,8 +1,17 @@
 import React, { ComponentProps, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import { useAuth } from "../../context/AuthContext";
+import { useImageUpload } from "../../hooks/useImageUpload";
 import { COLORS } from "../../theme/theme";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { FormField } from "../ui/FormField";
@@ -96,10 +105,15 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
   const [saving, setSaving] = useState(false);
+  const avatarUpload = useImageUpload("avatar", { aspect: [1, 1] });
+
+  const handlePickAvatar = async () => {
+    const url = await avatarUpload.pickAndUpload();
+    if (url) setAvatarUrl(url);
+  };
 
   const handleSave = async () => {
     const name = fullName.trim();
-    const avatar = avatarUrl.trim();
     if (!name) {
       Alert.alert("Thiếu thông tin", "Họ và tên không được để trống.");
       return;
@@ -108,8 +122,8 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
     try {
       await updateProfile({
         fullName: name,
-        // Backend yêu cầu URL http(s) hợp lệ; để trống thì giữ nguyên ảnh cũ.
-        ...(avatar ? { avatarUrl: avatar } : {}),
+        // Chỉ gửi khi đã đổi ảnh: backend chỉ nhận ảnh tải lên qua app (Cloudinary).
+        ...(avatarUrl && avatarUrl !== user?.avatarUrl ? { avatarUrl } : {}),
       });
       onClose();
     } catch (error) {
@@ -122,16 +136,36 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   return (
     <BottomSheetModal visible={visible} onClose={onClose} kicker="HỒ SƠ" title="Chỉnh Sửa Hồ Sơ">
       <FormField label="Họ và tên" value={fullName} onChangeText={setFullName} maxLength={150} />
-      <FormField
-        label="Link ảnh đại diện"
-        value={avatarUrl}
-        onChangeText={setAvatarUrl}
-        autoCapitalize="none"
-        keyboardType="url"
-        placeholder="https://..."
-        hint="Tạm thời dán đường dẫn ảnh; tính năng tải ảnh từ máy sẽ có ở bản sau."
+      <View style={styles.avatarRow}>
+        <View style={styles.avatarPreview}>
+          {avatarUrl ? (
+            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+          ) : (
+            <Ionicons name="person" size={28} color={COLORS.white} />
+          )}
+        </View>
+        <TouchableOpacity
+          style={styles.avatarBtn}
+          onPress={handlePickAvatar}
+          disabled={avatarUpload.uploading}
+        >
+          {avatarUpload.uploading ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : (
+            <>
+              <Ionicons name="image-outline" size={16} color={COLORS.primary} />
+              <Text style={styles.avatarBtnText}>Chọn ảnh từ thư viện</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+      <PrimaryButton
+        label="Lưu Hồ Sơ"
+        icon="checkmark-circle-outline"
+        loading={saving}
+        disabled={avatarUpload.uploading}
+        onPress={handleSave}
       />
-      <PrimaryButton label="Lưu Hồ Sơ" icon="checkmark-circle-outline" loading={saving} onPress={handleSave} />
     </BottomSheetModal>
   );
 };
@@ -268,6 +302,30 @@ const styles = StyleSheet.create({
   },
   rowLabel: { flex: 1, fontSize: 13.5, fontWeight: "700" },
   sub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
+  avatarRow: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 14 },
+  avatarPreview: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: COLORS.accent,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  avatarImage: { width: "100%", height: "100%" },
+  avatarBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    minWidth: 170,
+    justifyContent: "center",
+  },
+  avatarBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
   warningBox: {
     backgroundColor: "#FEF2F2",
     borderRadius: 12,

@@ -23,6 +23,21 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Gu Hà Nội cần truy cập thư viện ảnh để bạn đổi ảnh đại diện, thêm ảnh quán và ảnh đánh giá."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#4A2C11"
+        }
+      ],
+      "expo-font"
+    ]
   }
 }

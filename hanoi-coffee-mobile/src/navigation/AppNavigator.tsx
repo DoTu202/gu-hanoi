@@ -1,4 +1,4 @@
-import React, { ComponentProps } from "react";
+import React, { ComponentProps, useEffect, useRef } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -9,7 +9,14 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
+import * as Notifications from "expo-notifications";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
+import { queryKeys } from "../api/queryClient";
+import { navigationRef } from "./navigationRef";
+import { openNotificationTarget } from "../notifications/notificationRouting";
+import { NotificationCenterScreen } from "../screens/NotificationCenterScreen";
+import { UserRole } from "../types/api.types";
 import { COLORS } from "../theme/theme";
 import {
   AdminTabParamList,
@@ -208,8 +215,39 @@ function AdminBottomTabs() {
 // ============================================================================
 // ROOT NAVIGATOR ĐIỀU PHỐI THEO TRẠNG THÁI ĐĂNG NHẬP & ROLE
 // ============================================================================
+/**
+ * Push notification: làm mới badge khi có thông báo lúc app đang mở, và mở đúng màn hình khi
+ * người dùng bấm vào thông báo (kể cả khi app được mở từ trạng thái tắt hẳn).
+ */
+function useNotificationNavigation(role: UserRole | undefined) {
+  const client = useQueryClient();
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledIds = useRef(new Set<string>());
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationReceivedListener(() => {
+      void client.invalidateQueries({ queryKey: queryKeys.notifications.all });
+    });
+    return () => subscription.remove();
+  }, [client]);
+
+  useEffect(() => {
+    if (!lastResponse || !role) return;
+    if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const id = lastResponse.notification.request.identifier;
+    if (handledIds.current.has(id)) return;
+    handledIds.current.add(id);
+    void client.invalidateQueries({ queryKey: queryKeys.notifications.all });
+    openNotificationTarget(
+      lastResponse.notification.request.content.data as Record<string, unknown>,
+      role
+    );
+  }, [lastResponse, role, client]);
+}
+
 export const AppNavigator: React.FC = () => {
   const { user, isLoadingAuth } = useAuth();
+  useNotificationNavigation(user?.role);
 
   if (isLoadingAuth) {
     return (
@@ -220,7 +258,7 @@ export const AppNavigator: React.FC = () => {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
           <Stack.Screen name="Auth" component={AuthScreen} />
@@ -228,17 +266,20 @@ export const AppNavigator: React.FC = () => {
           <>
             <Stack.Screen name="AdminTabs" component={AdminBottomTabs} />
             <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
+            <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} />
           </>
         ) : user.role === "SHOP_OWNER" ? (
           <>
             <Stack.Screen name="OwnerTabs" component={OwnerBottomTabs} />
             <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
+            <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} />
           </>
         ) : (
           <>
             <Stack.Screen name="UserTabs" component={UserBottomTabs} />
             <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
             <Stack.Screen name="MyReviews" component={MyReviewsScreen} />
+            <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} />
           </>
         )}
       </Stack.Navigator>

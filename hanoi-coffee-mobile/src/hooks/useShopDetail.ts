@@ -9,6 +9,7 @@ export interface ReviewScores {
   serviceRating: string;
   spaceRating: string;
   reviewText: string;
+  photos: string[];
 }
 
 /**
@@ -40,6 +41,7 @@ export function useShopDetail(slug: string | undefined) {
         serviceRating: Number(scores.serviceRating) || 9.0,
         spaceRating: Number(scores.spaceRating) || 9.0,
         reviewMarkdown: scores.reviewText.trim(),
+        photos: scores.photos,
         visitPurpose: "WORK_STUDY",
         userLat: coords?.lat,
         userLng: coords?.lng,

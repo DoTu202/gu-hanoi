@@ -5,6 +5,7 @@ import { COLORS } from "../../theme/theme";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { FormField } from "../ui/FormField";
 import { PrimaryButton } from "../ui/PrimaryButton";
+import { ReviewPhotoPicker } from "../reviews/ReviewPhotoPicker";
 
 export interface ShopReviewModalProps {
   visible: boolean;
@@ -25,6 +26,7 @@ export const ShopReviewModal: React.FC<ShopReviewModalProps> = ({
   const [serviceRating, setServiceRating] = useState<string>("9.5");
   const [spaceRating, setSpaceRating] = useState<string>("9.0");
   const [reviewText, setReviewText] = useState<string>("");
+  const [photos, setPhotos] = useState<string[]>([]);
 
   const handleSubmit = async () => {
     if (!reviewText.trim()) {
@@ -35,8 +37,9 @@ export const ShopReviewModal: React.FC<ShopReviewModalProps> = ({
       return;
     }
     try {
-      await onSubmit({ drinkRating, serviceRating, spaceRating, reviewText });
+      await onSubmit({ drinkRating, serviceRating, spaceRating, reviewText, photos });
       setReviewText("");
+      setPhotos([]);
     } catch {
       // Màn hình cha đã báo lỗi; giữ nguyên nội dung để gửi lại.
     }
@@ -91,6 +94,8 @@ export const ShopReviewModal: React.FC<ShopReviewModalProps> = ({
         value={reviewText}
         onChangeText={setReviewText}
       />
+
+      <ReviewPhotoPicker photos={photos} onChange={setPhotos} />
 
       <PrimaryButton
         label="Gửi Đánh Giá"

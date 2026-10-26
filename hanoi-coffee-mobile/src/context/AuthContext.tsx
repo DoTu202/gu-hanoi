@@ -12,6 +12,11 @@ import { queryClient, queryKeys } from "../api/queryClient";
 import { onSessionExpired } from "../api/sessionEvents";
 import { accountApi } from "../api/endpoints/account.api";
 import {
+  forgetPushToken,
+  registerForPushNotifications,
+  unregisterPushNotifications,
+} from "../notifications/pushRegistration";
+import {
   AuthResponse,
   UpdateProfilePayload,
   UserProfile,
@@ -91,6 +96,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   // Refresh token hết hạn (interceptor đã xoá token) → đưa người dùng về màn đăng nhập.
   useEffect(() => onSessionExpired(clearLocalSession), [clearLocalSession]);
 
+  // Đăng ký push cho thiết bị mỗi khi có người dùng đăng nhập (không chặn giao diện).
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void registerForPushNotifications();
+  }, [userId]);
+
   const login = useCallback(
     async (email: string, password: string) => {
       const res = await apiClient.post<AuthResponse>("/auth/login", {
@@ -114,6 +125,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = useCallback(async () => {
     try {
+      // Gỡ push token trước khi xoá JWT (API này cần đăng nhập).
+      await unregisterPushNotifications();
       await apiClient.post("/auth/logout");
     } catch {
       // Luôn xoá phiên cục bộ, kể cả khi request lỗi.
@@ -156,6 +169,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteAccount = useCallback(
     async (password: string) => {
       await accountApi.deleteAccount(password);
+      // Server đã xoá token thiết bị cùng tài khoản; chỉ cần quên token cục bộ.
+      await forgetPushToken();
       // Tài khoản không còn nên không gọi /auth/logout; chỉ xoá phiên cục bộ.
       await AsyncStorage.multiRemove([
         STORAGE_KEYS.ACCESS_TOKEN,

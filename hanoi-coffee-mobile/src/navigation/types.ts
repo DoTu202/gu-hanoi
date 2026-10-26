@@ -23,7 +23,7 @@ export type UserTabParamList = {
 
 export type OwnerTabParamList = {
   OwnerDashboardTab: undefined;
-  OwnerSubmitTab: undefined;
+  OwnerSubmitTab: { initialSubTab?: "FORM" | "HISTORY" } | undefined;
   OwnerInboxTab: undefined;
 };
 
@@ -41,6 +41,7 @@ export type RootStackParamList = {
   AdminTabs: NavigatorScreenParams<AdminTabParamList> | undefined;
   ShopDetail: ShopDetailParams;
   MyReviews: undefined;
+  NotificationCenter: undefined;
 };
 
 export type RootStackNavigation = NativeStackNavigationProp<RootStackParamList>;

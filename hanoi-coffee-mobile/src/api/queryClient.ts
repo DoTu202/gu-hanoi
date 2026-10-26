@@ -34,6 +34,8 @@ export const queryKeys = {
     all: ["merchant"] as const,
     shops: ["merchant", "shops"] as const,
     requests: ["merchant", "requests"] as const,
+    insights: (shopId: string, range: string) =>
+      ["merchant", "insights", shopId, range] as const,
   },
   admin: {
     all: ["admin"] as const,
@@ -47,6 +49,11 @@ export const queryKeys = {
     reportedReviewsAll: ["admin", "reported-reviews"] as const,
     reportedReviews: (status: ReviewStatus | undefined) =>
       ["admin", "reported-reviews", status ?? "ALL"] as const,
+  },
+  notifications: {
+    all: ["notifications"] as const,
+    list: ["notifications", "list"] as const,
+    unread: ["notifications", "unread"] as const,
   },
   reviews: {
     all: ["reviews"] as const,
