@@ -53,6 +53,12 @@ export class NearbyShopsQueryDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   openNow?: boolean;
+
+  // Boost shops matching the signed-in user's taste profile (needs a Bearer token).
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  personalized?: boolean;
 }
 
 export enum InteractionActionType {

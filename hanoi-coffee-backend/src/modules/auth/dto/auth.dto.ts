@@ -9,8 +9,9 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  IsUrl,
   Max,
-  Min
+  Min,
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
 
@@ -93,4 +94,37 @@ export class RefreshTokenDto {
   @IsString()
   @IsNotEmpty({ message: 'refreshToken không được để trống' })
   refreshToken: string;
+}
+export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'Họ và tên không được để trống' })
+  @MaxLength(150)
+  fullName?: string;
+
+  @IsOptional()
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'Ảnh đại diện phải là một đường dẫn http(s) hợp lệ' },
+  )
+  @MaxLength(500)
+  avatarUrl?: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu hiện tại' })
+  currentPassword: string;
+
+  // bcrypt only reads the first 72 bytes of a password.
+  @IsString()
+  @MinLength(6, { message: 'Mật khẩu mới phải có tối thiểu 6 ký tự' })
+  @MaxLength(72, { message: 'Mật khẩu mới tối đa 72 ký tự' })
+  newPassword: string;
+}
+
+export class DeleteAccountDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu để xác nhận xoá tài khoản' })
+  password: string;
 }

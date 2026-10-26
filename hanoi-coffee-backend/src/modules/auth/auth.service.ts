@@ -1,6 +1,8 @@
 import {
-  Injectable,
+  BadRequestException,
   ConflictException,
+  ForbiddenException,
+  Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,8 +12,16 @@ import {
   LoginDto,
   UpdateTasteProfileDto,
   RefreshTokenDto,
+  UpdateProfileDto,
+  ChangePasswordDto,
+  DeleteAccountDto,
 } from './dto/auth.dto.js';
-import { UserRole, AuthProvider } from '@prisma/client';
+import {
+  UserRole,
+  AuthProvider,
+  ModerationStatus,
+  Prisma,
+} from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
@@ -212,6 +222,146 @@ export class AuthService {
         'Refresh Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
       );
     }
+  }
+
+  async updateMyProfile(userId: string, dto: UpdateProfileDto) {
+    if (dto.fullName === undefined && dto.avatarUrl === undefined) {
+      throw new BadRequestException('Không có thông tin nào cần cập nhật.');
+    }
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(dto.fullName !== undefined && { fullName: dto.fullName.trim() }),
+        ...(dto.avatarUrl !== undefined && { avatarUrl: dto.avatarUrl }),
+      },
+    });
+    return this.getMyProfile(userId);
+  }
+
+  // Signs out every other session: their refresh token no longer matches and
+  // JwtStrategy rejects access tokens issued before passwordChangedAt.
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.verifyPasswordOrThrow(userId, dto.currentPassword);
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        'Mật khẩu mới phải khác mật khẩu hiện tại.',
+      );
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash: await bcrypt.hash(dto.newPassword, 10),
+        passwordChangedAt: this.currentSecond(),
+        hashedRefreshToken: null,
+      },
+    });
+
+    const tokens = await this.issueTokens(user.id, user.email, user.role);
+    return {
+      success: true,
+      message: 'Đổi mật khẩu thành công. Các thiết bị khác đã được đăng xuất.',
+      ...tokens,
+    };
+  }
+
+  // Store requirement: users can delete their account from the app. The row is
+  // kept (reviews and audit logs reference it) but personal data is removed.
+  async deleteMyAccount(userId: string, dto: DeleteAccountDto) {
+    const user = await this.verifyPasswordOrThrow(userId, dto.password);
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'Tài khoản Admin không thể tự xoá. Vui lòng liên hệ Admin khác.',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const deletedAt = this.currentSecond();
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          email: `deleted-${userId}@deleted.hanoicoffee.local`,
+          fullName: 'Người dùng đã xoá',
+          phone: null,
+          googleId: null,
+          avatarUrl: null,
+          passwordHash: null,
+          businessName: null,
+          socialOrLicenseUrl: null,
+          hashedRefreshToken: null,
+          isActive: false,
+          isVerifiedOwner: false,
+          deletedAt,
+          passwordChangedAt: deletedAt,
+        },
+      });
+      await tx.userTasteProfile.deleteMany({ where: { userId } });
+      // Bookmarks and interaction logs include GPS positions.
+      await tx.userShopInteraction.deleteMany({ where: { userId } });
+      await tx.chatConversation.deleteMany({ where: { userId } });
+      await tx.coffeeShop.updateMany({
+        where: { ownerId: userId },
+        data: { ownerId: null },
+      });
+      await this.cancelOpenRequestsOf(tx, userId);
+    });
+
+    return {
+      success: true,
+      message: 'Tài khoản của bạn đã được xoá. Cảm ơn bạn đã đồng hành!',
+    };
+  }
+
+  private async cancelOpenRequestsOf(
+    tx: Prisma.TransactionClient,
+    requesterId: string,
+  ) {
+    const openRequests = await tx.shopModerationRequest.findMany({
+      where: {
+        requesterId,
+        status: {
+          in: [ModerationStatus.PENDING, ModerationStatus.NEEDS_REVISION],
+        },
+      },
+      select: { id: true, status: true },
+    });
+    if (openRequests.length === 0) return;
+
+    await tx.shopModerationRequest.updateMany({
+      where: { id: { in: openRequests.map((r) => r.id) } },
+      data: { status: ModerationStatus.CANCELLED },
+    });
+    await tx.moderationAuditLog.createMany({
+      data: openRequests.map((r) => ({
+        requestId: r.id,
+        actorId: requesterId,
+        previousStatus: r.status,
+        newStatus: ModerationStatus.CANCELLED,
+        comment: 'Đơn tự động huỷ do chủ quán đã xoá tài khoản.',
+      })),
+    });
+  }
+
+  // A wrong password is a 400, not a 401: the mobile client treats every 401
+  // as an expired access token and would refresh and replay the request.
+  private async verifyPasswordOrThrow(userId: string, password: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('Tài khoản không tồn tại.');
+    }
+    if (
+      !user.passwordHash ||
+      !(await bcrypt.compare(password, user.passwordHash))
+    ) {
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+    }
+    return user;
+  }
+
+  // JWT `iat` has second precision; truncating keeps tokens issued right
+  // after this instant valid in JwtStrategy's comparison.
+  private currentSecond(): Date {
+    return new Date(Math.floor(Date.now() / 1000) * 1000);
   }
 
   // Revoke the refresh token.

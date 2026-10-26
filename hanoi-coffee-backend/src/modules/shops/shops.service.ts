@@ -1,10 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserTasteProfile } from '@prisma/client';
 import {
   NearbyShopsQueryDto,
   RecordInteractionDto,
 } from './dto/nearby-shops.dto.js';
+import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
+import {
+  cursorPageArgs,
+  toCursorPage,
+} from '../../common/pagination/cursor-pagination.js';
 
 export interface NearbyShopRow {
   id: string;
@@ -37,7 +46,19 @@ export interface NearbyShopRow {
   markerColor: string | null;
   distanceMeters: number;
   recommendationRankScore: number;
+  // Only present when results are personalized with a taste profile.
+  personalizationBoost?: number;
 }
+
+// Rank bonus per matching preference. The base rank is roughly 6-9, so a
+// shop matching everything gains about 2.4 points.
+const TASTE_BOOST = {
+  district: 0.6,
+  style: 0.6,
+  favoriteDrink: 0.3,
+  price: 0.3,
+  amenity: 0.3,
+};
 
 @Injectable()
 export class ShopsService {
@@ -54,9 +75,17 @@ export class ShopsService {
     });
   }
 
+  // `userId` is only passed for personalized requests; users without a taste
+  // profile get the regular ranking.
   async findRecommendedNearbyShops(
     query: NearbyShopsQueryDto,
+    userId?: string,
   ): Promise<NearbyShopRow[]> {
+    const tasteProfile = userId
+      ? await this.prisma.userTasteProfile.findUnique({ where: { userId } })
+      : null;
+    const tasteBoost = tasteProfile ? this.buildTasteBoost(tasteProfile) : null;
+
     const radius = query.radiusMeters ?? 3000;
     const userPointGeography = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
 
@@ -156,8 +185,10 @@ export class ShopsService {
         ROUND(ST_Distance(cs.location, ${userPointGeography})::numeric, 0)::int AS "distanceMeters",
         ROUND((
           (cs.overall_experience_score * 0.75) +
-          (EXP(-0.0003 * ST_Distance(cs.location, ${userPointGeography})) * 10 * 0.25)
+          (EXP(-0.0003 * ST_Distance(cs.location, ${userPointGeography})) * 10 * 0.25) +
+          ${tasteBoost ?? Prisma.sql`0`}
         )::numeric, 2)::float8 AS "recommendationRankScore"
+        ${tasteBoost ? Prisma.sql`, ROUND((${tasteBoost})::numeric, 2)::float8 AS "personalizationBoost"` : Prisma.empty}
       FROM coffee_shops cs
       LEFT JOIN LATERAL (
         SELECT st.code, st.marker_color
@@ -173,6 +204,68 @@ export class ShopsService {
     `;
 
     return shops;
+  }
+
+  // SQL expression (over `cs`) adding a bonus for each preference the shop matches.
+  private buildTasteBoost(profile: UserTasteProfile): Prisma.Sql {
+    // The cast matters: with `ELSE 0`, Postgres would type the parameter as integer.
+    const bonus = (condition: Prisma.Sql, points: number) =>
+      Prisma.sql`CASE WHEN ${condition} THEN ${points}::float8 ELSE 0 END`;
+
+    const terms: Prisma.Sql[] = [
+      bonus(
+        Prisma.sql`cs.price_min <= ${profile.maxPricePreference}`,
+        TASTE_BOOST.price,
+      ),
+    ];
+    if (profile.preferredDistricts.length > 0) {
+      terms.push(
+        bonus(
+          Prisma.sql`cs.district = ANY(${profile.preferredDistricts}::text[])`,
+          TASTE_BOOST.district,
+        ),
+      );
+    }
+    if (profile.preferredStyles.length > 0) {
+      terms.push(
+        bonus(
+          Prisma.sql`EXISTS (
+            SELECT 1 FROM coffee_shop_tags cst
+            INNER JOIN style_tags st ON st.id = cst.tag_id
+            WHERE cst.shop_id = cs.id AND st.code = ANY(${profile.preferredStyles}::text[])
+          )`,
+          TASTE_BOOST.style,
+        ),
+      );
+    }
+    if (profile.favoriteDrinks.length > 0) {
+      const drinkPatterns = profile.favoriteDrinks.map((d) => `%${d.trim()}%`);
+      terms.push(
+        bonus(
+          Prisma.sql`EXISTS (
+            SELECT 1 FROM shop_menu_items smi
+            WHERE smi.shop_id = cs.id AND smi.name ILIKE ANY(${drinkPatterns}::text[])
+          )`,
+          TASTE_BOOST.favoriteDrink,
+        ),
+      );
+    }
+    if (profile.needsCarParking) {
+      terms.push(bonus(Prisma.sql`cs.has_car_parking`, TASTE_BOOST.amenity));
+    }
+    if (profile.needsPetFriendly) {
+      terms.push(bonus(Prisma.sql`cs.is_pet_friendly`, TASTE_BOOST.amenity));
+    }
+    if (profile.needsWorkTable) {
+      terms.push(
+        bonus(
+          Prisma.sql`cs.seating_comfort IN ('HIGH_TABLE_WORK', 'ERGONOMIC_SOFA_AND_DESK') AND cs.power_outlets = 'MANY'`,
+          TASTE_BOOST.amenity,
+        ),
+      );
+    }
+
+    return Prisma.sql`(${Prisma.join(terms, ' + ')})`;
   }
 
   async getShopDetailBySlug(slug: string) {
@@ -266,8 +359,16 @@ export class ShopsService {
   }
 
   // List a user's bookmarked shops.
-  async getMyBookmarkedShops(userId: string) {
+  // Without `limit` the full list is returned, as before; with it, one page plus `nextCursor`.
+  async getMyBookmarkedShops(
+    userId: string,
+    page: CursorPaginationQueryDto = {},
+  ) {
+    const paging = page.limit
+      ? cursorPageArgs(page.limit, this.parseBookmarkCursor(page.cursor))
+      : {};
     const bookmarks = await this.prisma.userShopInteraction.findMany({
+      ...paging,
       where: {
         userId,
         interactionType: 'BOOKMARK',
@@ -295,17 +396,30 @@ export class ShopsService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: page.limit
+        ? [{ createdAt: 'desc' }, { id: 'desc' }]
+        : { createdAt: 'desc' },
     });
 
-    return {
-      count: bookmarks.length,
-      items: bookmarks.map((b) => ({
-        bookmarkId: b.id.toString(), // BigInt is not JSON-serializable.
-        savedAt: b.createdAt,
-        shop: b.shop,
-      })),
-    };
+    const items = bookmarks.map((b) => ({
+      bookmarkId: b.id.toString(), // BigInt is not JSON-serializable.
+      savedAt: b.createdAt,
+      shop: b.shop,
+    }));
+
+    if (!page.limit) {
+      return { count: items.length, items };
+    }
+    const result = toCursorPage(items, page.limit, (item) => item.bookmarkId);
+    return { count: result.items.length, ...result };
+  }
+
+  private parseBookmarkCursor(cursor?: string): bigint | undefined {
+    if (cursor === undefined) return undefined;
+    if (!/^\d+$/.test(cursor)) {
+      throw new BadRequestException('Cursor phân trang không hợp lệ.');
+    }
+    return BigInt(cursor);
   }
 
   // Record shop engagement events.

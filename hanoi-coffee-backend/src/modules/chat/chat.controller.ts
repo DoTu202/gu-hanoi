@@ -18,6 +18,7 @@ import {
 } from './dto/chat.dto.js';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
@@ -39,8 +40,9 @@ export class ChatController {
   async getMyConversations(
     @currentUserDecorator.CurrentUser()
     user: currentUserDecorator.ActiveUserData,
+    @Query() page: CursorPaginationQueryDto,
   ) {
-    return this.chatService.getUserConversations(user.id);
+    return this.chatService.getUserConversations(user.id, page);
   }
 
   @UseGuards(JwtAuthGuard)

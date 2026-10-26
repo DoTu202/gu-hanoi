@@ -8,6 +8,7 @@ export interface JwtPayload {
   sub: string;
   email: string;
   role: string;
+  iat?: number; // Seconds since epoch, added by jsonwebtoken.
 }
 
 @Injectable()
@@ -30,6 +31,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         fullName: true,
         role: true,
         isActive: true,
+        passwordChangedAt: true,
       },
     });
 
@@ -39,6 +41,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       );
     }
 
-    return user;
+    // Tokens issued before the last password change belong to old sessions.
+    const { passwordChangedAt, ...activeUser } = user;
+    if (
+      passwordChangedAt &&
+      (payload.iat ?? 0) * 1000 < passwordChangedAt.getTime()
+    ) {
+      throw new UnauthorizedException(
+        'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.',
+      );
+    }
+
+    return activeUser;
   }
 }

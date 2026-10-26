@@ -105,6 +105,10 @@ model User {
   hashedRefreshToken  String?      @map("hashed_refresh_token")
 
   isActive            Boolean      @default(true) @map("is_active")
+  // Access tokens issued before this instant are rejected (set on password change).
+  passwordChangedAt   DateTime?    @map("password_changed_at") @db.Timestamptz()
+  // Set when the user deletes their account; personal data is anonymized, the row is kept.
+  deletedAt           DateTime?    @map("deleted_at") @db.Timestamptz()
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -116,6 +120,7 @@ model User {
   reviewedRequests    ShopModerationRequest[] @relation("AdminReviewerRelation")
   auditLogs           ModerationAuditLog[]
   reviews             ExperienceReview[]
+  reviewReports       ReviewReport[]
   interactions        UserShopInteraction[]
   chatConversations   ChatConversation[]
   sentChatMessages    ChatMessage[]
@@ -309,12 +314,28 @@ model ExperienceReview {
   reviewMarkdown  String     @map("review_markdown")
   photos          String[]   @default([])
   isVerifiedVisit Boolean    @default(false) @map("is_verified_visit")
-  status          String     @default("PUBLISHED") @db.VarChar(20)
+  status          String     @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | HIDDEN
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime?  @map("updated_at") @db.Timestamptz() // Set when the author edits the review.
+  reports         ReviewReport[]
 
   @@index([shopId, status, createdAt(sort: Desc)], name: "idx_reviews_shop_status_time")
   @@index([userId, shopId, createdAt(sort: Desc)], name: "idx_reviews_user_shop_time")
   @@map("experience_reviews")
+}
+
+model ReviewReport {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reviewId   String           @map("review_id") @db.Uuid
+  review     ExperienceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporterId String           @map("reporter_id") @db.Uuid
+  reporter   User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String           @db.VarChar(500)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@unique([reviewId, reporterId], name: "uq_review_report", map: "uq_review_report")
+  @@index([reporterId], name: "idx_review_reports_reporter")
+  @@map("review_reports")
 }
 
 model UserShopInteraction {

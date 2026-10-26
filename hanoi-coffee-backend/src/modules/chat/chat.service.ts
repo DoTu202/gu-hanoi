@@ -8,6 +8,11 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ShopsService, NearbyShopRow } from '../shops/shops.service.js';
 import { AskAiAssistantDto, SendDirectMessageDto } from './dto/chat.dto.js';
 import { NearbyShopsQueryDto } from '../shops/dto/nearby-shops.dto.js';
+import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
+import {
+  cursorPageArgs,
+  toCursorPage,
+} from '../../common/pagination/cursor-pagination.js';
 
 const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
   {
@@ -143,6 +148,13 @@ const DRINK_KEYWORD_CANDIDATES = [
   'flan',
   'canelé',
   'bagel',
+];
+
+// Conversations seeded for a user who has none yet.
+const STARTER_SHOP_SLUGS = [
+  'nomi-coffee-bar-vu-duc-than',
+  'dong-dong-ngo-van-so',
+  'gain-hanoi-phu-doan',
 ];
 
 const UUID_REGEX =
@@ -452,8 +464,61 @@ export class ChatService {
     );
   }
 
-  async getUserConversations(userId: string) {
-    let conversations = await this.prisma.chatConversation.findMany({
+  // Without `limit` the full list is returned, as before; with it, one page plus `nextCursor`.
+  async getUserConversations(
+    userId: string,
+    page: CursorPaginationQueryDto = {},
+  ) {
+    let conversations = await this.findUserConversations(userId, page);
+
+    // Preload conversations with popular shops for new users (first page only).
+    if (conversations.length === 0 && !page.cursor) {
+      for (const slug of STARTER_SHOP_SLUGS) {
+        try {
+          await this.getOrCreateConversation(userId, slug);
+        } catch {
+          // Skip missing starter shops.
+        }
+      }
+      conversations = await this.findUserConversations(userId, page);
+    }
+
+    const items = conversations.map((c) => ({
+      conversationId: c.id,
+      lastMessageText: c.lastMessageText,
+      lastMessageAt: c.lastMessageAt,
+      unreadByUser: c.unreadByUser,
+      shop: {
+        id: c.shop.id,
+        name: c.shop.name,
+        slug: c.shop.slug,
+        addressLine: c.shop.addressLine,
+        district: c.shop.district,
+        openingHours: c.shop.openingHours,
+        coverImageUrl: c.shop.coverImageUrl,
+        hasCarParking: c.shop.hasCarParking,
+        wifiPassword: c.shop.wifiPassword,
+        primaryStyleCode: c.shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
+      },
+    }));
+
+    if (!page.limit) {
+      return { count: items.length, items };
+    }
+    const result = toCursorPage(
+      items,
+      page.limit,
+      (item) => item.conversationId,
+    );
+    return { count: result.items.length, ...result };
+  }
+
+  private findUserConversations(
+    userId: string,
+    page: CursorPaginationQueryDto,
+  ) {
+    return this.prisma.chatConversation.findMany({
+      ...(page.limit ? cursorPageArgs(page.limit, page.cursor) : {}),
       where: { userId },
       include: {
         shop: {
@@ -475,71 +540,10 @@ export class ChatService {
           },
         },
       },
-      orderBy: { lastMessageAt: 'desc' },
+      orderBy: page.limit
+        ? [{ lastMessageAt: 'desc' }, { id: 'desc' }]
+        : { lastMessageAt: 'desc' },
     });
-
-    // Preload conversations with popular shops for new users.
-    if (conversations.length === 0) {
-      const starterSlugs = [
-        'nomi-coffee-bar-vu-duc-than',
-        'dong-dong-ngo-van-so',
-        'gain-hanoi-phu-doan',
-      ];
-      for (const slug of starterSlugs) {
-        try {
-          await this.getOrCreateConversation(userId, slug);
-        } catch {
-          // Skip missing starter shops.
-        }
-      }
-
-      conversations = await this.prisma.chatConversation.findMany({
-        where: { userId },
-        include: {
-          shop: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              addressLine: true,
-              district: true,
-              openingHours: true,
-              coverImageUrl: true,
-              hasCarParking: true,
-              wifiPassword: true,
-              tags: {
-                include: { tag: true },
-                orderBy: { isPrimaryStyle: 'desc' },
-                take: 1,
-              },
-            },
-          },
-        },
-        orderBy: { lastMessageAt: 'desc' },
-      });
-    }
-
-    return {
-      count: conversations.length,
-      items: conversations.map((c) => ({
-        conversationId: c.id,
-        lastMessageText: c.lastMessageText,
-        lastMessageAt: c.lastMessageAt,
-        unreadByUser: c.unreadByUser,
-        shop: {
-          id: c.shop.id,
-          name: c.shop.name,
-          slug: c.shop.slug,
-          addressLine: c.shop.addressLine,
-          district: c.shop.district,
-          openingHours: c.shop.openingHours,
-          coverImageUrl: c.shop.coverImageUrl,
-          hasCarParking: c.shop.hasCarParking,
-          wifiPassword: c.shop.wifiPassword,
-          primaryStyleCode: c.shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
-        },
-      })),
-    };
   }
 
   async getOrCreateConversation(
@@ -766,10 +770,7 @@ export class ChatService {
       throw new NotFoundException('Không tìm thấy hội thoại.');
     }
 
-    if (
-      ownerRole !== UserRole.ADMIN &&
-      conversation.shop.ownerId !== ownerId
-    ) {
+    if (ownerRole !== UserRole.ADMIN && conversation.shop.ownerId !== ownerId) {
       throw new ForbiddenException(
         'Bạn không phải chủ sở hữu của quán trong hội thoại này.',
       );

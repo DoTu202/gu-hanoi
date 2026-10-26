@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import { ShopsService } from './shops.service.js';
 import { NearbyShopsQueryDto, RecordInteractionDto } from './dto/nearby-shops.dto.js';
+import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard.js';
 import * as currentUserDecorator from '../../common/decorators/current-user.decorator.js';
 
 @Controller('shops')
@@ -22,9 +24,19 @@ export class ShopsController {
     return this.shopsService.getAllStyleTags();
   }
 
+  // Public; with ?personalized=true and a Bearer token, ranking uses the user's taste profile.
   @Get('nearby')
-  async findNearby(@Query() query: NearbyShopsQueryDto) {
-    const items = await this.shopsService.findRecommendedNearbyShops(query);
+  @UseGuards(OptionalJwtAuthGuard)
+  async findNearby(
+    @Query() query: NearbyShopsQueryDto,
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData | undefined,
+  ) {
+    const personalizeFor = query.personalized ? user?.id : undefined;
+    const items = await this.shopsService.findRecommendedNearbyShops(
+      query,
+      personalizeFor,
+    );
     return {
       count: items.length,
       center: {
@@ -32,6 +44,8 @@ export class ShopsController {
         lng: query.lng,
         radiusMeters: query.radiusMeters ?? 3000,
       },
+      // Only when requested: false for guests, who get the regular ranking.
+      ...(query.personalized && { personalized: Boolean(personalizeFor) }),
       items,
     };
   }
@@ -39,8 +53,11 @@ export class ShopsController {
   // Keep this static route before the dynamic :slug route.
   @UseGuards(JwtAuthGuard)
   @Get('bookmarks/me')
-  async getMyBookmarks(@currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData) {
-    return this.shopsService.getMyBookmarkedShops(user.id);
+  async getMyBookmarks(
+    @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
+    @Query() page: CursorPaginationQueryDto,
+  ) {
+    return this.shopsService.getMyBookmarkedShops(user.id, page);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ReviewsService } from './reviews.service.js';
+import {
+  REVIEW_AUTO_HIDE_REPORTS,
+  ReviewsService,
+} from './reviews.service.js';
+import { computeShopScores } from './review-scoring.js';
+import { UserRole } from '@prisma/client';
+import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const mockTx = {
@@ -13,6 +19,14 @@ const mockTx = {
     create: vi.fn(),
     aggregate: vi.fn(),
     findFirst: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  reviewReport: {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn(),
+    deleteMany: vi.fn(),
   },
   coffeeShop: { update: vi.fn() },
   $queryRaw: vi.fn(),
@@ -29,6 +43,7 @@ const mockShop = {
 
 const mockPrisma = {
   coffeeShop: { findUnique: vi.fn() },
+  experienceReview: { findUnique: vi.fn(), findMany: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn((cb: (tx: typeof mockTx) => Promise<unknown>) => cb(mockTx)),
 };
@@ -39,6 +54,12 @@ describe('ReviewsService', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mockTx.experienceReview.findFirst.mockResolvedValue(null);
+    // lockShopForScoring: SELECT editorial scores ... FOR UPDATE
+    mockTx.$queryRaw.mockResolvedValue([{ drink: 8.0, service: 7.5, space: 8.5 }]);
+    mockTx.experienceReview.aggregate.mockResolvedValue({
+      _avg: { drinkRating: 9, serviceRating: 8, spaceRating: 7 },
+      _count: { id: 1 },
+    });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -172,6 +193,174 @@ describe('ReviewsService', () => {
       // Allow for rounding to one decimal place.
       expect(capturedUpdateData.overallExperienceScore as number).toBeCloseTo(8.1, 0);
       expect(capturedUpdateData.totalReviewsCount).toBe(5);
+    });
+  });
+
+  describe('computeShopScores()', () => {
+    it('dùng nguyên điểm biên tập khi quán chưa có review nào', () => {
+      const scores = computeShopScores(
+        { drink: 8, service: 7.5, space: 8.5 },
+        { drinkAvg: null, serviceAvg: null, spaceAvg: null, count: 0 },
+      );
+      // 8*0.45 + 7.5*0.35 + 8.5*0.2 = 7.925
+      expect(scores.overallExperienceScore).toBe(7.9);
+      expect(scores.totalReviewsCount).toBe(0);
+    });
+  });
+
+  describe('listShopReviews()', () => {
+    it('trả nextCursor khi còn trang sau', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({ status: 'PUBLISHED' });
+      mockPrisma.experienceReview.findMany.mockResolvedValue([
+        { id: 'r1' },
+        { id: 'r2' },
+        { id: 'r3' },
+      ]);
+
+      const page = await service.listShopReviews('shop-1', { limit: 2 });
+
+      expect(page.items.map((r) => r.id)).toEqual(['r1', 'r2']);
+      expect(page.nextCursor).toBe('r2');
+      expect(mockPrisma.experienceReview.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          take: 3,
+          where: { shopId: 'shop-1', status: 'PUBLISHED' },
+        }),
+      );
+    });
+  });
+
+  describe('updateMyReview()', () => {
+    const ownReview = {
+      id: 'review-1',
+      userId: 'user-1',
+      shopId: 'shop-1',
+      status: 'PUBLISHED',
+    };
+
+    it('ném BadRequestException khi body rỗng', async () => {
+      await expect(service.updateMyReview('user-1', 'review-1', {})).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('ném ForbiddenException khi sửa review của người khác', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(ownReview);
+
+      await expect(
+        service.updateMyReview('user-2', 'review-1', { drinkRating: 5 }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('ném ConflictException khi review đang bị ẩn', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue({
+        ...ownReview,
+        status: 'HIDDEN',
+      });
+
+      await expect(
+        service.updateMyReview('user-1', 'review-1', { drinkRating: 5 }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('cập nhật review, đánh dấu updatedAt và tính lại điểm quán', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(ownReview);
+      mockTx.experienceReview.update.mockResolvedValue({ id: 'review-1' });
+
+      const result = await service.updateMyReview('user-1', 'review-1', {
+        drinkRating: 5,
+      });
+
+      expect(mockTx.experienceReview.update).toHaveBeenCalledWith({
+        where: { id: 'review-1' },
+        data: { drinkRating: 5, updatedAt: expect.any(Date) },
+      });
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledOnce();
+      expect(result.updatedShopMetrics.totalReviewsCount).toBe(1);
+    });
+  });
+
+  describe('deleteReview()', () => {
+    const review = { id: 'review-1', userId: 'user-1', shopId: 'shop-1', status: 'PUBLISHED' };
+
+    it('ném ForbiddenException khi user khác xoá', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(review);
+
+      await expect(
+        service.deleteReview('user-2', UserRole.USER, 'review-1'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockTx.experienceReview.delete).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN xoá được review bất kỳ và điểm quán được tính lại', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(review);
+
+      const result = await service.deleteReview('admin-1', UserRole.ADMIN, 'review-1');
+
+      expect(result.deleted).toBe(true);
+      expect(mockTx.experienceReview.delete).toHaveBeenCalledWith({
+        where: { id: 'review-1' },
+      });
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('reportReview()', () => {
+    const review = { id: 'review-1', userId: 'author-1', shopId: 'shop-1', status: 'PUBLISHED' };
+
+    it('ném ForbiddenException khi tự báo cáo review của mình', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(review);
+
+      await expect(
+        service.reportReview('author-1', 'review-1', { reason: 'spam' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('ném ConflictException khi đã báo cáo trước đó', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(review);
+      mockTx.reviewReport.findUnique.mockResolvedValue({ id: 'report-0' });
+
+      await expect(
+        service.reportReview('user-1', 'review-1', { reason: 'spam' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it(`tự ẩn review khi đủ ${REVIEW_AUTO_HIDE_REPORTS} báo cáo`, async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue(review);
+      mockTx.reviewReport.findUnique.mockResolvedValue(null);
+      mockTx.reviewReport.count.mockResolvedValue(REVIEW_AUTO_HIDE_REPORTS);
+
+      const result = await service.reportReview('user-1', 'review-1', {
+        reason: 'spam',
+      });
+
+      expect(result.autoHidden).toBe(true);
+      expect(mockTx.experienceReview.update).toHaveBeenCalledWith({
+        where: { id: 'review-1' },
+        data: { status: 'HIDDEN' },
+      });
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('adminSetReviewStatus()', () => {
+    it('khôi phục review thì xoá các báo cáo cũ', async () => {
+      mockPrisma.experienceReview.findUnique.mockResolvedValue({
+        id: 'review-1',
+        userId: 'author-1',
+        shopId: 'shop-1',
+        status: 'HIDDEN',
+      });
+      mockTx.experienceReview.update.mockResolvedValue({ id: 'review-1', status: 'PUBLISHED' });
+
+      const result = await service.adminSetReviewStatus('review-1', {
+        status: 'PUBLISHED',
+      });
+
+      expect(mockTx.reviewReport.deleteMany).toHaveBeenCalledWith({
+        where: { reviewId: 'review-1' },
+      });
+      expect(result.review.status).toBe('PUBLISHED');
     });
   });
 });
