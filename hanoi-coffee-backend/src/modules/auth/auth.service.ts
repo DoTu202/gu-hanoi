@@ -300,6 +300,8 @@ export class AuthService {
       // Bookmarks and interaction logs include GPS positions.
       await tx.userShopInteraction.deleteMany({ where: { userId } });
       await tx.chatConversation.deleteMany({ where: { userId } });
+      await tx.deviceToken.deleteMany({ where: { userId } });
+      await tx.notification.deleteMany({ where: { userId } });
       await tx.coffeeShop.updateMany({
         where: { ownerId: userId },
         data: { ownerId: null },

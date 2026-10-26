@@ -3,6 +3,11 @@ import { NotFoundException } from '@nestjs/common';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ShopsService } from './shops.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { CacheService } from '../../common/cache/cache.service.js';
+const mockCache = {
+  getOrSetShops: vi.fn((_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
+  invalidateShops: vi.fn(),
+};
 
 const mockPrisma = {
   styleTag: {
@@ -24,6 +29,7 @@ describe('ShopsService', () => {
       providers: [
         ShopsService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: CacheService, useValue: mockCache },
       ],
     }).compile();
 

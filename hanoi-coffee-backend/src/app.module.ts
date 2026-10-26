@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { CacheModule } from './common/cache/cache.module.js';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ShopsModule } from './modules/shops/shops.module.js';
@@ -11,6 +12,9 @@ import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { ChatModule } from './modules/chat/chat.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { UploadsModule } from './modules/uploads/uploads.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { InsightsModule } from './modules/insights/insights.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -24,6 +28,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         'Bạn thao tác quá nhanh. Vui lòng đợi khoảng 1 phút rồi thử lại nhé!',
     }),
     PrismaModule,
+    CacheModule,
     AuthModule,
     ShopsModule,
     ModerationModule,
@@ -31,6 +36,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ChatModule,
     HealthModule,
     UsersModule,
+    UploadsModule,
+    NotificationsModule,
+    InsightsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
 })

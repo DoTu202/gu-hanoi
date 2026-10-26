@@ -122,6 +122,8 @@ model User {
   reviews             ExperienceReview[]
   reviewReports       ReviewReport[]
   interactions        UserShopInteraction[]
+  deviceTokens        DeviceToken[]
+  notifications       Notification[]
   chatConversations   ChatConversation[]
   sentChatMessages    ChatMessage[]
 
@@ -390,4 +392,35 @@ model ChatMessage {
 
   @@index([conversationId, createdAt(sort: Asc)], name: "idx_chat_msg_conv_time")
   @@map("chat_messages")
+}
+
+// Expo push token of one installed app. A token moves to whoever signs in last on that device.
+model DeviceToken {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique @db.VarChar(255)
+  platform   String   @db.VarChar(20) // ios | android
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz()
+
+  @@index([userId], name: "idx_device_tokens_user")
+  @@map("device_tokens")
+}
+
+// In-app inbox entry; also sent as a push when the user has a registered device.
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(50) // MODERATION_NEW_REQUEST | MODERATION_DECISION | CHAT_MESSAGE | REVIEW_HIDDEN
+  title     String    @db.VarChar(200)
+  body      String
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz()
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([userId, createdAt(sort: Desc)], name: "idx_notifications_user_time")
+  @@index([userId, readAt], name: "idx_notifications_user_read")
+  @@map("notifications")
 }

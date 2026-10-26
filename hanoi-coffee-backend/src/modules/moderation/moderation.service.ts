@@ -11,10 +11,13 @@ import {
   ModerationRequestType,
   ModerationStatus,
   Prisma,
+  ShopModerationRequest,
   ShopOriginType,
   ShopStatus,
   UserRole,
 } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { CacheService } from '../../common/cache/cache.service.js';
 import {
   SubmitNewShopDto,
   ClaimExistingShopDto,
@@ -33,6 +36,12 @@ const PAYLOAD_DTO_BY_TYPE = {
   [ModerationRequestType.UPDATE_SHOP_INFO]: UpdateShopInfoRequestDto,
 };
 
+const REQUEST_TYPE_LABEL: Record<ModerationRequestType, string> = {
+  [ModerationRequestType.NEW_SHOP_SUBMISSION]: 'Đăng ký quán mới',
+  [ModerationRequestType.CLAIM_EXISTING_SHOP]: 'Nhận quyền sở hữu quán',
+  [ModerationRequestType.UPDATE_SHOP_INFO]: 'Cập nhật thông tin quán',
+};
+
 const CANCELLABLE_STATUSES: ModerationStatus[] = [
   ModerationStatus.PENDING,
   ModerationStatus.NEEDS_REVISION,
@@ -48,7 +57,54 @@ export class ModerationService {
     transform: true,
   });
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly cache: CacheService,
+  ) {}
+
+  // Notifications run after the transaction commits, so nobody is told about
+  // a change that was rolled back.
+  private async notifyAdminsOfRequest(
+    request: ShopModerationRequest,
+    title: string,
+  ) {
+    await this.notifications.notifyAdmins({
+      type: 'MODERATION_NEW_REQUEST',
+      title,
+      body: await this.describeRequest(request),
+      data: { requestId: request.id },
+    });
+  }
+
+  private async notifyRequesterOfDecision(
+    request: ShopModerationRequest,
+    title: string,
+    note?: string,
+  ) {
+    const label = await this.describeRequest(request);
+    await this.notifications.notify([request.requesterId], {
+      type: 'MODERATION_DECISION',
+      title,
+      body: note ? `${label}: ${note}` : label,
+      data: { requestId: request.id, status: request.status },
+    });
+  }
+
+  // e.g. 'Đăng ký quán mới "Nomi Coffee"'.
+  private async describeRequest(request: ShopModerationRequest) {
+    const payload = (request.submittedPayload ?? {}) as Record<string, unknown>;
+    let shopName = typeof payload.name === 'string' ? payload.name : undefined;
+    if (!shopName && request.targetShopId) {
+      const shop = await this.prisma.coffeeShop.findUnique({
+        where: { id: request.targetShopId },
+        select: { name: true },
+      });
+      shopName = shop?.name;
+    }
+    const kind = REQUEST_TYPE_LABEL[request.requestType];
+    return shopName ? `${kind} "${shopName}"` : kind;
+  }
 
   async submitNewShop(requesterId: string, dto: SubmitNewShopDto) {
     const existingSlug = await this.prisma.coffeeShop.findUnique({
@@ -60,7 +116,7 @@ export class ModerationService {
       );
     }
 
-    return this.prisma.shopModerationRequest.create({
+    const created = await this.prisma.shopModerationRequest.create({
       data: {
         requesterId,
         requestType: ModerationRequestType.NEW_SHOP_SUBMISSION,
@@ -68,6 +124,8 @@ export class ModerationService {
         status: ModerationStatus.PENDING,
       },
     });
+    await this.notifyAdminsOfRequest(created, 'Có đơn đăng ký quán mới');
+    return created;
   }
 
   async submitClaimShop(
@@ -107,7 +165,7 @@ export class ModerationService {
       );
     }
 
-    return this.prisma.shopModerationRequest.create({
+    const created = await this.prisma.shopModerationRequest.create({
       data: {
         requesterId,
         targetShopId,
@@ -116,6 +174,11 @@ export class ModerationService {
         status: ModerationStatus.PENDING,
       },
     });
+    await this.notifyAdminsOfRequest(
+      created,
+      'Có yêu cầu nhận quyền sở hữu quán',
+    );
+    return created;
   }
 
   // List shops owned by the merchant.
@@ -153,7 +216,7 @@ export class ModerationService {
       );
     }
 
-    return this.prisma.shopModerationRequest.create({
+    const created = await this.prisma.shopModerationRequest.create({
       data: {
         requesterId,
         targetShopId: shopId,
@@ -162,6 +225,11 @@ export class ModerationService {
         status: ModerationStatus.PENDING,
       },
     });
+    await this.notifyAdminsOfRequest(
+      created,
+      'Chủ quán gửi cập nhật thông tin',
+    );
+    return created;
   }
 
   async getMyRequests(requesterId: string) {
@@ -227,7 +295,7 @@ export class ModerationService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const resubmitted = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.shopModerationRequest.updateMany({
         where: { id: requestId, status: ModerationStatus.NEEDS_REVISION },
         data: {
@@ -255,6 +323,11 @@ export class ModerationService {
         where: { id: requestId },
       });
     });
+    await this.notifyAdminsOfRequest(
+      resubmitted,
+      'Chủ quán đã bổ sung và gửi lại đơn',
+    );
+    return resubmitted;
   }
 
   async cancelRequest(requesterId: string, requestId: string) {
@@ -344,7 +417,7 @@ export class ModerationService {
 
     const payload = request.submittedPayload as Record<string, any>;
 
-    return this.prisma.$transaction(async (tx) => {
+    const approved = await this.prisma.$transaction(async (tx) => {
       // Lock the request to PENDING -> APPROVED atomically so a double submit cannot apply it twice.
       const locked = await tx.shopModerationRequest.updateMany({
         where: { id: requestId, status: ModerationStatus.PENDING },
@@ -578,6 +651,13 @@ export class ModerationService {
 
       return updatedRequest;
     });
+    await this.cache.invalidateShops();
+    await this.notifyRequesterOfDecision(
+      approved,
+      'Đơn của bạn đã được duyệt 🎉',
+      dto.adminNotes,
+    );
+    return approved;
   }
 
   async rejectRequest(
@@ -595,7 +675,7 @@ export class ModerationService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const rejected = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.shopModerationRequest.update({
         where: { id: requestId },
         data: {
@@ -618,6 +698,12 @@ export class ModerationService {
 
       return updated;
     });
+    await this.notifyRequesterOfDecision(
+      rejected,
+      'Đơn của bạn không được duyệt',
+      dto.rejectionReason,
+    );
+    return rejected;
   }
 
   async requestRevision(
@@ -625,7 +711,7 @@ export class ModerationService {
     adminId: string,
     dto: AdminRequestRevisionDto,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const revised = await this.prisma.$transaction(async (tx) => {
       const locked = await tx.shopModerationRequest.updateMany({
         where: { id: requestId, status: ModerationStatus.PENDING },
         data: {
@@ -655,6 +741,12 @@ export class ModerationService {
         where: { id: requestId },
       });
     });
+    await this.notifyRequesterOfDecision(
+      revised,
+      'Admin yêu cầu bổ sung hồ sơ',
+      dto.revisionReason,
+    );
+    return revised;
   }
 
   async getRequestAuditLogs(requestId: string) {
@@ -694,7 +786,7 @@ export class ModerationService {
       ).toFixed(1),
     );
 
-    return this.prisma.$transaction(async (tx) => {
+    const newShop = await this.prisma.$transaction(async (tx) => {
       const createdShop = await tx.coffeeShop.create({
         data: {
           approvedByAdminId: adminId,
@@ -761,6 +853,8 @@ export class ModerationService {
 
       return createdShop;
     });
+    await this.cache.invalidateShops();
+    return newShop;
   }
 
   // List all shops for Admin Catalog & Merchant Claim search.
@@ -806,7 +900,7 @@ export class ModerationService {
       throw new NotFoundException('Không tìm thấy quán cà phê.');
     }
 
-    return this.prisma.coffeeShop.update({
+    const updated = await this.prisma.coffeeShop.update({
       where: { id: shopId },
       data: { status: dto.status },
       select: {
@@ -817,5 +911,7 @@ export class ModerationService {
         updatedAt: true,
       },
     });
+    await this.cache.invalidateShops();
+    return updated;
   }
 }

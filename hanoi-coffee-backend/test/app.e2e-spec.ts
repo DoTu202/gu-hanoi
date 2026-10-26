@@ -591,3 +591,218 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
   });
 });
 
+
+describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
+  let app: INestApplication<any>;
+  let adminToken: string;
+  let ownerToken: string;
+  let shopId: string;
+  const runId = Date.now();
+  const http = () => request(app.getHttpServer());
+  const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const login = async (email: string) =>
+    (
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ email, password: 'Password@123' })
+        .expect(200)
+    ).body.accessToken as string;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    await app.init();
+
+    adminToken = await login('admin@hanoicoffee.vn');
+    ownerToken = await login('owner@hanoicoffee.vn');
+
+    const shop = await http()
+      .post('/api/v1/admin/shops')
+      .set(bearer(adminToken))
+      .send({
+        name: `E2E Phase3 ${runId}`,
+        slug: `e2e-phase3-${runId}`,
+        addressLine: '2 Phan Đình Phùng',
+        district: 'Ba Đình',
+        lat: 21.04,
+        lng: 105.84,
+        openTime: '07:00',
+        closeTime: '22:00',
+        priceMin: 30000,
+        priceMax: 60000,
+        drinkScore: 8,
+        serviceScore: 8,
+        spaceScore: 8,
+        shortSummary: 'Quán e2e phase 3',
+        editorialMarkdown: '## e2e',
+      })
+      .expect(201);
+    shopId = shop.body.id;
+  });
+
+  afterAll(async () => {
+    const prisma = app.get(PrismaService);
+    await prisma.coffeeShop.deleteMany({ where: { id: shopId } });
+    await prisma.shopModerationRequest.deleteMany({
+      where: { submittedPayload: { path: ['slug'], string_starts_with: `e2e-p3-req-${runId}` } },
+    });
+    // Inbox entries created for the seeded admin/owner accounts by this suite.
+    await prisma.notification.deleteMany({
+      where: { body: { contains: 'E2E Notify Café' } },
+    });
+    await app.close();
+  });
+
+  it('upload: ảnh ngoài Cloudinary của app bị từ chối; chưa cấu hình thì ký trả 503', async () => {
+    await http()
+      .patch('/api/v1/auth/me')
+      .set(bearer(ownerToken))
+      .send({ avatarUrl: 'https://evil.example/pixel.png' })
+      .expect(400);
+
+    if (!process.env.CLOUDINARY_API_SECRET) {
+      await http()
+        .post('/api/v1/uploads/signature')
+        .set(bearer(ownerToken))
+        .send({ purpose: 'avatar' })
+        .expect(503);
+    }
+    await http()
+      .post('/api/v1/uploads/signature')
+      .set(bearer(ownerToken))
+      .send({ purpose: 'không-hợp-lệ' })
+      .expect(400);
+  });
+
+  it('thông báo: Admin nhận tin khi có đơn mới, đánh dấu đã đọc được', async () => {
+    const created = await http()
+      .post('/api/v1/merchant/submissions')
+      .set(bearer(ownerToken))
+      .send({
+        name: 'E2E Notify Café',
+        slug: `e2e-p3-req-${runId}`,
+        addressLine: '3 Tràng Thi',
+        district: 'Hoàn Kiếm',
+        lat: 21.03,
+        lng: 105.85,
+        openTime: '07:00',
+        closeTime: '22:00',
+        priceMin: 30000,
+        priceMax: 60000,
+        shortSummary: 'Quán e2e',
+      })
+      .expect(201);
+
+    const inbox = await http()
+      .get('/api/v1/notifications?limit=50')
+      .set(bearer(adminToken))
+      .expect(200);
+    const mine = inbox.body.items.find(
+      (n: { data: { requestId?: string } }) => n.data.requestId === created.body.id,
+    );
+    expect(mine).toMatchObject({
+      type: 'MODERATION_NEW_REQUEST',
+      body: 'Đăng ký quán mới "E2E Notify Café"',
+      readAt: null,
+    });
+
+    await http()
+      .post('/api/v1/notifications/read')
+      .set(bearer(adminToken))
+      .send({ ids: [mine.id] })
+      .expect(200, { updated: 1 });
+
+    // Rejecting notifies the owner.
+    await http()
+      .post(`/api/v1/admin/moderation-requests/${created.body.id}/reject`)
+      .set(bearer(adminToken))
+      .send({ rejectionReason: 'Test e2e' })
+      .expect(201);
+    const ownerInbox = await http()
+      .get('/api/v1/notifications')
+      .set(bearer(ownerToken))
+      .expect(200);
+    expect(ownerInbox.body.items[0]).toMatchObject({
+      type: 'MODERATION_DECISION',
+      data: { requestId: created.body.id, status: 'REJECTED' },
+    });
+    const unread = await http()
+      .get('/api/v1/notifications/unread-count')
+      .set(bearer(ownerToken))
+      .expect(200);
+    expect(unread.body.count).toBeGreaterThan(0);
+  });
+
+  it('thiết bị: đăng ký/huỷ token Expo, token sai định dạng bị từ chối', async () => {
+    const token = `ExponentPushToken[e2e-${runId}]`;
+    await http()
+      .post('/api/v1/notifications/devices')
+      .set(bearer(ownerToken))
+      .send({ token, platform: 'ios' })
+      .expect(201);
+    await http()
+      .delete('/api/v1/notifications/devices')
+      .set(bearer(ownerToken))
+      .send({ token })
+      .expect(200, { removed: true });
+    await http()
+      .post('/api/v1/notifications/devices')
+      .set(bearer(ownerToken))
+      .send({ token: 'not-a-token', platform: 'ios' })
+      .expect(400);
+  });
+
+  it('thống kê: Admin xem được, chủ quán khác bị chặn, lượt xem được đếm', async () => {
+    const user = await http()
+      .post('/api/v1/auth/register')
+      .send({
+        email: `p3_viewer_${runId}@gmail.com`,
+        password: 'Test1234!',
+        fullName: 'Viewer',
+        role: 'USER',
+      })
+      .expect(201);
+    await http()
+      .post(`/api/v1/shops/${shopId}/interactions`)
+      .set(bearer(user.body.accessToken))
+      .send({ interactionType: 'VIEW_MARKER' })
+      .expect(201);
+
+    const insights = await http()
+      .get(`/api/v1/merchant/shops/${shopId}/insights?range=7d`)
+      .set(bearer(adminToken))
+      .expect(200);
+    expect(insights.body.daily).toHaveLength(7);
+    expect(insights.body.totals.views).toBe(1);
+    expect(insights.body.daily[6].views).toBe(1);
+
+    await http()
+      .get(`/api/v1/merchant/shops/${shopId}/insights`)
+      .set(bearer(ownerToken))
+      .expect(403);
+  });
+
+  it('cache: quán bị lưu trữ biến mất khỏi danh sách gần đây ngay lập tức', async () => {
+    const query = { lat: 21.04, lng: 105.84, radiusMeters: 500 };
+    const ids = async () =>
+      (await http().get('/api/v1/shops/nearby').query(query).expect(200)).body.items.map(
+        (s: { id: string }) => s.id,
+      );
+
+    expect(await ids()).toContain(shopId);
+    expect(await ids()).toContain(shopId); // served from cache
+
+    await http()
+      .patch(`/api/v1/admin/shops/${shopId}/status`)
+      .set(bearer(adminToken))
+      .send({ status: 'ARCHIVED' })
+      .expect(200);
+    expect(await ids()).not.toContain(shopId);
+  });
+});

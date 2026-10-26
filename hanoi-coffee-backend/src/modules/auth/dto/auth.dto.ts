@@ -9,11 +9,11 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
-  IsUrl,
   Max,
   Min,
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
+import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
 
 export class RegisterDto {
   @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
@@ -103,10 +103,7 @@ export class UpdateProfileDto {
   fullName?: string;
 
   @IsOptional()
-  @IsUrl(
-    { protocols: ['http', 'https'], require_protocol: true },
-    { message: 'Ảnh đại diện phải là một đường dẫn http(s) hợp lệ' },
-  )
+  @IsCloudinaryImageUrl()
   @MaxLength(500)
   avatarUrl?: string;
 }

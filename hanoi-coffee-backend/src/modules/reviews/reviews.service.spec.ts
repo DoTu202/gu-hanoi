@@ -13,6 +13,14 @@ import { computeShopScores } from './review-scoring.js';
 import { UserRole } from '@prisma/client';
 import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { CacheService } from '../../common/cache/cache.service.js';
+const mockCache = {
+  getOrSetShops: vi.fn((_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
+  invalidateShops: vi.fn(),
+};
+import { NotificationsService } from '../notifications/notifications.service.js';
+
+const mockNotifications = { notify: vi.fn(), notifyAdmins: vi.fn() };
 
 const mockTx = {
   experienceReview: {
@@ -65,6 +73,8 @@ describe('ReviewsService', () => {
       providers: [
         ReviewsService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: CacheService, useValue: mockCache },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -335,6 +345,10 @@ describe('ReviewsService', () => {
       });
 
       expect(result.autoHidden).toBe(true);
+      expect(mockNotifications.notify).toHaveBeenCalledWith(
+        ['author-1'],
+        expect.objectContaining({ type: 'REVIEW_HIDDEN' }),
+      );
       expect(mockTx.experienceReview.update).toHaveBeenCalledWith({
         where: { id: 'review-1' },
         data: { status: 'HIDDEN' },

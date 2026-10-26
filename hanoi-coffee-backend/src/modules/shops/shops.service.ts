@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { CacheService } from '../../common/cache/cache.service.js';
 import { Prisma, UserTasteProfile } from '@prisma/client';
 import {
   NearbyShopsQueryDto,
@@ -60,23 +61,44 @@ const TASTE_BOOST = {
   amenity: 0.3,
 };
 
+const CACHE_TTL = { styles: 3600, detail: 300, nearby: 60 }; // seconds; nearby is short because of "open now"
+
+// ~11 m; nearby requests are run with rounded coordinates so every request
+// sharing a cache key really gets the same result.
+const roundCoord = (value: number) => Math.round(value * 1e4) / 1e4;
+
+// Deterministic cache key from the defined query fields.
+function nearbyCacheKey(query: NearbyShopsQueryDto): string {
+  const entries = Object.entries(query)
+    .filter(
+      ([, value]) => value !== undefined && value !== false && value !== '',
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `nearby:${JSON.stringify(entries)}`;
+}
+
 @Injectable()
 export class ShopsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   async getAllStyleTags() {
-    return this.prisma.styleTag.findMany({
-      include: {
-        _count: {
-          select: { shops: true },
+    return this.cache.getOrSetShops('styles', CACHE_TTL.styles, () =>
+      this.prisma.styleTag.findMany({
+        include: {
+          _count: {
+            select: { shops: true },
+          },
         },
-      },
-      orderBy: { id: 'asc' },
-    });
+        orderBy: { id: 'asc' },
+      }),
+    );
   }
 
   // `userId` is only passed for personalized requests; users without a taste
-  // profile get the regular ranking.
+  // profile get the regular ranking. Personalized results are never cached.
   async findRecommendedNearbyShops(
     query: NearbyShopsQueryDto,
     userId?: string,
@@ -84,8 +106,25 @@ export class ShopsService {
     const tasteProfile = userId
       ? await this.prisma.userTasteProfile.findUnique({ where: { userId } })
       : null;
-    const tasteBoost = tasteProfile ? this.buildTasteBoost(tasteProfile) : null;
+    if (tasteProfile) {
+      return this.queryNearbyShops(query, this.buildTasteBoost(tasteProfile));
+    }
 
+    const rounded = Object.assign(new NearbyShopsQueryDto(), query, {
+      lat: roundCoord(query.lat),
+      lng: roundCoord(query.lng),
+    });
+    return this.cache.getOrSetShops(
+      nearbyCacheKey(rounded),
+      CACHE_TTL.nearby,
+      () => this.queryNearbyShops(rounded, null),
+    );
+  }
+
+  private async queryNearbyShops(
+    query: NearbyShopsQueryDto,
+    tasteBoost: Prisma.Sql | null,
+  ): Promise<NearbyShopRow[]> {
     const radius = query.radiusMeters ?? 3000;
     const userPointGeography = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
 
@@ -269,6 +308,13 @@ export class ShopsService {
   }
 
   async getShopDetailBySlug(slug: string) {
+    // Unknown slugs throw inside the loader, so they are never cached.
+    return this.cache.getOrSetShops(`detail:${slug}`, CACHE_TTL.detail, () =>
+      this.loadShopDetail(slug),
+    );
+  }
+
+  private async loadShopDetail(slug: string) {
     const shop = await this.prisma.coffeeShop.findUnique({
       where: { slug },
       include: {

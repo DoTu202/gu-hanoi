@@ -1,5 +1,6 @@
 import { ShopStatus } from '@prisma/client';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsNotEmpty,
@@ -13,6 +14,7 @@ import {
   IsEnum
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_MESSAGE = 'Giờ phải theo định dạng HH:mm (ví dụ 07:30)';
@@ -108,12 +110,13 @@ export class SubmitNewShopDto {
   parkingInfo?: string;
 
   @IsOptional()
-  @IsString()
+  @IsCloudinaryImageUrl()
   coverImageUrl?: string;
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @ArrayMaxSize(6)
+  @IsCloudinaryImageUrl({ each: true })
   proofImages?: string[];
 }
 
@@ -127,7 +130,8 @@ export class ClaimExistingShopDto {
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
+  @ArrayMaxSize(6)
+  @IsCloudinaryImageUrl({ each: true })
   proofImages?: string[];
 }
 

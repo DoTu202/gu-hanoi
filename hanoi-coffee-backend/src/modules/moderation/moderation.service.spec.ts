@@ -7,6 +7,14 @@ import {
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ModerationService } from './moderation.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { CacheService } from '../../common/cache/cache.service.js';
+const mockCache = {
+  getOrSetShops: vi.fn((_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
+  invalidateShops: vi.fn(),
+};
+import { NotificationsService } from '../notifications/notifications.service.js';
+
+const mockNotifications = { notify: vi.fn(), notifyAdmins: vi.fn() };
 import {
   ModerationRequestType,
   ModerationStatus,
@@ -61,6 +69,8 @@ describe('ModerationService', () => {
       providers: [
         ModerationService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: CacheService, useValue: mockCache },
+        { provide: NotificationsService, useValue: mockNotifications },
       ],
     }).compile();
 
@@ -88,11 +98,18 @@ describe('ModerationService', () => {
         id: 'req-1',
         status: ModerationStatus.PENDING,
         requestType: ModerationRequestType.NEW_SHOP_SUBMISSION,
+        submittedPayload: dto,
       });
 
       const result = await service.submitNewShop('user-1', dto);
 
       expect(result.status).toBe(ModerationStatus.PENDING);
+      expect(mockNotifications.notifyAdmins).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'MODERATION_NEW_REQUEST',
+          body: 'Đăng ký quán mới "Test Café"',
+        }),
+      );
       expect(mockPrisma.shopModerationRequest.create).toHaveBeenCalledOnce();
     });
 
@@ -212,7 +229,7 @@ describe('ModerationService', () => {
       mockTx.coffeeShop.create.mockResolvedValue({ id: 'new-shop-1' });
       mockTx.$executeRaw.mockResolvedValue(1);
       mockTx.shopModerationRequest.update.mockResolvedValue({
-        id: 'req-1',
+        ...pendingRequest,
         status: ModerationStatus.APPROVED,
       });
       mockTx.moderationAuditLog.create.mockResolvedValue({});
@@ -222,6 +239,10 @@ describe('ModerationService', () => {
       expect(result.status).toBe(ModerationStatus.APPROVED);
       expect(mockTx.coffeeShop.create).toHaveBeenCalledOnce();
       expect(mockTx.moderationAuditLog.create).toHaveBeenCalledOnce();
+      expect(mockNotifications.notify).toHaveBeenCalledWith(
+        ['user-1'],
+        expect.objectContaining({ type: 'MODERATION_DECISION' }),
+      );
     });
 
     it('ném NotFoundException khi request đã được admin khác duyệt đồng thời', async () => {

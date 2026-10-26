@@ -4,6 +4,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { UserRole } from '@prisma/client';
 import { ChatService } from './chat.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+
+const mockNotifications = { notify: vi.fn(), notifyAdmins: vi.fn() };
 import { ShopsService } from '../shops/shops.service.js';
 
 const mockTx = {
@@ -57,6 +60,7 @@ describe('ChatService', () => {
       providers: [
         ChatService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: mockNotifications },
         { provide: ShopsService, useValue: {} },
       ],
     }).compile();
@@ -77,6 +81,14 @@ describe('ChatService', () => {
 
       expect(result.ownerReply).toBeNull();
       expect(mockTx.chatMessage.create).toHaveBeenCalledOnce();
+      expect(mockNotifications.notify).toHaveBeenCalledWith(
+        ['owner-1'],
+        expect.objectContaining({
+          type: 'CHAT_MESSAGE',
+          body: 'Quán còn bàn không?',
+          data: { conversationId: 'conv-1', shopId: 'shop-1' },
+        }),
+      );
       expect(mockTx.chatConversation.update).toHaveBeenCalledWith({
         where: { id: 'conv-1' },
         data: expect.objectContaining({
@@ -97,6 +109,7 @@ describe('ChatService', () => {
       });
 
       expect(result.ownerReply?.senderRole).toBe('AUTO_ASSISTANT');
+      expect(mockNotifications.notify).not.toHaveBeenCalled();
       expect(result.ownerReply?.authorLabel).toBe('Nomi Coffee (Trợ lý tự động)');
       const updateData = mockTx.chatConversation.update.mock.calls[0][0].data;
       expect(updateData.unreadByOwner).toBeUndefined();

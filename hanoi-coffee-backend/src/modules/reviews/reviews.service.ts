@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { CacheService } from '../../common/cache/cache.service.js';
 import {
   AdminReportedReviewsQueryDto,
   AdminUpdateReviewStatusDto,
@@ -36,7 +38,20 @@ const REVIEW_AUTHOR_SELECT = {
 
 @Injectable()
 export class ReviewsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly cache: CacheService,
+  ) {}
+
+  private async notifyReviewHidden(authorId: string, reviewId: string) {
+    await this.notifications.notify([authorId], {
+      type: 'REVIEW_HIDDEN',
+      title: 'Đánh giá của bạn đang bị ẩn',
+      body: 'Bài đánh giá nhận nhiều báo cáo vi phạm nên tạm ẩn để Admin kiểm tra.',
+      data: { reviewId },
+    });
+  }
 
   async createExperienceReview(
     userId: string,
@@ -73,7 +88,7 @@ export class ReviewsService {
     }
 
     // Save the review and recalculate shop scores in one transaction.
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const editorial = await lockShopForScoring(tx, shopId);
 
       const recentReview = await tx.experienceReview.findFirst({
@@ -100,6 +115,7 @@ export class ReviewsService {
           orderedItems: dto.orderedItems || [],
           visitPurpose: dto.visitPurpose,
           reviewMarkdown: dto.reviewMarkdown,
+          photos: dto.photos ?? [],
           isVerifiedVisit,
         },
       });
@@ -111,6 +127,8 @@ export class ReviewsService {
         updatedShopMetrics: { ...metrics, isVerifiedVisit },
       };
     });
+    await this.cache.invalidateShops();
+    return created;
   }
 
   async listShopReviews(shopId: string, page: CursorPaginationQueryDto) {
@@ -165,7 +183,7 @@ export class ReviewsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const editorial = await lockShopForScoring(tx, review.shopId);
       const updated = await tx.experienceReview.update({
         where: { id: reviewId },
@@ -176,12 +194,15 @@ export class ReviewsService {
           orderedItems: dto.orderedItems,
           visitPurpose: dto.visitPurpose,
           reviewMarkdown: dto.reviewMarkdown,
+          photos: dto.photos,
           updatedAt: new Date(),
         },
       });
       const metrics = await recalculateShopScores(tx, review.shopId, editorial);
       return { review: updated, updatedShopMetrics: metrics };
     });
+    await this.cache.invalidateShops();
+    return result;
   }
 
   async deleteReview(actorId: string, actorRole: UserRole, reviewId: string) {
@@ -192,12 +213,14 @@ export class ReviewsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const deleted = await this.prisma.$transaction(async (tx) => {
       const editorial = await lockShopForScoring(tx, review.shopId);
       await tx.experienceReview.delete({ where: { id: reviewId } });
       const metrics = await recalculateShopScores(tx, review.shopId, editorial);
       return { deleted: true, reviewId, updatedShopMetrics: metrics };
     });
+    await this.cache.invalidateShops();
+    return deleted;
   }
 
   async reportReview(
@@ -215,7 +238,7 @@ export class ReviewsService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const editorial = await lockShopForScoring(tx, review.shopId);
 
       const existing = await tx.reviewReport.findUnique({
@@ -241,6 +264,12 @@ export class ReviewsService {
 
       return { reported: true, reviewId, autoHidden };
     });
+
+    if (result.autoHidden) {
+      await this.cache.invalidateShops();
+      await this.notifyReviewHidden(review.userId, reviewId);
+    }
+    return result;
   }
 
   async listReportedReviews(query: AdminReportedReviewsQueryDto) {
@@ -271,7 +300,7 @@ export class ReviewsService {
   ) {
     const review = await this.findReviewOrThrow(reviewId);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const editorial = await lockShopForScoring(tx, review.shopId);
       // Restoring a review means the admin dismissed its reports; otherwise
       // the next report would hide it again immediately.
@@ -285,6 +314,15 @@ export class ReviewsService {
       const metrics = await recalculateShopScores(tx, review.shopId, editorial);
       return { review: updated, updatedShopMetrics: metrics };
     });
+
+    await this.cache.invalidateShops();
+    if (
+      dto.status === REVIEW_STATUS.HIDDEN &&
+      review.status !== REVIEW_STATUS.HIDDEN
+    ) {
+      await this.notifyReviewHidden(review.userId, reviewId);
+    }
+    return result;
   }
 
   private async findReviewOrThrow(reviewId: string) {

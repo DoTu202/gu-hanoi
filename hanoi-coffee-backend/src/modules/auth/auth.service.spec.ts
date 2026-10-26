@@ -17,6 +17,8 @@ const mockTx = {
   userTasteProfile: { deleteMany: vi.fn() },
   userShopInteraction: { deleteMany: vi.fn() },
   chatConversation: { deleteMany: vi.fn() },
+  deviceToken: { deleteMany: vi.fn() },
+  notification: { deleteMany: vi.fn() },
   coffeeShop: { updateMany: vi.fn() },
   shopModerationRequest: { findMany: vi.fn(), updateMany: vi.fn() },
   moderationAuditLog: { createMany: vi.fn() },

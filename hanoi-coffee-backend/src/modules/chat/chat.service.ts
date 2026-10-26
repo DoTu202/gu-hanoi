@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ShopsService, NearbyShopRow } from '../shops/shops.service.js';
 import { AskAiAssistantDto, SendDirectMessageDto } from './dto/chat.dto.js';
@@ -165,6 +166,7 @@ export class ChatService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly shopsService: ShopsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async askAiAssistant(dto: AskAiAssistantDto) {
@@ -676,7 +678,7 @@ export class ChatService {
       ? null
       : this.buildSmartOwnerReply(userContent, shop);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const userMessage = await tx.chatMessage.create({
         data: {
           conversationId,
@@ -716,6 +718,16 @@ export class ChatService {
         ownerReply,
       };
     });
+
+    if (shop.ownerId) {
+      await this.notifications.notify([shop.ownerId], {
+        type: 'CHAT_MESSAGE',
+        title: `Tin nhắn mới tại ${shop.name}`,
+        body: userContent,
+        data: { conversationId, shopId: shop.id },
+      });
+    }
+    return result;
   }
 
   async getOwnerInboxConversations(ownerId: string, messageLimit?: number) {
@@ -763,7 +775,9 @@ export class ChatService {
   ) {
     const conversation = await this.prisma.chatConversation.findUnique({
       where: { id: conversationId },
-      include: { shop: { select: { name: true, ownerId: true } } },
+      include: {
+        shop: { select: { id: true, name: true, slug: true, ownerId: true } },
+      },
     });
 
     if (!conversation) {
@@ -825,6 +839,17 @@ export class ChatService {
         },
       }),
     ]);
+
+    await this.notifications.notify([conversation.userId], {
+      type: 'CHAT_MESSAGE',
+      title: `${conversation.shop.name} đã trả lời bạn`,
+      body: content,
+      data: {
+        conversationId: conversation.id,
+        shopId: conversation.shop.id,
+        shopSlug: conversation.shop.slug,
+      },
+    });
 
     return {
       conversationId: conversation.id,

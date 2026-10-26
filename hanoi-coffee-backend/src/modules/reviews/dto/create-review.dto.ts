@@ -1,5 +1,6 @@
 import { OmitType, PartialType } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
   IsArray,
   IsIn,
   IsNotEmpty,
@@ -10,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
 import { CursorPaginationQueryDto } from '../../../common/pagination/cursor-pagination.dto.js';
 import { REVIEW_STATUS, type ReviewStatus } from '../review-scoring.js';
 
@@ -43,6 +45,12 @@ export class CreateReviewDto {
   @IsNotEmpty({ message: 'Nội dung đánh giá không được để trống' })
   @MaxLength(5000)
   reviewMarkdown: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(4)
+  @IsCloudinaryImageUrl({ each: true })
+  photos?: string[];
 
   // Optional coordinates used to verify visits within 150 meters.
   @IsOptional()
