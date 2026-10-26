@@ -12,6 +12,7 @@ import { ChatBubble } from "./ChatBubble";
 export const DirectMessageItem: React.FC<{ message: ChatMessageItem }> = React.memo(
   ({ message }) => {
     const isMine = message.senderRole === "USER";
+    const isAutoAssistant = message.senderRole === "AUTO_ASSISTANT";
     return (
       <ChatBubble
         isMine={isMine}
@@ -19,7 +20,13 @@ export const DirectMessageItem: React.FC<{ message: ChatMessageItem }> = React.m
         header={
           <View style={styles.authorRow}>
             <Ionicons
-              name={isMine ? "person-circle-outline" : "storefront-outline"}
+              name={
+                isMine
+                  ? "person-circle-outline"
+                  : isAutoAssistant
+                    ? "sparkles-outline"
+                    : "storefront-outline"
+              }
               size={12}
               color={isMine ? "#E5E7EB" : COLORS.accent}
             />

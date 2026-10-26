@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { chatApi } from "../api/endpoints";
+import { getApiErrorMessage } from "../api/unwrap";
 import { NearbyShopItem } from "../types/api.types";
 import { LatLng } from "../utils/location";
 
@@ -60,13 +61,22 @@ export function useAiChat(coords: LatLng) {
             shops: data.shops,
           },
         ]);
-      } catch {
+      } catch (error) {
+        // Có phản hồi từ server (vd. 429 khi hỏi quá nhanh, 400 sai dữ liệu) thì hiện đúng lý do;
+        // chỉ báo mất kết nối khi request không tới được server.
+        const hasServerResponse = Boolean(
+          (error as { response?: unknown } | null)?.response
+        );
+        const networkMessage =
+          "Hiện chưa kết nối được tới máy chủ gợi ý. Hãy kiểm tra Backend NestJS nhé!";
         setMessages((prev) => [
           ...prev,
           {
             id: `ai-err-${Date.now()}`,
             sender: "ai",
-            text: "Hiện chưa kết nối được tới máy chủ gợi ý. Hãy kiểm tra Backend NestJS nhé!",
+            text: hasServerResponse
+              ? getApiErrorMessage(error, networkMessage)
+              : networkMessage,
           },
         ]);
       }

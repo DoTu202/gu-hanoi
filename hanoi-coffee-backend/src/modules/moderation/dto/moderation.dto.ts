@@ -17,12 +17,14 @@ import { Transform } from 'class-transformer';
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_MESSAGE = 'Giờ phải theo định dạng HH:mm (ví dụ 07:30)';
 
-// The open-now SQL compares times as text, so "7:30" must be stored as "07:30".
+// The open-now SQL compares times as text, so owner input such as "7:30",
+// "7h30", "7.30" or "22h" is stored zero-padded as "07:30" / "22:00".
 const NormalizeTime = () =>
   Transform(({ value }) => {
     if (typeof value !== 'string') return value;
-    const trimmed = value.trim();
-    return /^\d:[0-5]\d$/.test(trimmed) ? `0${trimmed}` : trimmed;
+    let time = value.trim().toLowerCase().replace(/[h.]/, ':');
+    if (/^\d{1,2}:$/.test(time)) time += '00';
+    return /^\d:[0-5]\d$/.test(time) ? `0${time}` : time;
   });
 
 export class SubmitNewShopDto {

@@ -16,7 +16,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
 @Module({
   imports: [
     // Default bucket for routes that opt in with ThrottlerGuard (per IP).
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),
+    // The mobile app shows `message` from error responses, so it must be Vietnamese.
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 20 }],
+      errorMessage:
+        'Bạn thao tác quá nhanh. Vui lòng đợi khoảng 1 phút rồi thử lại nhé!',
+    }),
     PrismaModule,
     AuthModule,
     ShopsModule,
