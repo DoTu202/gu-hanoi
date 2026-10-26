@@ -3,11 +3,10 @@ import React from "react";
 import {
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import {
   CustomerInquiryThread,
   OWNER_QUICK_REPLIES,
@@ -72,8 +71,8 @@ export const CustomerInquiryCard: React.FC<CustomerInquiryCardProps> =
                     styles.statusTag,
                     {
                       backgroundColor: thread.ownerReply
-                        ? "#E7F6EC"
-                        : "#FEF3C7",
+                        ? COLORS.successSoft
+                        : COLORS.warningSoft,
                     },
                   ]}
                 >
@@ -82,13 +81,13 @@ export const CustomerInquiryCard: React.FC<CustomerInquiryCardProps> =
                       thread.ownerReply ? "checkmark-done" : "time-outline"
                     }
                     size={12}
-                    color={thread.ownerReply ? "#1E7A4C" : "#B45309"}
+                    color={thread.ownerReply ? COLORS.success : COLORS.warning}
                   />
                   <Text
                     style={[
                       styles.statusTagText,
                       {
-                        color: thread.ownerReply ? "#1E7A4C" : "#B45309",
+                        color: thread.ownerReply ? COLORS.success : COLORS.warning,
                       },
                     ]}
                   >
@@ -114,10 +113,10 @@ export const CustomerInquiryCard: React.FC<CustomerInquiryCardProps> =
               <MaterialCommunityIcons
                 name="storefront-check"
                 size={13}
-                color="#FDE68A"
+                color={COLORS.white}
               />
               <Text style={styles.ownerBubbleAuthor}>
-                Phản hồi chính thức từ Chủ Quán
+                Phản hồi chính thức từ chủ quán
               </Text>
             </View>
             <Text style={styles.ownerBubbleText}>{thread.ownerReply}</Text>
@@ -128,7 +127,7 @@ export const CustomerInquiryCard: React.FC<CustomerInquiryCardProps> =
         {isExpanded ? (
           <View style={styles.replyComposerBox}>
             <Text style={styles.quickReplyKicker}>
-              PHẢN HỒI NHANH 1 CHẠM (QUICK REPLIES):
+              Trả lời nhanh:
             </Text>
             <ScrollView
               horizontal
@@ -216,7 +215,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
     alignItems: "center",
@@ -224,7 +223,7 @@ const styles = StyleSheet.create({
   },
   customerInitials: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.primary,
   },
   nameAndTimeRow: {
@@ -234,7 +233,7 @@ const styles = StyleSheet.create({
   },
   customerName: {
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
     flex: 1,
   },
@@ -253,7 +252,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FDF3EE",
+    backgroundColor: COLORS.brandSoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -273,7 +272,7 @@ const styles = StyleSheet.create({
   },
   statusTagText: {
     fontSize: 10.5,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   customerBubble: {
     marginTop: 11,
@@ -305,8 +304,8 @@ const styles = StyleSheet.create({
   },
   ownerBubbleAuthor: {
     fontSize: 10.5,
-    fontWeight: "800",
-    color: "#FDE68A",
+    fontWeight: "700",
+    color: COLORS.white,
   },
   ownerBubbleText: {
     fontSize: 12.5,
@@ -321,9 +320,8 @@ const styles = StyleSheet.create({
   },
   quickReplyKicker: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMuted,
-    letterSpacing: 0.4,
     marginBottom: 7,
   },
   quickReplyScroll: {
@@ -334,7 +332,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
     paddingHorizontal: 10,
@@ -379,7 +377,7 @@ const styles = StyleSheet.create({
   },
   expandReplyBtnText: {
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.accent,
   },
 });

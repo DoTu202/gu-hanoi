@@ -1,6 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { getShopCoverImage } from "../../theme/shopImages";
 import { COLORS, getStyleMeta } from "../../theme/theme";
 import { OwnedShopItem } from "../../types/api.types";
@@ -9,16 +10,14 @@ import { StatusBadge } from "../ui/StatusBadge";
 interface OwnedShopHeroCardProps {
   shop: OwnedShopItem;
   rf: (size: number) => number;
-  onViewPublicDetail: (shop: OwnedShopItem) => void;
-  onOpenEditOperations: (shop: OwnedShopItem) => void;
 }
 
 /**
- * Domain Component (Memoized): Thẻ Hero Showcase của Quán sở hữu trong Merchant Studio.
- * Hiển thị ảnh bìa, trạng thái xuất bản, bộ điểm 3 trụ cột @bemycoffee.hn và 2 nút thao tác nhanh.
+ * Domain Component (Memoized): Thẻ quán sở hữu trên dashboard Chủ quán.
+ * Hiển thị ảnh bìa, trạng thái xuất bản và bộ điểm 3 trụ cột; thao tác nằm ở lưới bên dưới.
  */
 export const OwnedShopHeroCard: React.FC<OwnedShopHeroCardProps> = React.memo(
-  ({ shop, rf, onViewPublicDetail, onOpenEditOperations }) => {
+  ({ shop, rf }) => {
     const primaryStyleCode = shop.tags?.[0]?.tag?.code || "SPECIALTY";
     const styleMeta = getStyleMeta(primaryStyleCode);
 
@@ -38,8 +37,8 @@ export const OwnedShopHeroCard: React.FC<OwnedShopHeroCardProps> = React.memo(
           />
           <View style={styles.heroOverlayTop}>
             <View style={styles.verifiedBadge}>
-              <Ionicons name="shield-checkmark" size={13} color="#10B981" />
-              <Text style={styles.verifiedBadgeText}>Chủ Quán Xác Thực</Text>
+              <Ionicons name="shield-checkmark" size={13} color={COLORS.success} />
+              <Text style={styles.verifiedBadgeText}>Chủ quán xác thực</Text>
             </View>
             <StatusBadge mode="shop" status={shop.status || "PUBLISHED"} />
           </View>
@@ -49,7 +48,7 @@ export const OwnedShopHeroCard: React.FC<OwnedShopHeroCardProps> = React.memo(
               <MaterialCommunityIcons
                 name={styleMeta.iconName}
                 size={12}
-                color="#FDE68A"
+                color={COLORS.star}
               />
               <Text style={styles.styleTagPillText}>{styleMeta.nameVi}</Text>
             </View>
@@ -79,9 +78,9 @@ export const OwnedShopHeroCard: React.FC<OwnedShopHeroCardProps> = React.memo(
               <Text style={[styles.metricValue, { color: COLORS.accent }]}>
                 {Number(shop.overallExperienceScore || 8.8).toFixed(1)}
               </Text>
-              <Ionicons name="star" size={12} color="#D97706" />
+              <Ionicons name="star" size={12} color={COLORS.warning} />
             </View>
-            <Text style={styles.metricLabel}>Điểm Tổng</Text>
+            <Text style={styles.metricLabel}>Điểm tổng</Text>
           </View>
           <View style={styles.metricDivider} />
           <View style={styles.metricCell}>
@@ -106,26 +105,6 @@ export const OwnedShopHeroCard: React.FC<OwnedShopHeroCardProps> = React.memo(
           </View>
         </View>
 
-        {/* DẢI NÚT HÀNH ĐỘNG NHANH */}
-        <View style={styles.heroActionRow}>
-          <TouchableOpacity
-            style={styles.secondaryHeroBtn}
-            onPress={() => onViewPublicDetail(shop)}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="eye-outline" size={16} color={COLORS.primary} />
-            <Text style={styles.secondaryHeroBtnText}>Xem Trang Quán</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.primaryHeroBtn}
-            onPress={() => onOpenEditOperations(shop)}
-            activeOpacity={0.88}
-          >
-            <Ionicons name="create-outline" size={16} color={COLORS.white} />
-            <Text style={styles.primaryHeroBtnText}>Cập Nhật Vận Hành</Text>
-          </TouchableOpacity>
-        </View>
       </View>
     );
   }
@@ -199,11 +178,11 @@ const styles = StyleSheet.create({
   styleTagPillText: {
     color: COLORS.white,
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   heroShopName: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   heroAddressRow: {
     flexDirection: "row",
@@ -221,7 +200,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 12,
     paddingHorizontal: 8,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
@@ -236,7 +215,7 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontSize: 16,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   metricLabel: {
@@ -249,42 +228,5 @@ const styles = StyleSheet.create({
     width: 1,
     height: 26,
     backgroundColor: COLORS.border,
-  },
-  heroActionRow: {
-    flexDirection: "row",
-    gap: 10,
-    padding: 12,
-  },
-  secondaryHeroBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
-  },
-  secondaryHeroBtnText: {
-    color: COLORS.primary,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  primaryHeroBtn: {
-    flex: 1.25,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
-    backgroundColor: COLORS.accent,
-  },
-  primaryHeroBtnText: {
-    color: COLORS.white,
-    fontWeight: "800",
-    fontSize: 13,
   },
 });

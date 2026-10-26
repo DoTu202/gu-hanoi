@@ -15,7 +15,8 @@ import { usePullToRefresh } from "./usePullToRefresh";
 /**
  * Custom Hook: Dữ liệu và nghiệp vụ của Chủ quán (Merchant Studio).
  * - Danh sách quán sở hữu + quán đang chọn (suy ra từ index, tự về 0 nếu vượt danh sách).
- * - Gửi phiếu cập nhật vận hành và Claim quán có sẵn (đều vào hàng đợi kiểm duyệt).
+ * - Gửi phiếu đổi tên / địa chỉ / vị trí và Claim quán có sẵn (đều vào hàng đợi kiểm duyệt).
+ *   Sửa vận hành, menu, tạm nghỉ áp dụng ngay qua `useOwnerShopTools`.
  * - Tìm quán để Claim: chỉ gọi API sau lần tìm đầu tiên (khi mở modal), có debounce.
  */
 export function useMerchantShops() {
@@ -29,7 +30,12 @@ export function useMerchantShops() {
     queryFn: ({ signal }) => merchantApi.getMyShops(signal),
   });
   const ownedShops = useMemo(() => shopsQuery.data ?? [], [shopsQuery.data]);
-  const { refreshing, onRefresh } = usePullToRefresh(shopsQuery.refetch);
+  // Kéo để tải lại làm mới cả quán, đánh giá chờ phản hồi và thống kê trên dashboard.
+  const refreshAll = useCallback(
+    () => client.invalidateQueries({ queryKey: queryKeys.merchant.all }),
+    [client]
+  );
+  const { refreshing, onRefresh } = usePullToRefresh(refreshAll);
 
   const safeIndex = selectedShopIndex < ownedShops.length ? selectedShopIndex : 0;
   const activeShop: OwnedShopItem | undefined = ownedShops[safeIndex];
@@ -61,7 +67,7 @@ export function useMerchantShops() {
       const body = await requestUpdate({ shopId, payload });
       return getApiMessage(
         body,
-        "Thông tin vận hành mới (Wi-Fi, Giờ mở cửa, Menu, Thông báo) đã được chuyển vào hàng đợi Kiểm duyệt của Admin."
+        "Phiếu đổi tên / địa chỉ / vị trí đã được chuyển vào hàng đợi Kiểm duyệt của Admin. Bạn sẽ nhận thông báo khi có kết quả."
       );
     },
     [requestUpdate]

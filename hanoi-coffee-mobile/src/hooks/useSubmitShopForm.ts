@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { DistrictPreset } from "../constants/shopPresets";
+import type { PickedLocation } from "../components/map/LocationPickerModal";
 import { SubmitNewShopPayload } from "../types/api.types";
 import { buildUniqueShopSlug } from "../utils/formatters";
 import { DEFAULT_HANOI_CENTER } from "../utils/location";
@@ -46,6 +47,16 @@ export function useSubmitShopForm() {
     setDistrict(preset.district);
     setLat(jitter(preset.lat));
     setLng(jitter(preset.lng));
+  }, []);
+
+  /** Vị trí chọn trên bản đồ; điền quận/địa chỉ gợi ý nếu geocoder nhận ra (không ghi đè địa chỉ đã nhập). */
+  const applyPickedLocation = useCallback((picked: PickedLocation) => {
+    setLat(picked.lat.toFixed(6));
+    setLng(picked.lng.toFixed(6));
+    if (picked.district) setDistrict(picked.district);
+    if (picked.addressLine) {
+      setAddressLine((current) => (current.trim() ? current : picked.addressLine as string));
+    }
   }, []);
 
   const applyHoursPreset = useCallback((open: string, close: string) => {
@@ -122,6 +133,7 @@ export function useSubmitShopForm() {
     shortSummary, setShortSummary,
     coverImageUrl, setCoverImageUrl,
     selectDistrictPreset,
+    applyPickedLocation,
     applyHoursPreset,
     applyPricePreset,
     buildPayload,

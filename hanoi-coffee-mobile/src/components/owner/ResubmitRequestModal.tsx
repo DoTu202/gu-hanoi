@@ -1,10 +1,23 @@
 import React, { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import { ModerationRequestItem } from "../../types/api.types";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { FormField } from "../ui/FormField";
 import { PrimaryButton } from "../ui/PrimaryButton";
+import { LocationField } from "../map/LocationPickerModal";
+
+type Coords = { lat: number; lng: number };
+
+/** Toạ độ trong payload (đơn đăng quán mới, hoặc phiếu cập nhật có đổi vị trí). */
+function coordsFromPayload(payload: Record<string, unknown>): Coords | null {
+  const lat = Number(payload.lat);
+  const lng = Number(payload.lng);
+  return payload.lat !== undefined && Number.isFinite(lat) && Number.isFinite(lng)
+    ? { lat, lng }
+    : null;
+}
 
 type FieldKey =
   | "proofNote"
@@ -52,6 +65,8 @@ const FIELDS_BY_TYPE: Record<ModerationRequestItem["requestType"], FieldSpec[]> 
     { key: "shortSummary", label: "Mô tả ngắn", required: true, multiline: true },
   ],
   UPDATE_SHOP_INFO: [
+    { key: "name", label: "Tên quán mới" },
+    { key: "addressLine", label: "Địa chỉ mới" },
     { key: "openTime", label: "Giờ mở cửa", hint: TIME_HINT },
     { key: "closeTime", label: "Giờ đóng cửa", hint: TIME_HINT },
     { key: "priceMin", label: "Giá thấp nhất (VNĐ)", numeric: true },
@@ -80,10 +95,14 @@ export const ResubmitRequestModal: React.FC<ResubmitRequestModalProps> = ({
 }) => {
   const fields = request ? FIELDS_BY_TYPE[request.requestType] : [];
   const [values, setValues] = useState<Partial<Record<FieldKey, string>>>({});
+  const [coords, setCoords] = useState<Coords | null>(null);
+  const [pickedDistrict, setPickedDistrict] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!request) return;
     const payload = request.submittedPayload || {};
+    setCoords(coordsFromPayload(payload));
+    setPickedDistrict(undefined);
     const initial: Partial<Record<FieldKey, string>> = {};
     for (const field of FIELDS_BY_TYPE[request.requestType]) {
       const value = payload[field.key];
@@ -94,8 +113,13 @@ export const ResubmitRequestModal: React.FC<ResubmitRequestModalProps> = ({
 
   const handleSubmit = async () => {
     if (!request) return;
-    // Giữ nguyên các trường không hiển thị (toạ độ, tag, món signature…), chỉ ghi đè phần đã sửa.
+    // Giữ nguyên các trường không hiển thị (tag, món signature…), chỉ ghi đè phần đã sửa.
     const payload: Record<string, unknown> = { ...(request.submittedPayload || {}) };
+    if (coords) {
+      payload.lat = Number(coords.lat.toFixed(6));
+      payload.lng = Number(coords.lng.toFixed(6));
+    }
+    if (pickedDistrict) payload.district = pickedDistrict;
 
     for (const field of fields) {
       const raw = (values[field.key] ?? "").trim();
@@ -130,8 +154,8 @@ export const ResubmitRequestModal: React.FC<ResubmitRequestModalProps> = ({
     <BottomSheetModal
       visible={Boolean(request)}
       onClose={onClose}
-      kicker="BỔ SUNG HỒ SƠ"
-      title="Chỉnh Sửa & Gửi Lại Đơn"
+      kicker="Bổ sung hồ sơ"
+      title="Chỉnh sửa & gửi lại đơn"
     >
       {request?.rejectionOrRevisionReason ? (
         <View style={styles.reasonBox}>
@@ -152,8 +176,21 @@ export const ResubmitRequestModal: React.FC<ResubmitRequestModalProps> = ({
         />
       ))}
 
+      {coords ? (
+        <LocationField
+          lat={coords.lat}
+          lng={coords.lng}
+          label="Vị trí trên bản đồ"
+          hint="Kéo ghim nếu Admin báo vị trí chưa đúng cửa quán."
+          onPick={(picked) => {
+            setCoords({ lat: picked.lat, lng: picked.lng });
+            setPickedDistrict(picked.district);
+          }}
+        />
+      ) : null}
+
       <PrimaryButton
-        label="Gửi Lại Cho Admin"
+        label="Gửi lại cho Admin"
         icon="paper-plane"
         loading={submitting}
         onPress={handleSubmit}
@@ -164,11 +201,11 @@ export const ResubmitRequestModal: React.FC<ResubmitRequestModalProps> = ({
 
 const styles = StyleSheet.create({
   reasonBox: {
-    backgroundColor: "#E0E7FF",
+    backgroundColor: COLORS.infoSoft,
     borderRadius: 12,
     padding: 12,
     gap: 3,
   },
-  reasonTitle: { fontSize: 11, fontWeight: "800", color: "#4338CA" },
+  reasonTitle: { fontSize: 11, fontWeight: "700", color: COLORS.info },
   reasonText: { fontSize: 13, color: COLORS.textMain, lineHeight: 18 },
 });

@@ -1,13 +1,14 @@
-import React, { ReactNode } from "react";
+import React, { ReactNode, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   StyleSheet,
   Switch,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   HANOI_DISTRICT_PRESETS,
@@ -20,6 +21,7 @@ import { COLORS, STYLE_TAGS_META } from "../../theme/theme";
 import { slugifyVietnamese } from "../../utils/formatters";
 import { ChipOption, ChipSelector, FormField, PrimaryButton } from "../ui";
 import { FormStepCard } from "./FormStepCard";
+import { LocationField } from "../map/LocationPickerModal";
 
 const DISTRICT_OPTIONS: ChipOption<string>[] = HANOI_DISTRICT_PRESETS.map((p) => ({
   value: p.district,
@@ -40,13 +42,21 @@ export interface SubmitShopFormProps {
   form: SubmitShopFormState;
   submitting: boolean;
   onSubmit: () => void;
+  /** Gọi khi chuyển bước, để màn cha cuộn về đầu. */
+  onStepChange?: () => void;
 }
 
-/** Form 3 bước Đề xuất quán mới: định danh & tọa độ, vận hành & tiện ích, gu & món signature. */
+const STEP_TITLES = ["Tên & vị trí", "Giờ mở cửa & tiện ích", "Phong cách & giới thiệu"];
+
+/**
+ * Wizard 3 bước Đề xuất quán mới (tên & vị trí → giờ & tiện ích → phong cách & giới thiệu).
+ * Mỗi lần hiện một bước; bước nào cũng kiểm tra trường bắt buộc trước khi đi tiếp.
+ */
 export const SubmitShopForm: React.FC<SubmitShopFormProps> = ({
   form,
   submitting,
   onSubmit,
+  onStepChange,
 }) => {
   const pickedHours =
     HOURS_PRESETS.find((p) => p.open === form.openTime && p.close === form.closeTime)
@@ -55,221 +65,265 @@ export const SubmitShopForm: React.FC<SubmitShopFormProps> = ({
     PRICE_PRESETS.find((p) => p.min === form.priceMin && p.max === form.priceMax)
       ?.label ?? null;
 
+  const [step, setStep] = useState<number>(0);
+  const lat = Number(form.lat);
+  const lng = Number(form.lng);
+
+  // Mỗi bước tự kiểm tra trường bắt buộc trước khi cho đi tiếp.
+  const stepError = [
+    !form.name.trim() || !form.addressLine.trim()
+      ? "Vui lòng nhập tên quán và địa chỉ chi tiết."
+      : !Number.isFinite(lat) || !Number.isFinite(lng)
+        ? "Vui lòng chọn vị trí quán trên bản đồ."
+        : null,
+    !form.openTime.trim() || !form.closeTime.trim() ? "Vui lòng nhập giờ mở và đóng cửa." : null,
+    !form.shortSummary.trim() ? "Vui lòng viết vài dòng giới thiệu quán." : null,
+  ];
+
+  const goTo = (next: number) => {
+    setStep(next);
+    onStepChange?.();
+  };
+
+  const handleNext = () => {
+    const error = stepError[step];
+    if (error) {
+      Alert.alert("Còn thiếu thông tin", error);
+      return;
+    }
+    if (step < STEP_TITLES.length - 1) goTo(step + 1);
+    else onSubmit();
+  };
+
+  const cards = [
+          <FormStepCard
+            step="01"
+            title="Định danh & tọa độ bản đồ"
+            subtitle="Chọn quận rồi kéo ghim tới đúng cửa quán trên bản đồ"
+          >
+            <FormField
+              label="Tên quán cà phê *"
+              value={form.name}
+              onChangeText={form.setName}
+              placeholder="VD: The Wiselands Coffee - Quang Trung"
+            />
+            {form.name.trim().length > 0 ? (
+              <View style={styles.slugPreviewBox}>
+                <Ionicons name="link-outline" size={13} color={COLORS.accent} />
+                <Text style={styles.slugPreviewText} numberOfLines={1}>
+                  gu-hanoi.vn/shops/{slugifyVietnamese(form.name)}-
+                  {slugifyVietnamese(form.district)}
+                </Text>
+              </View>
+            ) : null}
+
+            <Text style={styles.label}>Chọn Quận tại Hà Nội (đưa bản đồ về khu vực này):</Text>
+            <ChipSelector
+              options={DISTRICT_OPTIONS}
+              value={form.district}
+              onChange={(district) => {
+                const preset = HANOI_DISTRICT_PRESETS.find((p) => p.district === district);
+                if (preset) form.selectDistrictPreset(preset);
+              }}
+              tone="primary"
+              layout="scroll"
+            />
+
+            <FormField
+              label="Địa chỉ chi tiết (Số nhà, ngõ, phố) *"
+              value={form.addressLine}
+              onChangeText={form.setAddressLine}
+              placeholder="VD: Số 17 Ngõ 84 Ngọc Khánh, Ba Đình"
+            />
+            <LocationField
+              lat={Number(form.lat)}
+              lng={Number(form.lng)}
+              hint="Khách tìm quán và chỉ đường theo ghim này, hãy đặt đúng cửa quán."
+              onPick={form.applyPickedLocation}
+            />
+          </FormStepCard>,
+          <FormStepCard
+            step="02"
+            title="Giờ mở cửa, khoảng giá & tiện ích"
+            subtitle="Chọn nhanh preset hoặc nhập khung giờ riêng của quán"
+          >
+            <Text style={styles.label}>Chọn nhanh khung giờ phổ biến:</Text>
+            <ChipSelector
+              options={HOURS_OPTIONS}
+              value={pickedHours}
+              onChange={(label) => {
+                const preset = HOURS_PRESETS.find((p) => p.label === label);
+                if (preset) form.applyHoursPreset(preset.open, preset.close);
+              }}
+            />
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <FormField label="Giờ mở cửa" value={form.openTime} onChangeText={form.setOpenTime} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="Giờ đóng cửa"
+                  value={form.closeTime}
+                  onChangeText={form.setCloseTime}
+                />
+              </View>
+            </View>
+
+            <Text style={styles.label}>Chọn nhanh mức giá menu:</Text>
+            <ChipSelector
+              options={PRICE_OPTIONS}
+              value={pickedPrice}
+              onChange={(label) => {
+                const preset = PRICE_PRESETS.find((p) => p.label === label);
+                if (preset) form.applyPricePreset(preset.min, preset.max);
+              }}
+            />
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="Giá tối thiểu (VNĐ)"
+                  value={form.priceMin}
+                  onChangeText={form.setPriceMin}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="Giá tối đa (VNĐ)"
+                  value={form.priceMax}
+                  onChangeText={form.setPriceMax}
+                  keyboardType="numeric"
+                />
+              </View>
+            </View>
+
+            <FormField
+              label="Mật khẩu Wi-Fi tại quán"
+              value={form.wifiPassword}
+              onChangeText={form.setWifiPassword}
+              placeholder="VD: coffee2026"
+            />
+            <FormField
+              label="Hướng dẫn chỗ gửi xe"
+              value={form.parkingInfo}
+              onChangeText={form.setParkingInfo}
+              placeholder="VD: Đỗ xe máy trước cửa, ô tô gửi cách 50m"
+            />
+
+            <SwitchLine
+              icon={<Ionicons name="car-outline" size={18} color={COLORS.primary} />}
+              label="Có chỗ đỗ xe Ô tô (Car Parking)"
+              value={form.hasCarParking}
+              onValueChange={form.setHasCarParking}
+            />
+            <SwitchLine
+              icon={<MaterialCommunityIcons name="paw-outline" size={18} color={COLORS.primary} />}
+              label="Cho phép mang thú cưng (Pet-Friendly)"
+              value={form.isPetFriendly}
+              onValueChange={form.setIsPetFriendly}
+            />
+          </FormStepCard>,
+          <FormStepCard
+            step="03"
+            title="Gu không gian & món signature"
+            subtitle="Giúp AI Concierge gợi ý quán đúng tệp khách hàng"
+          >
+            <Text style={styles.label}>
+              Chọn Thẻ Phong Cách ({form.selectedTags.length} đã chọn):
+            </Text>
+            <View style={styles.tagWrap}>
+              {STYLE_TAGS_META.map((t) => {
+                const selected = form.selectedTags.includes(t.code);
+                return (
+                  <TouchableOpacity
+                    key={t.code}
+                    style={[
+                      styles.tagChip,
+                      selected && { backgroundColor: t.color, borderColor: t.color },
+                    ]}
+                    onPress={() => form.toggleTag(t.code)}
+                  >
+                    <MaterialCommunityIcons
+                      name={t.iconName}
+                      size={14}
+                      color={selected ? COLORS.white : t.color}
+                    />
+                    <Text style={[styles.tagChipText, selected && styles.tagChipTextSelected]}>
+                      {t.nameVi}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="Món signature #1"
+                  value={form.drink1Name}
+                  onChangeText={form.setDrink1Name}
+                  placeholder="Cold Brew Kem Muối"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <FormField
+                  label="Món signature #2"
+                  value={form.drink2Name}
+                  onChangeText={form.setDrink2Name}
+                  placeholder="Matcha Latte Uji"
+                />
+              </View>
+            </View>
+
+            <CoverImageField
+              value={form.coverImageUrl}
+              onChange={form.setCoverImageUrl}
+            />
+
+            <FormField
+              label="Điểm nhấn không gian & câu chuyện quán (Short Summary) *"
+              value={form.shortSummary}
+              onChangeText={form.setShortSummary}
+              multiline
+              style={{ minHeight: 78 }}
+            />
+
+          </FormStepCard>,
+  ];
+
   return (
     <>
-      <FormStepCard
-        step="01"
-        title="Định Danh & Tọa Độ Bản Đồ"
-        subtitle="Tự động gắn tọa độ PostGIS theo Quận Hà Nội"
-      >
-        <FormField
-          label="Tên quán cà phê *"
-          value={form.name}
-          onChangeText={form.setName}
-          placeholder="VD: The Wiselands Coffee - Quang Trung"
-        />
-        {form.name.trim().length > 0 ? (
-          <View style={styles.slugPreviewBox}>
-            <Ionicons name="link-outline" size={13} color={COLORS.accent} />
-            <Text style={styles.slugPreviewText} numberOfLines={1}>
-              gu-hanoi.vn/shops/{slugifyVietnamese(form.name)}-
-              {slugifyVietnamese(form.district)}
-            </Text>
-          </View>
-        ) : null}
-
-        <Text style={styles.label}>Chọn Quận tại Hà Nội (Chạm để gợi ý GPS chuẩn):</Text>
-        <ChipSelector
-          options={DISTRICT_OPTIONS}
-          value={form.district}
-          onChange={(district) => {
-            const preset = HANOI_DISTRICT_PRESETS.find((p) => p.district === district);
-            if (preset) form.selectDistrictPreset(preset);
-          }}
-          tone="primary"
-          layout="scroll"
-        />
-
-        <FormField
-          label="Địa chỉ chi tiết (Số nhà, Ngõ, Phố) *"
-          value={form.addressLine}
-          onChangeText={form.setAddressLine}
-          placeholder="VD: Số 17 Ngõ 84 Ngọc Khánh, Ba Đình"
-        />
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Vĩ độ (Latitude)"
-              value={form.lat}
-              onChangeText={form.setLat}
-              keyboardType="numeric"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Kinh độ (Longitude)"
-              value={form.lng}
-              onChangeText={form.setLng}
-              keyboardType="numeric"
-            />
-          </View>
+      <View style={styles.progress} accessibilityRole="progressbar" accessibilityValue={{ now: step + 1, min: 1, max: 3 }}>
+        <View style={styles.progressBars}>
+          {STEP_TITLES.map((title, i) => (
+            <View key={title} style={[styles.progressBar, i <= step && styles.progressBarDone]} />
+          ))}
         </View>
-      </FormStepCard>
-
-      <FormStepCard
-        step="02"
-        title="Giờ Mở Cửa, Khoảng Giá & Tiện Ích"
-        subtitle="Chọn nhanh preset hoặc nhập khung giờ riêng của quán"
-      >
-        <Text style={styles.label}>Chọn nhanh khung giờ phổ biến:</Text>
-        <ChipSelector
-          options={HOURS_OPTIONS}
-          value={pickedHours}
-          onChange={(label) => {
-            const preset = HOURS_PRESETS.find((p) => p.label === label);
-            if (preset) form.applyHoursPreset(preset.open, preset.close);
-          }}
-        />
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <FormField label="Giờ mở cửa" value={form.openTime} onChangeText={form.setOpenTime} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Giờ đóng cửa"
-              value={form.closeTime}
-              onChangeText={form.setCloseTime}
-            />
-          </View>
-        </View>
-
-        <Text style={styles.label}>Chọn nhanh mức giá menu:</Text>
-        <ChipSelector
-          options={PRICE_OPTIONS}
-          value={pickedPrice}
-          onChange={(label) => {
-            const preset = PRICE_PRESETS.find((p) => p.label === label);
-            if (preset) form.applyPricePreset(preset.min, preset.max);
-          }}
-        />
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Giá tối thiểu (VNĐ)"
-              value={form.priceMin}
-              onChangeText={form.setPriceMin}
-              keyboardType="numeric"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Giá tối đa (VNĐ)"
-              value={form.priceMax}
-              onChangeText={form.setPriceMax}
-              keyboardType="numeric"
-            />
-          </View>
-        </View>
-
-        <FormField
-          label="Mật khẩu Wi-Fi tại quán"
-          value={form.wifiPassword}
-          onChangeText={form.setWifiPassword}
-          placeholder="VD: coffee2026"
-        />
-        <FormField
-          label="Hướng dẫn chỗ gửi xe"
-          value={form.parkingInfo}
-          onChangeText={form.setParkingInfo}
-          placeholder="VD: Đỗ xe máy trước cửa, ô tô gửi cách 50m"
-        />
-
-        <SwitchLine
-          icon={<Ionicons name="car-outline" size={18} color={COLORS.primary} />}
-          label="Có chỗ đỗ xe Ô tô (Car Parking)"
-          value={form.hasCarParking}
-          onValueChange={form.setHasCarParking}
-        />
-        <SwitchLine
-          icon={<MaterialCommunityIcons name="paw-outline" size={18} color={COLORS.primary} />}
-          label="Cho phép mang thú cưng (Pet-Friendly)"
-          value={form.isPetFriendly}
-          onValueChange={form.setIsPetFriendly}
-        />
-      </FormStepCard>
-
-      <FormStepCard
-        step="03"
-        title="Gu Không Gian & Món Signature"
-        subtitle="Giúp AI Concierge gợi ý quán đúng tệp khách hàng"
-      >
-        <Text style={styles.label}>
-          Chọn Thẻ Phong Cách ({form.selectedTags.length} đã chọn):
+        <Text style={styles.progressText}>
+          Bước {step + 1}/{STEP_TITLES.length} · {STEP_TITLES[step]}
         </Text>
-        <View style={styles.tagWrap}>
-          {STYLE_TAGS_META.map((t) => {
-            const selected = form.selectedTags.includes(t.code);
-            return (
-              <TouchableOpacity
-                key={t.code}
-                style={[
-                  styles.tagChip,
-                  selected && { backgroundColor: t.color, borderColor: t.color },
-                ]}
-                onPress={() => form.toggleTag(t.code)}
-              >
-                <MaterialCommunityIcons
-                  name={t.iconName}
-                  size={14}
-                  color={selected ? COLORS.white : t.color}
-                />
-                <Text style={[styles.tagChipText, selected && styles.tagChipTextSelected]}>
-                  {t.nameVi}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+      </View>
 
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Món Signature #1"
-              value={form.drink1Name}
-              onChangeText={form.setDrink1Name}
-              placeholder="Cold Brew Kem Muối"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <FormField
-              label="Món Signature #2"
-              value={form.drink2Name}
-              onChangeText={form.setDrink2Name}
-              placeholder="Matcha Latte Uji"
-            />
-          </View>
-        </View>
+      {cards[step]}
 
-        <CoverImageField
-          value={form.coverImageUrl}
-          onChange={form.setCoverImageUrl}
-        />
-
-        <FormField
-          label="Điểm nhấn không gian & câu chuyện quán (Short Summary) *"
-          value={form.shortSummary}
-          onChangeText={form.setShortSummary}
-          multiline
-          style={{ minHeight: 78 }}
-        />
-
+      <View style={styles.navRow}>
+        {step > 0 ? (
+          <PrimaryButton
+            label="Quay lại"
+            icon="chevron-back"
+            variant="ghost"
+            onPress={() => goTo(step - 1)}
+            style={styles.navBack}
+          />
+        ) : null}
         <PrimaryButton
-          label="Gửi Hồ Sơ Quán Mới Lên Hệ Thống"
-          icon="paper-plane"
+          label={step < STEP_TITLES.length - 1 ? "Tiếp tục" : "Gửi hồ sơ cho Admin"}
+          icon={step < STEP_TITLES.length - 1 ? "chevron-forward" : "paper-plane"}
           loading={submitting}
-          onPress={onSubmit}
+          onPress={handleNext}
+          style={styles.navNext}
         />
-      </FormStepCard>
+      </View>
     </>
   );
 };
@@ -288,7 +342,7 @@ const SwitchLine: React.FC<{
     <Switch
       value={value}
       onValueChange={onValueChange}
-      trackColor={{ false: "#D8CEBE", true: COLORS.accent }}
+      trackColor={{ false: COLORS.track, true: COLORS.accent }}
     />
   </View>
 );
@@ -360,6 +414,14 @@ const coverStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  progress: { gap: 8 },
+  progressBars: { flexDirection: "row", gap: 6 },
+  progressBar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: COLORS.track },
+  progressBarDone: { backgroundColor: COLORS.brand },
+  progressText: { fontSize: 13, fontWeight: "600", color: COLORS.textMain },
+  navRow: { flexDirection: "row", gap: 10 },
+  navBack: { flex: 1, marginTop: 0 },
+  navNext: { flex: 2, marginTop: 0 },
   label: {
     fontSize: 12,
     fontWeight: "700",
@@ -375,7 +437,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FDF6EE",
+    backgroundColor: COLORS.brandSoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,

@@ -1,43 +1,45 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { UserAvatarSvg } from "../BrandSvgLogo";
-import { COLORS } from "../../theme/theme";
+import { COLORS, RADIUS, SHADOW, SPACING } from "../../theme/theme";
 
 export interface OwnerProfileCardProps {
   fullName?: string | null;
   email?: string | null;
+  /** Số quán đang quản lý. */
+  shopCount: number;
+  /** Số hội thoại khách đang chờ quán trả lời. */
   unrepliedCount: number;
 }
 
-/** Thẻ hồ sơ Chủ quán trong Hộp thư CSKH: avatar, danh tính và chỉ số phản hồi. */
+/** Thẻ hồ sơ Chủ quán ở tab Tài khoản: avatar, danh tính và hai chỉ số thật. */
 export const OwnerProfileCard: React.FC<OwnerProfileCardProps> = ({
   fullName,
   email,
+  shopCount,
   unrepliedCount,
 }) => (
   <View style={styles.card}>
     <View style={styles.topRow}>
       <UserAvatarSvg seedName={fullName || "MerchantOwner"} size={52} />
-      <View style={{ flex: 1, marginLeft: 12 }}>
-        <View style={styles.roleTag}>
-          <MaterialCommunityIcons name="check-decagram" size={13} color={COLORS.accent} />
-          <Text style={styles.roleTagText}>VERIFIED MERCHANT · CHỦ QUÁN</Text>
-        </View>
-        <Text style={styles.ownerName}>{fullName || "Chủ Quán Cà Phê"}</Text>
-        <Text style={styles.ownerEmail}>{email || "owner@hanoicoffee.vn"}</Text>
+      <View style={{ flex: 1, marginLeft: SPACING.sm }}>
+        {shopCount > 0 ? (
+          <View style={styles.roleTag}>
+            <MaterialCommunityIcons name="check-decagram" size={13} color={COLORS.accent} />
+            <Text style={styles.roleTagText}>Chủ quán đã xác thực</Text>
+          </View>
+        ) : null}
+        <Text style={styles.ownerName}>{fullName || "Chủ quán"}</Text>
+        {email ? <Text style={styles.ownerEmail}>{email}</Text> : null}
       </View>
     </View>
 
     <View style={styles.metricsRow}>
       <View style={styles.metricBox}>
-        <Text style={styles.metricValue}>98%</Text>
-        <Text style={styles.metricLabel}>Tỉ lệ phản hồi</Text>
-      </View>
-      <View style={styles.metricDivider} />
-      <View style={styles.metricBox}>
-        <Text style={styles.metricValue}>&lt; 5 phút</Text>
-        <Text style={styles.metricLabel}>Thời gian TB</Text>
+        <Text style={styles.metricValue}>{shopCount}</Text>
+        <Text style={styles.metricLabel}>Quán đang quản lý</Text>
       </View>
       <View style={styles.metricDivider} />
       <View style={styles.metricBox}>
@@ -47,9 +49,9 @@ export const OwnerProfileCard: React.FC<OwnerProfileCardProps> = ({
             { color: unrepliedCount > 0 ? COLORS.accent : COLORS.success },
           ]}
         >
-          {unrepliedCount} tin
+          {unrepliedCount}
         </Text>
-        <Text style={styles.metricLabel}>Chờ trả lời</Text>
+        <Text style={styles.metricLabel}>Tin nhắn chờ trả lời</Text>
       </View>
     </View>
   </View>
@@ -58,62 +60,24 @@ export const OwnerProfileCard: React.FC<OwnerProfileCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    ...SHADOW.card,
   },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingBottom: 14,
+    paddingBottom: SPACING.sm,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  roleTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 2,
-  },
-  roleTagText: {
-    fontSize: 10,
-    fontWeight: "800",
-    color: COLORS.accent,
-    letterSpacing: 0.5,
-  },
-  ownerName: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: COLORS.textMain,
-  },
-  ownerEmail: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: 1,
-  },
-  metricsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingTop: 12,
-  },
-  metricBox: {
-    flex: 1,
-    alignItems: "center",
-  },
-  metricDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: COLORS.border,
-  },
-  metricValue: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: COLORS.textMain,
-  },
-  metricLabel: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
+  roleTag: { flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 2 },
+  roleTagText: { fontSize: 12, fontWeight: "600", color: COLORS.accent },
+  ownerName: { fontSize: 17, fontWeight: "700", color: COLORS.textMain },
+  ownerEmail: { fontSize: 13, color: COLORS.textMuted, marginTop: 1 },
+  metricsRow: { flexDirection: "row", alignItems: "center", paddingTop: SPACING.sm },
+  metricBox: { flex: 1, alignItems: "center" },
+  metricDivider: { width: 1, height: 26, backgroundColor: COLORS.border },
+  metricValue: { fontSize: 18, fontWeight: "700", color: COLORS.textMain },
+  metricLabel: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
 });

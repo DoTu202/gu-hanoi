@@ -5,11 +5,10 @@ import {
   Alert,
   Image,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { getShopCoverImage } from "../../theme/shopImages";
 import { COLORS } from "../../theme/theme";
 import { AdminCatalogShopItem } from "../../types/api.types";
@@ -74,8 +73,8 @@ export const ClaimShopModal: React.FC<ClaimShopModalProps> = ({
   return (
     <BottomSheetModal
       visible={visible}
-      kicker="XÁC THỰC QUYỀN SỞ HỮU"
-      title="Claim Quán Có Sẵn Trên Bản Đồ"
+      kicker="Xác thực quyền sở hữu"
+      title="Claim quán có sẵn trên bản đồ"
       onClose={onClose}
       scrollable={false}
     >
@@ -175,7 +174,7 @@ export const ClaimShopModal: React.FC<ClaimShopModalProps> = ({
               color={COLORS.white}
             />
             <Text style={styles.submitModalBtnText}>
-              Gửi Yêu Cầu Xác Thực Quyền Sở Hữu
+              Gửi yêu cầu xác thực quyền sở hữu
             </Text>
           </>
         )}
@@ -226,7 +225,7 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   claimShopItemActive: {
-    backgroundColor: "#FDF3EE",
+    backgroundColor: COLORS.brandSoft,
   },
   claimShopThumb: {
     width: 38,
@@ -236,7 +235,7 @@ const styles = StyleSheet.create({
   },
   claimShopName: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   claimShopAddr: {
@@ -266,7 +265,7 @@ const styles = StyleSheet.create({
   },
   submitModalBtnText: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 14,
   },
 });

@@ -1,21 +1,30 @@
-import React, { useCallback, useState } from "react";
+import React, { ComponentRef, useCallback, useRef, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { OwnerTabParamList } from "../../navigation/types";
 import {
   Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../../components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import {
   ClaimShopModal,
   LiveOperationsBentoGrid,
+  MenuManagerModal,
   OwnedShopHeroCard,
   OwnedShopSelector,
+  OwnerQuickActions,
+  OwnerReviewsSection,
+  OwnerTodoStrip,
+  RequestShopInfoChangeModal,
   SignatureMenuSection,
+  TemporaryClosureCard,
   UpdateOperationsModal,
   ShopInsightsCard,
 } from "../../components/owner";
@@ -26,11 +35,19 @@ import {
   NotificationBell,
 } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
-import { useMerchantShops, useResponsive, useShopNavigation } from "../../hooks";
+import {
+  useMerchantShops,
+  useOwnerInbox,
+  useOwnerReviews,
+  useOwnerShopTools,
+  useResponsive,
+  useShopNavigation,
+} from "../../hooks";
 import { COLORS } from "../../theme/theme";
 import {
   AdminCatalogShopItem,
   OwnedShopItem,
+  OwnerQuickUpdatePayload,
   UpdateShopInfoPayload,
 } from "../../types/api.types";
 
@@ -40,11 +57,25 @@ export const OwnerDashboardScreen: React.FC = () => {
   const { openShop } = useShopNavigation();
   const merchant = useMerchantShops();
   const { activeShop, searchCatalogForClaim } = merchant;
+  const tools = useOwnerShopTools(activeShop?.id);
+  const reviewsTodo = useOwnerReviews(activeShop?.id, true);
+  const inbox = useOwnerInbox();
+  const navigation = useNavigation<BottomTabNavigationProp<OwnerTabParamList>>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const [reviewsY, setReviewsY] = useState<number>(0);
+  const scrollToReviews = useCallback(
+    () => scrollRef.current?.scrollTo({ y: Math.max(0, reviewsY - 12), animated: true }),
+    [reviewsY]
+  );
 
   const [editModalVisible, setEditModalVisible] = useState<boolean>(false);
+  const [infoChangeVisible, setInfoChangeVisible] = useState<boolean>(false);
+  const [menuModalVisible, setMenuModalVisible] = useState<boolean>(false);
   const [claimModalVisible, setClaimModalVisible] = useState<boolean>(false);
 
   const handleOpenEdit = useCallback(() => setEditModalVisible(true), []);
+  const handleOpenInfoChange = useCallback(() => setInfoChangeVisible(true), []);
+  const handleOpenMenu = useCallback(() => setMenuModalVisible(true), []);
   const handleViewPublicDetail = useCallback(
     (shop: OwnedShopItem) => openShop(shop.slug),
     [openShop]
@@ -55,11 +86,24 @@ export const OwnerDashboardScreen: React.FC = () => {
     searchCatalogForClaim("");
   };
 
-  const handleSubmitShopUpdate = async (payload: UpdateShopInfoPayload) => {
+  const handleQuickUpdate = async (payload: OwnerQuickUpdatePayload) => {
+    try {
+      await tools.quickUpdate(payload);
+      setEditModalVisible(false);
+      Alert.alert("Đã lưu!", "Thông tin vận hành mới đã hiển thị cho khách.");
+    } catch (error) {
+      Alert.alert(
+        "Không lưu được",
+        getApiErrorMessage(error, "Vui lòng kiểm tra lại thông tin và kết nối.")
+      );
+    }
+  };
+
+  const handleSubmitInfoChange = async (payload: UpdateShopInfoPayload) => {
     if (!activeShop) return;
     try {
       const message = await merchant.submitShopOperationsUpdate(activeShop.id, payload);
-      setEditModalVisible(false);
+      setInfoChangeVisible(false);
       Alert.alert("Đã gửi phiếu cập nhật!", message);
     } catch (error) {
       Alert.alert(
@@ -76,26 +120,26 @@ export const OwnerDashboardScreen: React.FC = () => {
     try {
       const message = await merchant.submitClaimExistingShop(shop.id, shop.name, proofNote);
       setClaimModalVisible(false);
-      Alert.alert("Đã gửi yêu cầu Claim quán!", message);
+      Alert.alert("Đã gửi yêu cầu nhận quán", message);
     } catch (error) {
       Alert.alert(
         "Thông báo",
-        getApiErrorMessage(error, "Không thể gửi yêu cầu Claim quán lúc này.")
+        getApiErrorMessage(error, "Không thể gửi yêu cầu nhận quán lúc này.")
       );
       throw error;
     }
   };
 
   if (merchant.loading) {
-    return <LoadingView message="Đang tải không gian quản trị Chủ Quán..." />;
+    return <LoadingView message="Đang tải quán của bạn…" />;
   }
 
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="MERCHANT STUDIO"
+        kicker="Quán của tôi"
         kickerIcon="storefront-outline"
-        title={user?.fullName || "Chủ Quán Gu Hà Nội"}
+        title={user?.fullName || "Chủ quán"}
         showBrandLogo
         rightSlot={
           <View style={styles.headerActions}>
@@ -105,9 +149,9 @@ export const OwnerDashboardScreen: React.FC = () => {
               onPress={handleOpenClaimModal}
               activeOpacity={0.85}
             >
-              <Ionicons name="key-outline" size={14} color={COLORS.white} />
+              <Ionicons name="key-outline" size={14} color={COLORS.onPrimary} />
               <Text style={styles.claimTopBtnText} numberOfLines={1}>
-                Claim Quán
+                Nhận quán
               </Text>
             </TouchableOpacity>
           </View>
@@ -123,6 +167,7 @@ export const OwnerDashboardScreen: React.FC = () => {
       </AppScreenHeader>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
           paddingTop: 14,
@@ -142,30 +187,72 @@ export const OwnerDashboardScreen: React.FC = () => {
             <EmptyStateCard
               materialIconName="store-search-outline"
               title="Liên kết quán cà phê của bạn"
-              description="Hệ thống hiện có sẵn 95+ quán cà phê tuyển chọn từ @bemycoffee.hn & @70percentcaffeine. Bạn có thể nhận quyền quản lý (Claim) quán có sẵn hoặc gửi hồ sơ quán mới lên bản đồ."
+              description="Gu Hà Nội đã có sẵn gần 100 quán tuyển chọn. Nếu quán của bạn có trong danh sách, hãy nhận quyền quản lý; nếu chưa, gửi hồ sơ quán mới ở tab Đề xuất."
               steps={[
-                "Tìm tên quán của bạn trong danh mục 95 quán Hà Nội",
-                "Đính kèm link Instagram/Fanpage chính thức để xác thực",
-                "Cập nhật Wi-Fi, giờ mở cửa, ưu đãi & trả lời khách hàng",
+                "Tìm tên quán của bạn trong danh mục",
+                "Đính kèm link Instagram hoặc Fanpage chính thức để xác thực",
+                "Sau khi được duyệt: cập nhật giờ mở cửa, thực đơn và trả lời khách",
               ]}
-              actionLabel="Tìm & Claim Quán Trong 95+ Quán"
+              actionLabel="Tìm quán của bạn"
               onActionPress={handleOpenClaimModal}
             />
           ) : (
             <>
-              <OwnedShopHeroCard
+              <OwnedShopHeroCard shop={activeShop} rf={rf} />
+              <TemporaryClosureCard
                 shop={activeShop}
-                rf={rf}
-                onViewPublicDetail={handleViewPublicDetail}
-                onOpenEditOperations={handleOpenEdit}
+                saving={tools.savingClosure}
+                onSet={tools.setClosure}
+                onClear={tools.clearClosure}
               />
+              <OwnerTodoStrip
+                unrepliedReviews={reviewsTodo.unrepliedCount}
+                unrepliedMessages={inbox.unrepliedCount}
+                onOpenReviews={scrollToReviews}
+                onOpenMessages={() => navigation.navigate("OwnerInboxTab")}
+              />
+              <OwnerQuickActions
+                actions={[
+                  {
+                    key: "ops",
+                    icon: "create-outline",
+                    label: "Sửa vận hành",
+                    hint: "Giờ, giá, Wi-Fi · áp dụng ngay",
+                    onPress: handleOpenEdit,
+                  },
+                  {
+                    key: "menu",
+                    icon: "cafe-outline",
+                    label: "Thực đơn",
+                    hint: `${activeShop.menuItems?.length ?? 0} món · áp dụng ngay`,
+                    onPress: handleOpenMenu,
+                  },
+                  {
+                    key: "identity",
+                    icon: "map-outline",
+                    label: "Đổi tên, địa chỉ",
+                    hint: "Cần Admin duyệt",
+                    onPress: handleOpenInfoChange,
+                  },
+                  {
+                    key: "public",
+                    icon: "eye-outline",
+                    label: "Xem trang quán",
+                    hint: "Như khách đang thấy",
+                    onPress: () => handleViewPublicDetail(activeShop),
+                  },
+                ]}
+              />
+              <View onLayout={(e) => setReviewsY(e.nativeEvent.layout.y)}>
+                <OwnerReviewsSection shopId={activeShop.id} previewCount={3} />
+              </View>
+              <ShopInsightsCard shopId={activeShop.id} />
               <LiveOperationsBentoGrid
                 shop={activeShop}
                 rf={rf}
                 onEditOperations={handleOpenEdit}
               />
-              <SignatureMenuSection shop={activeShop} rf={rf} onEditMenu={handleOpenEdit} />
-              <ShopInsightsCard shopId={activeShop.id} />
+              <SignatureMenuSection shop={activeShop} rf={rf} onEditMenu={handleOpenMenu} />
             </>
           )}
         </View>
@@ -174,9 +261,25 @@ export const OwnerDashboardScreen: React.FC = () => {
       <UpdateOperationsModal
         visible={editModalVisible}
         shop={activeShop}
-        submitting={merchant.submittingUpdate}
+        submitting={tools.savingQuickUpdate}
         onClose={() => setEditModalVisible(false)}
-        onSubmit={handleSubmitShopUpdate}
+        onSubmit={handleQuickUpdate}
+      />
+      <RequestShopInfoChangeModal
+        visible={infoChangeVisible}
+        shop={activeShop}
+        submitting={merchant.submittingUpdate}
+        onClose={() => setInfoChangeVisible(false)}
+        onSubmit={handleSubmitInfoChange}
+      />
+      <MenuManagerModal
+        visible={menuModalVisible}
+        shop={activeShop}
+        saving={tools.savingMenuItem}
+        deleting={tools.deletingMenuItem}
+        onClose={() => setMenuModalVisible(false)}
+        onSave={tools.saveMenuItem}
+        onDelete={tools.deleteMenuItem}
       />
       <ClaimShopModal
         visible={claimModalVisible}
@@ -209,6 +312,6 @@ const styles = StyleSheet.create({
   claimTopBtnText: {
     color: COLORS.white,
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 });

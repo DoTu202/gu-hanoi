@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
-import { OwnedShopItem, ShopMenuItem } from "../../types/api.types";
+import { MenuCategory, OwnedShopItem } from "../../types/api.types";
 import { formatCurrencyVnd } from "../../utils/formatters";
+import { MENU_CATEGORY_LABEL } from "./MenuManagerModal";
 
 interface SignatureMenuSectionProps {
   shop: OwnedShopItem;
@@ -11,44 +13,42 @@ interface SignatureMenuSectionProps {
   onEditMenu: (shop: OwnedShopItem) => void;
 }
 
-const FALLBACK_MENU_ITEMS: Array<Pick<ShopMenuItem, "name" | "price" | "isMustTry">> = [
-  {
-    name: "Cold Brew Kem Muối Biển",
-    price: 58000,
-    isMustTry: true,
-  },
-  {
-    name: "Matcha Latte Uji Ceremonial",
-    price: 65000,
-    isMustTry: true,
-  },
-];
+const PREVIEW_COUNT = 4;
 
 /**
- * Domain Component (Memoized): Danh sách Đồ uống Signature (Best-seller) của Quán trong Merchant Studio.
+ * Domain Component (Memoized): Xem nhanh thực đơn của quán trong Merchant Studio
+ * (món Must-try trước); "Quản lý thực đơn" mở `MenuManagerModal`.
  */
 export const SignatureMenuSection: React.FC<SignatureMenuSectionProps> =
   React.memo(({ shop, rf, onEditMenu }) => {
-    const items =
-      shop.menuItems && shop.menuItems.length > 0
-        ? shop.menuItems.slice(0, 4)
-        : FALLBACK_MENU_ITEMS;
+    const allItems = shop.menuItems ?? [];
+    const items = [...allItems]
+      .sort((a, b) => Number(b.isMustTry) - Number(a.isMustTry))
+      .slice(0, PREVIEW_COUNT);
 
     return (
       <>
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionTitle, { fontSize: rf(15) }]}>
-            Thực Đơn Signature Nổi Bật
+            Thực Đơn ({allItems.length} món)
           </Text>
           <TouchableOpacity onPress={() => onEditMenu(shop)}>
-            <Text style={styles.sectionActionText}>Cập nhật món</Text>
+            <Text style={styles.sectionActionText}>Quản lý thực đơn</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.menuCard}>
+          {items.length === 0 ? (
+            <TouchableOpacity style={styles.emptyRow} onPress={() => onEditMenu(shop)}>
+              <Ionicons name="add-circle-outline" size={18} color={COLORS.accent} />
+              <Text style={styles.emptyText}>
+                Chưa có món nào. Thêm món chủ lực để khách biết nên gọi gì.
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           {items.map((drink, idx) => (
             <View
-              key={`${drink.name}-${idx}`}
+              key={drink.id}
               style={[
                 styles.menuItemRow,
                 idx > 0 && styles.menuItemRowBorder,
@@ -61,12 +61,13 @@ export const SignatureMenuSection: React.FC<SignatureMenuSectionProps> =
                 <View>
                   <Text style={styles.menuDrinkName}>{drink.name}</Text>
                   <Text style={styles.menuDrinkSub}>
-                    Must-Try • Gợi ý hàng đầu cho khách ghé quán
+                    {MENU_CATEGORY_LABEL[drink.category as MenuCategory] ?? "Khác"}
+                    {drink.isMustTry ? " • Must-try" : ""}
                   </Text>
                 </View>
               </View>
               <Text style={styles.menuDrinkPrice}>
-                {formatCurrencyVnd(drink.price || 55000)}
+                {drink.price ? formatCurrencyVnd(drink.price) : "—"}
               </Text>
             </View>
           ))}
@@ -85,7 +86,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   sectionActionText: {
@@ -101,6 +102,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginBottom: 16,
   },
+  emptyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+  },
+  emptyText: { flex: 1, fontSize: 12.5, color: COLORS.textMuted },
   menuItemRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -121,7 +129,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -137,7 +145,7 @@ const styles = StyleSheet.create({
   },
   menuDrinkPrice: {
     fontSize: 13,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.primary,
   },
 });

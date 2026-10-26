@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { ComponentRef, useEffect, useRef, useState } from "react";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { OwnerTabParamList } from "../../navigation/types";
 import {
@@ -7,9 +7,9 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../../components/ui/Text";
 import { getApiErrorMessage } from "../../api/unwrap";
 import {
   ModerationHistoryCard,
@@ -40,6 +40,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
   }, [requestedSubTab]);
   const submissions = useMerchantSubmissions();
   const form = useSubmitShopForm();
+  const formScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const { pendingCount, approvedCount, totalCount, needsRevisionCount } = submissions.stats;
   const [resubmitting, setResubmitting] = useState<ModerationRequestItem | null>(null);
 
@@ -74,13 +75,13 @@ export const OwnerSubmitShopScreen: React.FC = () => {
   const tabOptions: SegmentOption<SubTab>[] = [
     {
       value: "FORM",
-      label: "Đề Xuất Quán Mới",
+      label: "Đề xuất quán mới",
       icon: "add-circle-outline",
       activeIcon: "add-circle",
     },
     {
       value: "HISTORY",
-      label: "Lịch Sử Phiếu",
+      label: "Lịch sử phiếu",
       icon: "document-text-outline",
       activeIcon: "document-text",
       badgeCount: totalCount,
@@ -121,8 +122,8 @@ export const OwnerSubmitShopScreen: React.FC = () => {
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="MERCHANT SUBMISSIONS · POSTGIS"
-        title="Đề Xuất Quán & Tiến Độ Duyệt"
+        kicker="Chủ quán"
+        title="Đề xuất quán & tiến độ duyệt"
         rightSlot={
           pendingCount > 0 ? (
             <View style={styles.pendingCountPill}>
@@ -138,17 +139,21 @@ export const OwnerSubmitShopScreen: React.FC = () => {
           options={tabOptions}
           value={activeSubTab}
           onChange={setActiveSubTab}
-          variant="dark"
         />
       </AppScreenHeader>
 
       {activeSubTab === "FORM" ? (
-        <ScrollView contentContainerStyle={[contentStyle, { paddingBottom: 44 }]}>
+        <ScrollView
+          ref={formScrollRef}
+          contentContainerStyle={[contentStyle, { paddingBottom: 44 }]}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
             <SubmitShopForm
               form={form}
               submitting={submissions.submitting}
               onSubmit={handleSubmitNewShop}
+              onStepChange={() => formScrollRef.current?.scrollTo({ y: 0, animated: true })}
             />
           </View>
         </ScrollView>
@@ -170,7 +175,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
                 { value: pendingCount, label: "Đang chờ duyệt", color: COLORS.warning },
                 { value: approvedCount, label: "Đã phê duyệt", color: COLORS.success },
                 ...(needsRevisionCount > 0
-                  ? [{ value: needsRevisionCount, label: "Cần bổ sung", color: "#4338CA" }]
+                  ? [{ value: needsRevisionCount, label: "Cần bổ sung", color: COLORS.info }]
                   : []),
               ]}
             />
@@ -180,7 +185,7 @@ export const OwnerSubmitShopScreen: React.FC = () => {
             ) : submissions.myRequests.length === 0 ? (
               <EmptyStateCard
                 title="Chưa có phiếu kiểm duyệt nào"
-                description="Các yêu cầu Đề xuất quán mới, Claim quán hoặc Cập nhật thông tin vận hành của bạn sẽ hiển thị tại đây."
+                description="Các đơn đề xuất quán mới, nhận quán hoặc đổi thông tin của bạn sẽ hiện ở đây."
               />
             ) : (
               submissions.myRequests.map((request) => (
@@ -215,9 +220,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(253, 230, 138, 0.2)",
-    borderWidth: 1,
-    borderColor: "rgba(253, 230, 138, 0.4)",
+    backgroundColor: COLORS.warningSoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -226,11 +229,11 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: "#FDE68A",
+    backgroundColor: COLORS.warning,
   },
   pendingCountText: {
     fontSize: 11,
-    fontWeight: "800",
-    color: "#FDE68A",
+    fontWeight: "700",
+    color: COLORS.warning,
   },
 });

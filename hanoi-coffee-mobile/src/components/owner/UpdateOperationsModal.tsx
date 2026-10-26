@@ -2,28 +2,57 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
-import { OwnedShopItem, UpdateShopInfoPayload } from "../../types/api.types";
+import { OwnedShopItem, OwnerQuickUpdatePayload } from "../../types/api.types";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
+
+const WEEKDAY_OPTIONS = [
+  { code: "MON", label: "T2" },
+  { code: "TUE", label: "T3" },
+  { code: "WED", label: "T4" },
+  { code: "THU", label: "T5" },
+  { code: "FRI", label: "T6" },
+  { code: "SAT", label: "T7" },
+  { code: "SUN", label: "CN" },
+];
 
 interface UpdateOperationsModalProps {
   visible: boolean;
   shop?: OwnedShopItem;
   submitting: boolean;
   onClose: () => void;
-  onSubmit: (payload: UpdateShopInfoPayload) => void;
+  onSubmit: (payload: OwnerQuickUpdatePayload) => void;
 }
 
+function formFromShop(shop?: OwnedShopItem) {
+  return {
+    announcement: shop?.ownerAnnouncementMarkdown || "",
+    wifiPassword: shop?.wifiPassword || "",
+    openTime: shop?.openTime || "07:30",
+    closeTime: shop?.closeTime || "22:30",
+    closedDays: shop?.closedDays ?? [],
+    priceMin: String(shop?.priceMin ?? 40000),
+    priceMax: String(shop?.priceMax ?? 75000),
+    hasCarParking: Boolean(shop?.hasCarParking),
+    isPetFriendly: Boolean(shop?.isPetFriendly),
+    parkingInfo: shop?.parkingInfo || "",
+  };
+}
+
+/** Văn bản tuỳ chọn: chuỗi rỗng nghĩa là xoá trống (null). */
+const optionalText = (value: string) => value.trim() || null;
+
 /**
- * Domain Component: Modal Cập nhật Vận hành Quán (Sử dụng Composable `<BottomSheetModal />`).
- * Gom nhóm State biểu mẫu vào 1 đối tượng `formState` duy nhất theo khuyến nghị React Docs ("Choosing the State Structure").
+ * Domain Component: Sửa nhanh vận hành quán (giờ, ngày nghỉ, giá, Wi-Fi, gửi xe, thông báo).
+ * Áp dụng ngay, không qua Admin duyệt; chỉ gửi các trường đã thay đổi.
+ * Tên, địa chỉ, vị trí vẫn đổi qua phiếu gửi Admin (`RequestShopInfoChangeModal`).
  */
 export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
   visible,
@@ -32,38 +61,11 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
   onClose,
   onSubmit,
 }) => {
-  const [form, setForm] = useState({
-    announcement: "",
-    wifiPassword: "",
-    openTime: "07:30",
-    closeTime: "22:30",
-    priceMin: "40000",
-    priceMax: "75000",
-    hasCarParking: false,
-    isPetFriendly: false,
-    parkingInfo: "",
-    sigDrink1Name: "Cold Brew Kem Muối",
-    sigDrink2Name: "Matcha Latte Uji",
-  });
+  const [form, setForm] = useState(() => formFromShop(shop));
 
   // Đồng bộ form khi mở modal với quán được chọn
   useEffect(() => {
-    if (shop && visible) {
-      const drinks = shop.menuItems || [];
-      setForm({
-        announcement: shop.ownerAnnouncementMarkdown || "",
-        wifiPassword: shop.wifiPassword || "",
-        openTime: shop.openTime || "07:30",
-        closeTime: shop.closeTime || "22:30",
-        priceMin: String(shop.priceMin || 40000),
-        priceMax: String(shop.priceMax || 75000),
-        hasCarParking: Boolean(shop.hasCarParking),
-        isPetFriendly: Boolean(shop.isPetFriendly),
-        parkingInfo: shop.parkingInfo || "",
-        sigDrink1Name: drinks[0]?.name || "Cold Brew Kem Muối",
-        sigDrink2Name: drinks[1]?.name || "Matcha Latte Uji",
-      });
-    }
+    if (shop && visible) setForm(formFromShop(shop));
   }, [shop, visible]);
 
   const updateField = <K extends keyof typeof form>(
@@ -73,36 +75,58 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const toggleClosedDay = (code: string) => {
+    setForm((prev) => ({
+      ...prev,
+      closedDays: prev.closedDays.includes(code)
+        ? prev.closedDays.filter((d) => d !== code)
+        : [...prev.closedDays, code],
+    }));
+  };
+
   const handleConfirm = () => {
-    const signatureDrinks: string[] = [];
-    if (form.sigDrink1Name.trim()) {
-      signatureDrinks.push(form.sigDrink1Name.trim());
-    }
-    if (form.sigDrink2Name.trim()) {
-      signatureDrinks.push(form.sigDrink2Name.trim());
+    if (!shop) return;
+    const initial = formFromShop(shop);
+    const priceMin = Number(form.priceMin);
+    const priceMax = Number(form.priceMax);
+    if (!Number.isInteger(priceMin) || !Number.isInteger(priceMax) || priceMin > priceMax) {
+      Alert.alert("Giá chưa hợp lệ", "Nhập giá bằng số, giá thấp nhất không lớn hơn giá cao nhất.");
+      return;
     }
 
-    const payload: UpdateShopInfoPayload = {
-      wifiPassword: form.wifiPassword.trim() || undefined,
-      openTime: form.openTime.trim() || "07:30",
-      closeTime: form.closeTime.trim() || "22:30",
-      priceMin: Number(form.priceMin) || 40000,
-      priceMax: Number(form.priceMax) || 75000,
-      hasCarParking: form.hasCarParking,
-      isPetFriendly: form.isPetFriendly,
-      parkingInfo: form.parkingInfo.trim() || undefined,
-      ownerAnnouncementMarkdown: form.announcement.trim() || undefined,
-      signatureDrinks:
-        signatureDrinks.length > 0 ? signatureDrinks : undefined,
-    };
+    const payload: OwnerQuickUpdatePayload = {};
+    if (form.announcement.trim() !== initial.announcement.trim()) {
+      payload.ownerAnnouncementMarkdown = optionalText(form.announcement);
+    }
+    if (form.wifiPassword.trim() !== initial.wifiPassword.trim()) {
+      payload.wifiPassword = optionalText(form.wifiPassword);
+    }
+    if (form.parkingInfo.trim() !== initial.parkingInfo.trim()) {
+      payload.parkingInfo = optionalText(form.parkingInfo);
+    }
+    if (form.openTime.trim() !== initial.openTime) payload.openTime = form.openTime.trim();
+    if (form.closeTime.trim() !== initial.closeTime) payload.closeTime = form.closeTime.trim();
+    const sortedDays = (days: string[]) =>
+      WEEKDAY_OPTIONS.map((d) => d.code).filter((code) => days.includes(code));
+    if (sortedDays(form.closedDays).join() !== sortedDays(initial.closedDays).join()) {
+      payload.closedDays = sortedDays(form.closedDays);
+    }
+    if (priceMin !== Number(initial.priceMin)) payload.priceMin = priceMin;
+    if (priceMax !== Number(initial.priceMax)) payload.priceMax = priceMax;
+    if (form.hasCarParking !== initial.hasCarParking) payload.hasCarParking = form.hasCarParking;
+    if (form.isPetFriendly !== initial.isPetFriendly) payload.isPetFriendly = form.isPetFriendly;
 
+    if (Object.keys(payload).length === 0) {
+      onClose();
+      return;
+    }
     onSubmit(payload);
   };
 
   return (
     <BottomSheetModal
       visible={visible}
-      kicker="CẬP NHẬT VẬN HÀNH QUÁN"
+      kicker="Sửa vận hành · áp dụng ngay"
       title={shop?.name || "Quán sở hữu"}
       onClose={onClose}
     >
@@ -116,6 +140,7 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
         placeholder="VD: Cuối tuần này quán mới về hạt Ethiopia Gesha, giảm 15% cho khách check-in..."
         placeholderTextColor={COLORS.textMuted}
         multiline
+        maxLength={2000}
       />
 
       <Text style={styles.fieldLabel}>Mật khẩu Wi-Fi tại quán</Text>
@@ -123,8 +148,9 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
         style={styles.input}
         value={form.wifiPassword}
         onChangeText={(v) => updateField("wifiPassword", v)}
-        placeholder="VD: guhanoi2026"
+        placeholder="Để trống nếu không công khai"
         placeholderTextColor={COLORS.textMuted}
+        maxLength={100}
       />
 
       <View style={styles.row2Col}>
@@ -146,6 +172,27 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
             placeholder="22:30"
           />
         </View>
+      </View>
+
+      <Text style={styles.fieldLabel}>Ngày nghỉ cố định trong tuần</Text>
+      <View style={styles.dayRow}>
+        {WEEKDAY_OPTIONS.map((day) => {
+          const active = form.closedDays.includes(day.code);
+          return (
+            <TouchableOpacity
+              key={day.code}
+              style={[styles.dayChip, active && styles.dayChipActive]}
+              onPress={() => toggleClosedDay(day.code)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: active }}
+              accessibilityLabel={`Nghỉ ${day.label}`}
+            >
+              <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
+                {day.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       <View style={styles.row2Col}>
@@ -176,6 +223,7 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
         onChangeText={(v) => updateField("parkingInfo", v)}
         placeholder="VD: Đỗ xe máy miễn phí trước cửa, bãi ô tô cách 50m..."
         placeholderTextColor={COLORS.textMuted}
+        maxLength={500}
       />
 
       <View style={styles.switchCard}>
@@ -187,7 +235,7 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
           <Switch
             value={form.hasCarParking}
             onValueChange={(v) => updateField("hasCarParking", v)}
-            trackColor={{ false: "#D6CFC7", true: COLORS.accent }}
+            trackColor={{ false: COLORS.track, true: COLORS.accent }}
           />
         </View>
         <View style={[styles.switchRow, styles.switchRowBorder]}>
@@ -200,29 +248,7 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
           <Switch
             value={form.isPetFriendly}
             onValueChange={(v) => updateField("isPetFriendly", v)}
-            trackColor={{ false: "#D6CFC7", true: COLORS.accent }}
-          />
-        </View>
-      </View>
-
-      <Text style={styles.fieldLabel}>
-        2 Món Signature chủ đạo trên trang quán
-      </Text>
-      <View style={styles.row2Col}>
-        <View style={{ flex: 1 }}>
-          <TextInput
-            style={styles.input}
-            value={form.sigDrink1Name}
-            onChangeText={(v) => updateField("sigDrink1Name", v)}
-            placeholder="Món Signature #1"
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <TextInput
-            style={styles.input}
-            value={form.sigDrink2Name}
-            onChangeText={(v) => updateField("sigDrink2Name", v)}
-            placeholder="Món Signature #2"
+            trackColor={{ false: COLORS.track, true: COLORS.accent }}
           />
         </View>
       </View>
@@ -236,13 +262,15 @@ export const UpdateOperationsModal: React.FC<UpdateOperationsModalProps> = ({
           <ActivityIndicator color={COLORS.white} />
         ) : (
           <>
-            <Ionicons name="paper-plane" size={16} color={COLORS.white} />
-            <Text style={styles.submitModalBtnText}>
-              Gửi Phiếu Cập Nhật Cho Admin Duyệt
-            </Text>
+            <Ionicons name="checkmark-circle" size={16} color={COLORS.white} />
+            <Text style={styles.submitModalBtnText}>Lưu thay đổi</Text>
           </>
         )}
       </TouchableOpacity>
+      <Text style={styles.footNote}>
+        Thay đổi hiển thị cho khách ngay. Đổi tên, địa chỉ hoặc vị trí quán cần gửi phiếu cho
+        Admin duyệt.
+      </Text>
     </BottomSheetModal>
   );
 };
@@ -309,7 +337,26 @@ const styles = StyleSheet.create({
   },
   submitModalBtnText: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 14,
   },
+  footNote: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    textAlign: "center",
+    marginTop: 8,
+  },
+  dayRow: { flexDirection: "row", gap: 6 },
+  dayChip: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+  },
+  dayChipActive: { backgroundColor: COLORS.danger, borderColor: COLORS.danger },
+  dayChipText: { fontSize: 12, fontWeight: "700", color: COLORS.textMain },
+  dayChipTextActive: { color: COLORS.white },
 });

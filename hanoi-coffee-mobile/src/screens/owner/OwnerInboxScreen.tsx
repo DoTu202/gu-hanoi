@@ -1,16 +1,13 @@
 import React from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CustomerInquiryCard, OwnerProfileCard } from "../../components/owner";
-import { AccountSettingsCard } from "../../components/user";
+import { CustomerInquiryCard } from "../../components/owner";
 import {
   AppScreenHeader,
   EmptyStateCard,
-  LogoutChip,
   SegmentedControl,
   SegmentOption,
 } from "../../components/ui";
-import { useAuth } from "../../context/AuthContext";
 import { InboxFilterMode, useOwnerInbox, useResponsive } from "../../hooks";
 import { COLORS } from "../../theme/theme";
 
@@ -33,7 +30,6 @@ const EMPTY_COPY: Record<InboxFilterMode, { title: string; description: string }
 
 export const OwnerInboxScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
   const { horizontalPadding, contentMaxWidth } = useResponsive();
   const inbox = useOwnerInbox();
 
@@ -46,18 +42,9 @@ export const OwnerInboxScreen: React.FC = () => {
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="MERCHANT CONCIERGE & HỒ SƠ"
+        kicker="Chủ quán"
         kickerIcon="chat-processing-outline"
-        title="Hộp Thư Khách Hàng"
-        rightSlot={
-          <LogoutChip
-            confirm={{
-              title: "Đăng xuất tài khoản Chủ Quán",
-              message:
-                "Bạn muốn đăng xuất để chuyển sang tài khoản Admin hoặc Khách hàng?",
-            }}
-          />
-        }
+        title="Tin nhắn khách hàng"
       />
 
       <ScrollView
@@ -76,12 +63,6 @@ export const OwnerInboxScreen: React.FC = () => {
         }
       >
         <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
-          <OwnerProfileCard
-            fullName={user?.fullName}
-            email={user?.email}
-            unrepliedCount={inbox.unrepliedCount}
-          />
-
           <SegmentedControl
             options={filterOptions}
             value={inbox.filterMode}
@@ -109,8 +90,6 @@ export const OwnerInboxScreen: React.FC = () => {
               />
             ))
           )}
-
-          <AccountSettingsCard />
         </View>
       </ScrollView>
     </View>

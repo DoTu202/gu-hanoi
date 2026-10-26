@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity } from "react-native";
+import { Image, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getShopCoverImage } from "../../theme/shopImages";
 import { COLORS } from "../../theme/theme";
@@ -59,17 +60,17 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+backgroundColor: COLORS.card,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
+    borderColor: COLORS.border,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     gap: 7,
   },
   chipActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   thumb: {
     width: 22,
@@ -79,8 +80,8 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: "700",
-    color: "#E5DCD3",
+    fontWeight: "600",
+    color: COLORS.textMain,
     maxWidth: 150,
   },
   chipTextActive: {

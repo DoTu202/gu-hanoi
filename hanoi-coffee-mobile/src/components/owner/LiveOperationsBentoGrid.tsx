@@ -1,9 +1,20 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import { OwnedShopItem } from "../../types/api.types";
 import { formatShortPriceRange } from "../../utils/formatters";
+
+const WEEKDAY_SHORT: Record<string, string> = {
+  MON: "T2",
+  TUE: "T3",
+  WED: "T4",
+  THU: "T5",
+  FRI: "T6",
+  SAT: "T7",
+  SUN: "CN",
+};
 
 interface LiveOperationsBentoGridProps {
   shop: OwnedShopItem;
@@ -30,7 +41,7 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
           <View style={{ flex: 1 }}>
             <View style={styles.announcementHeaderRow}>
               <Text style={styles.announcementKicker}>
-                THÔNG BÁO GHIM TRÊN TRANG QUÁN
+                Thông báo ghim trên trang quán
               </Text>
               <Text style={styles.announcementEditLink}>Sửa nhanh</Text>
             </View>
@@ -44,7 +55,7 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
         {/* BENTO GRID 2x2: THÔNG TIN VẬN HÀNH TRỰC TIẾP */}
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionTitle, { fontSize: rf(15) }]}>
-            Thông Số Vận Hành Trực Tiếp (Live Info)
+            Thông tin vận hành
           </Text>
           <TouchableOpacity onPress={() => onEditOperations(shop)}>
             <Text style={styles.sectionActionText}>Chỉnh sửa</Text>
@@ -56,7 +67,7 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
           <View style={styles.bentoCard}>
             <View style={styles.bentoTopRow}>
               <View
-                style={[styles.bentoIconWrap, { backgroundColor: "#FDF3EE" }]}
+                style={[styles.bentoIconWrap, { backgroundColor: COLORS.brandSoft }]}
               >
                 <Ionicons name="wifi" size={16} color={COLORS.accent} />
               </View>
@@ -72,17 +83,20 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
           <View style={styles.bentoCard}>
             <View style={styles.bentoTopRow}>
               <View
-                style={[styles.bentoIconWrap, { backgroundColor: "#FEF3C7" }]}
+                style={[styles.bentoIconWrap, { backgroundColor: COLORS.warningSoft }]}
               >
-                <Ionicons name="time-outline" size={16} color="#D97706" />
+                <Ionicons name="time-outline" size={16} color={COLORS.warning} />
               </View>
               <Text style={styles.bentoLabel}>Giờ mở cửa & Giá</Text>
             </View>
             <Text style={styles.bentoMainValue} numberOfLines={1}>
               {shop.openTime || "07:30"} – {shop.closeTime || "22:30"}
             </Text>
-            <Text style={styles.bentoSubText}>
+            <Text style={styles.bentoSubText} numberOfLines={1}>
               {formatShortPriceRange(shop.priceMin || 40000, shop.priceMax || 75000)}
+              {shop.closedDays?.length
+                ? ` • Nghỉ ${shop.closedDays.map((d) => WEEKDAY_SHORT[d] ?? d).join(", ")}`
+                : ""}
             </Text>
           </View>
 
@@ -93,14 +107,14 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
                 style={[
                   styles.bentoIconWrap,
                   {
-                    backgroundColor: shop.hasCarParking ? "#E7F6EC" : "#F3EFEA",
+                    backgroundColor: shop.hasCarParking ? COLORS.successSoft : COLORS.subtle,
                   },
                 ]}
               >
                 <Ionicons
                   name="car-outline"
                   size={16}
-                  color={shop.hasCarParking ? "#1E7A4C" : COLORS.textMuted}
+                  color={shop.hasCarParking ? COLORS.success : COLORS.textMuted}
                 />
               </View>
               <Text style={styles.bentoLabel}>Bãi đỗ Ô tô</Text>
@@ -109,7 +123,7 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
               style={[
                 styles.bentoMainValue,
                 {
-                  color: shop.hasCarParking ? "#1E7A4C" : COLORS.textMuted,
+                  color: shop.hasCarParking ? COLORS.success : COLORS.textMuted,
                 },
               ]}
             >
@@ -127,7 +141,7 @@ export const LiveOperationsBentoGrid: React.FC<LiveOperationsBentoGridProps> =
                 style={[
                   styles.bentoIconWrap,
                   {
-                    backgroundColor: shop.isPetFriendly ? "#FDF3EE" : "#F3EFEA",
+                    backgroundColor: shop.isPetFriendly ? COLORS.brandSoft : COLORS.subtle,
                   },
                 ]}
               >
@@ -165,18 +179,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 11,
-    backgroundColor: "#FFFBEB",
+    backgroundColor: COLORS.warningSoft,
     borderRadius: 16,
     padding: 13,
     borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderColor: COLORS.border,
     marginBottom: 16,
   },
   announcementIconBox: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: COLORS.warningSoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -188,9 +202,8 @@ const styles = StyleSheet.create({
   },
   announcementKicker: {
     fontSize: 10,
-    fontWeight: "800",
-    color: "#B45309",
-    letterSpacing: 0.4,
+    fontWeight: "700",
+    color: COLORS.warning,
   },
   announcementEditLink: {
     fontSize: 11,
@@ -209,7 +222,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   sectionActionText: {
@@ -252,7 +265,7 @@ const styles = StyleSheet.create({
   },
   bentoMainValue: {
     fontSize: 14.5,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   bentoSubText: {

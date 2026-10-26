@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import {
   ModerationRequestItem,
@@ -20,21 +21,21 @@ function getRequestTypeMeta(type: ModerationRequestType) {
   switch (type) {
     case "NEW_SHOP_SUBMISSION":
       return {
-        labelVi: "Đăng Ký Quán Mới",
+        labelVi: "Đề xuất quán mới",
         icon: "storefront-outline" as const,
         color: COLORS.accent,
       };
     case "CLAIM_EXISTING_SHOP":
       return {
-        labelVi: "Xác Thực Quyền Sở Hữu",
+        labelVi: "Nhận quán",
         icon: "key-outline" as const,
         color: COLORS.primary,
       };
     default:
       return {
-        labelVi: "Cập Nhật Vận Hành",
+        labelVi: "Đổi thông tin quán",
         icon: "options-outline" as const,
-        color: "#0284C7",
+        color: COLORS.info,
       };
   }
 }
@@ -70,10 +71,18 @@ export const ModerationHistoryCard: React.FC<ModerationHistoryCardProps> =
 
         {/* TÓM TẮT DỮ LIỆU ĐÃ GỬI */}
         <View style={styles.payloadSummaryBox}>
-          {payload.district ? (
+          {payload.name && request.requestType === "UPDATE_SHOP_INFO" ? (
+            <Text style={styles.payloadLine}>• Tên mới: {payload.name}</Text>
+          ) : null}
+          {payload.district || payload.addressLine ? (
             <Text style={styles.payloadLine}>
-              • Khu vực: {payload.addressLine}, Quận {payload.district}
+              • Khu vực: {[payload.addressLine, payload.district && `Quận ${payload.district}`]
+                .filter(Boolean)
+                .join(", ")}
             </Text>
+          ) : null}
+          {payload.lat !== undefined && request.requestType === "UPDATE_SHOP_INFO" ? (
+            <Text style={styles.payloadLine}>• Đổi vị trí ghim trên bản đồ</Text>
           ) : null}
           {payload.openTime ? (
             <Text style={styles.payloadLine}>
@@ -112,7 +121,7 @@ export const ModerationHistoryCard: React.FC<ModerationHistoryCardProps> =
 
         {request.rejectionOrRevisionReason ? (
           <View style={styles.rejectFeedbackBox}>
-            <Ionicons name="alert-circle" size={14} color="#B91C1C" />
+            <Ionicons name="alert-circle" size={14} color={COLORS.danger} />
             <Text style={styles.rejectFeedbackText}>
               {request.status === "REJECTED" ? "Lý do từ chối" : "Admin yêu cầu bổ sung"}:{" "}
               {request.rejectionOrRevisionReason}
@@ -166,18 +175,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FAF6F0",
+    backgroundColor: COLORS.background,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
   },
   typePillText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   historyShopTitle: {
     fontSize: 15.5,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   historyTimeText: {
@@ -202,13 +211,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     marginTop: 9,
-    backgroundColor: "#E7F6EC",
+    backgroundColor: COLORS.successSoft,
     padding: 9,
     borderRadius: 10,
   },
   adminFeedbackText: {
     fontSize: 12,
-    color: "#1E7A4C",
+    color: COLORS.success,
     fontWeight: "600",
     flex: 1,
   },
@@ -217,13 +226,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     marginTop: 9,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: COLORS.dangerSoft,
     padding: 9,
     borderRadius: 10,
   },
   rejectFeedbackText: {
     fontSize: 12,
-    color: "#B91C1C",
+    color: COLORS.danger,
     fontWeight: "600",
     flex: 1,
   },
@@ -250,6 +259,6 @@ const styles = StyleSheet.create({
   },
   actionText: {
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 });
