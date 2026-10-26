@@ -280,6 +280,73 @@ describe('ModerationService', () => {
         .rejects.toThrow(ConflictException);
       expect(mockTx.user.update).not.toHaveBeenCalled();
     });
+
+    it('duyệt UPDATE_SHOP_INFO đổi địa chỉ thì cập nhật cả toạ độ PostGIS', async () => {
+      const pendingRequest = {
+        id: 'req-1',
+        status: ModerationStatus.PENDING,
+        requestType: ModerationRequestType.UPDATE_SHOP_INFO,
+        requesterId: 'owner-1',
+        targetShopId: 'shop-1',
+        submittedPayload: {
+          addressLine: '20 Ngõ Huyện',
+          district: 'Hoàn Kiếm',
+          lat: 21.03,
+          lng: 105.85,
+        },
+      };
+      mockPrisma.shopModerationRequest.findUnique.mockResolvedValue(pendingRequest);
+      mockTx.coffeeShop.findUnique.mockResolvedValue({
+        id: 'shop-1',
+        openTime: '07:30',
+        closeTime: '22:00',
+        priceMin: 30000,
+        priceMax: 60000,
+      });
+      mockTx.shopModerationRequest.update.mockResolvedValue({
+        ...pendingRequest,
+        status: ModerationStatus.APPROVED,
+      });
+
+      await service.approveRequest('req-1', 'admin-1', {});
+
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            addressLine: '20 Ngõ Huyện',
+            district: 'Hoàn Kiếm',
+            latitude: 21.03,
+            longitude: 105.85,
+          }),
+        }),
+      );
+      expect(mockTx.$executeRaw).toHaveBeenCalled();
+      expect(mockCache.invalidateShops).toHaveBeenCalled();
+    });
+  });
+
+  describe('submitUpdateShopInfo()', () => {
+    beforeEach(() => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({
+        id: 'shop-1',
+        ownerId: 'owner-1',
+      });
+    });
+
+    it('ném BadRequestException khi phiếu cập nhật rỗng', async () => {
+      await expect(
+        service.submitUpdateShopInfo('owner-1', UserRole.SHOP_OWNER, 'shop-1', {}),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('ném BadRequestException khi chỉ gửi lat mà thiếu lng', async () => {
+      await expect(
+        service.submitUpdateShopInfo('owner-1', UserRole.SHOP_OWNER, 'shop-1', {
+          lat: 21.03,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.shopModerationRequest.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('adminDirectCreateShop()', () => {

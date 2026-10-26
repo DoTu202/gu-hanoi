@@ -28,6 +28,9 @@ export interface NearbyShopRow {
   openTime: string;
   closeTime: string;
   isOpenNow: boolean;
+  // Set only while an owner-set closure is active.
+  temporarilyClosedUntil: Date | null;
+  temporaryClosureNote: string | null;
   priceMin: number;
   priceMax: number;
   wifiPassword: string | null;
@@ -128,19 +131,25 @@ export class ShopsService {
     const radius = query.radiusMeters ?? 3000;
     const userPointGeography = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
 
-    // Evaluate opening hours in Hanoi time, including overnight hours and closed days.
+    const isTemporarilyClosedSqlExpr = Prisma.sql`(cs.temporarily_closed_until IS NOT NULL AND cs.temporarily_closed_until > NOW())`;
+
+    // Evaluate opening hours in Hanoi time, including overnight hours, closed
+    // days and an owner-set temporary closure.
     const isOpenNowSqlExpr = Prisma.sql`(
-      cs.is_open_24_7 = TRUE
-      OR (
-        NOT (UPPER(TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DY')) = ANY(cs.closed_days))
-        AND (
-          CASE
-            WHEN cs.close_time >= cs.open_time THEN
-              TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') BETWEEN cs.open_time AND cs.close_time
-            ELSE
-              (TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') >= cs.open_time
-               OR TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') <= cs.close_time)
-          END
+      NOT ${isTemporarilyClosedSqlExpr}
+      AND (
+        cs.is_open_24_7 = TRUE
+        OR (
+          NOT (UPPER(TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DY')) = ANY(cs.closed_days))
+          AND (
+            CASE
+              WHEN cs.close_time >= cs.open_time THEN
+                TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') BETWEEN cs.open_time AND cs.close_time
+              ELSE
+                (TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') >= cs.open_time
+                 OR TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') <= cs.close_time)
+            END
+          )
         )
       )
     )`;
@@ -204,6 +213,8 @@ export class ShopsService {
         cs.open_time AS "openTime",
         cs.close_time AS "closeTime",
         ${isOpenNowSqlExpr} AS "isOpenNow",
+        CASE WHEN ${isTemporarilyClosedSqlExpr} THEN cs.temporarily_closed_until END AS "temporarilyClosedUntil",
+        CASE WHEN ${isTemporarilyClosedSqlExpr} THEN cs.temporary_closure_note END AS "temporaryClosureNote",
         cs.price_min AS "priceMin",
         cs.price_max AS "priceMax",
         cs.wifi_password AS "wifiPassword",

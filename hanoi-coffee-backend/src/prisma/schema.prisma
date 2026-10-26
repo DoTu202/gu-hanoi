@@ -126,6 +126,7 @@ model User {
   notifications       Notification[]
   chatConversations   ChatConversation[]
   sentChatMessages    ChatMessage[]
+  shopChangeLogs      ShopChangeLog[]
 
   @@map("users")
 }
@@ -214,6 +215,10 @@ model CoffeeShop {
   coverImageUrl             String?                               @map("cover_image_url")
   galleryImages             String[]                              @default([]) @map("gallery_images")
 
+  // Owner-set pause: the shop stays listed but counts as closed until this instant.
+  temporarilyClosedUntil    DateTime?                             @map("temporarily_closed_until") @db.Timestamptz()
+  temporaryClosureNote      String?                               @map("temporary_closure_note") @db.VarChar(300)
+
   originType                ShopOriginType                        @default(ADMIN_SEEDED) @map("origin_type")
   status                    ShopStatus                            @default(PUBLISHED)
   publishedAt               DateTime?                             @map("published_at") @db.Timestamptz()
@@ -227,6 +232,7 @@ model CoffeeShop {
   reviews                   ExperienceReview[]
   interactions              UserShopInteraction[]
   chatConversations         ChatConversation[]
+  changeLogs                ShopChangeLog[]
 
   @@index([status, district, overallExperienceScore(sort: Desc)], name: "idx_shops_published_score")
   @@index([location], name: "idx_shops_location_gist", type: Gist)
@@ -250,7 +256,7 @@ model ShopMenuItem {
   shopId      String     @map("shop_id") @db.Uuid
   shop        CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
   name        String     @db.VarChar(200)
-  category    String     @db.VarChar(50) // Supported values include COFFEE, MATCHA_TEA, PASTRY_BRUNCH, and SIGNATURE.
+  category    String     @db.VarChar(50) // SIGNATURE | COFFEE | MATCHA_TEA | PASTRY_BRUNCH | OTHER
   price       Int?
   description String?
   isMustTry   Boolean    @default(true) @map("is_must_try")
@@ -302,6 +308,21 @@ model ModerationAuditLog {
   @@map("moderation_audit_logs")
 }
 
+// Changes an owner applies directly, without a moderation request.
+model ShopChangeLog {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId    String     @map("shop_id") @db.Uuid
+  shop      CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  actorId   String     @map("actor_id") @db.Uuid
+  actor     User       @relation(fields: [actorId], references: [id])
+  action    String     @db.VarChar(30) // QUICK_UPDATE | MENU_CREATE | MENU_UPDATE | MENU_DELETE | TEMP_CLOSE | REOPEN
+  changes   Json       @default("{}")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([shopId, createdAt(sort: Desc)], name: "idx_shop_change_logs_shop_time")
+  @@map("shop_change_logs")
+}
+
 model ExperienceReview {
   id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   shopId          String     @map("shop_id") @db.Uuid
@@ -317,6 +338,8 @@ model ExperienceReview {
   photos          String[]   @default([])
   isVerifiedVisit Boolean    @default(false) @map("is_verified_visit")
   status          String     @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | HIDDEN
+  ownerReply      String?    @map("owner_reply") // Public reply from the shop owner.
+  ownerReplyAt    DateTime?  @map("owner_reply_at") @db.Timestamptz()
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt       DateTime?  @map("updated_at") @db.Timestamptz() // Set when the author edits the review.
   reports         ReviewReport[]
@@ -413,7 +436,7 @@ model Notification {
   id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String    @db.VarChar(50) // MODERATION_NEW_REQUEST | MODERATION_DECISION | CHAT_MESSAGE | REVIEW_HIDDEN
+  type      String    @db.VarChar(50) // MODERATION_NEW_REQUEST | MODERATION_DECISION | CHAT_MESSAGE | REVIEW_HIDDEN | REVIEW_OWNER_REPLY | SHOP_TEMPORARILY_CLOSED
   title     String    @db.VarChar(200)
   body      String
   data      Json      @default("{}")

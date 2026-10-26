@@ -15,6 +15,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
+import { MerchantModule } from './modules/merchant/merchant.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -39,6 +40,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UploadsModule,
     NotificationsModule,
     InsightsModule,
+    MerchantModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
 })

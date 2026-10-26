@@ -20,14 +20,14 @@ import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-i
 
 export const MAX_GALLERY_IMAGES = 8;
 // Matches TO_CHAR(..., 'DY') in the open-now SQL.
-const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+export const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const TIME_MESSAGE = 'Giờ phải theo định dạng HH:mm (ví dụ 07:30)';
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const TIME_MESSAGE = 'Giờ phải theo định dạng HH:mm (ví dụ 07:30)';
 
 // The open-now SQL compares times as text, so owner input such as "7:30",
 // "7h30", "7.30" or "22h" is stored zero-padded as "07:30" / "22:00".
-const NormalizeTime = () =>
+export const NormalizeTime = () =>
   Transform(({ value }) => {
     if (typeof value !== 'string') return value;
     let time = value.trim().toLowerCase().replace(/[h.]/, ':');
@@ -147,7 +147,38 @@ export class ClaimExistingShopDto {
   proofImages?: string[];
 }
 
+// Identity fields (name, address, location) need admin review. Operational
+// fields can also be changed directly with `PATCH merchant/shops/:shopId`.
 export class UpdateShopInfoRequestDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'Tên quán không được để trống' })
+  @MaxLength(255)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'Địa chỉ chi tiết không được để trống' })
+  addressLine?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'Quận không được để trống' })
+  @MaxLength(100)
+  district?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  lat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  lng?: number;
+
   @IsOptional()
   @NormalizeTime()
   @IsString()

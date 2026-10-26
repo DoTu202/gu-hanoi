@@ -5,6 +5,7 @@ export const UPLOAD_PURPOSES = [
   'avatar',
   'shop-cover',
   'shop-gallery',
+  'menu-item',
   'review-photo',
   'proof',
 ] as const;

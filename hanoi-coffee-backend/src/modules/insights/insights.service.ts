@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { ShopStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { InsightsRange } from './dto/insights.dto.js';
 
@@ -53,6 +53,8 @@ export class InsightsService {
         id: true,
         name: true,
         ownerId: true,
+        status: true,
+        district: true,
         overallExperienceScore: true,
         totalReviewsCount: true,
       },
@@ -64,22 +66,32 @@ export class InsightsService {
       throw new ForbiddenException('Bạn chỉ xem được thống kê quán của mình.');
     }
 
-    const dates = lastHanoiDates(RANGE_DAYS[range]);
+    // The range plus the same number of days before it, for the comparison.
+    const days = RANGE_DAYS[range];
+    const allDates = lastHanoiDates(days * 2);
+    const previousDates = new Set(allDates.slice(0, days));
+    const dates = allDates.slice(days);
     const from = new Date(`${dates[0]}T00:00:00${HANOI_OFFSET}`);
+    const previousFrom = new Date(`${allDates[0]}T00:00:00${HANOI_OFFSET}`);
+    const isPublished = shop.status === ShopStatus.PUBLISHED;
 
     const [
       dailyRows,
       activeBookmarks,
       reviews,
+      previousReviewCount,
+      unrepliedCount,
       newConversations,
       customerMessages,
+      shopsAhead,
+      districtShops,
     ] = await Promise.all([
       this.prisma.$queryRaw<{ day: string; type: string; count: number }[]>`
           SELECT to_char(created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day,
                  interaction_type AS type,
                  COUNT(*)::int AS count
           FROM user_shop_interactions
-          WHERE shop_id = ${shopId}::uuid AND created_at >= ${from}
+          WHERE shop_id = ${shopId}::uuid AND created_at >= ${previousFrom}
           GROUP BY 1, 2
         `,
       this.prisma.userShopInteraction.count({
@@ -89,6 +101,16 @@ export class InsightsService {
         where: { shopId, status: 'PUBLISHED', createdAt: { gte: from } },
         _avg: { drinkRating: true, serviceRating: true, spaceRating: true },
         _count: { id: true },
+      }),
+      this.prisma.experienceReview.count({
+        where: {
+          shopId,
+          status: 'PUBLISHED',
+          createdAt: { gte: previousFrom, lt: from },
+        },
+      }),
+      this.prisma.experienceReview.count({
+        where: { shopId, status: 'PUBLISHED', ownerReply: null },
       }),
       this.prisma.chatConversation.count({
         where: { shopId, createdAt: { gte: from } },
@@ -100,6 +122,20 @@ export class InsightsService {
           createdAt: { gte: from },
         },
       }),
+      isPublished
+        ? this.prisma.coffeeShop.count({
+            where: {
+              status: ShopStatus.PUBLISHED,
+              district: shop.district,
+              overallExperienceScore: { gt: shop.overallExperienceScore },
+            },
+          })
+        : 0,
+      isPublished
+        ? this.prisma.coffeeShop.count({
+            where: { status: ShopStatus.PUBLISHED, district: shop.district },
+          })
+        : 0,
     ]);
 
     const emptyCounts = (): Record<TrackedType, number> =>
@@ -108,14 +144,26 @@ export class InsightsService {
         number
       >;
     const totals = emptyCounts();
+    const previous = emptyCounts();
     const byDay = new Map(dates.map((d) => [d, emptyCounts()]));
     for (const row of dailyRows) {
       if (!(TRACKED_TYPES as readonly string[]).includes(row.type)) continue;
       const type = row.type as TrackedType;
+      if (previousDates.has(row.day)) {
+        previous[type] += row.count;
+        continue;
+      }
       totals[type] += row.count;
       const day = byDay.get(row.day);
       if (day) day[type] += row.count;
     }
+    const toTotals = (counts: Record<TrackedType, number>) => ({
+      views: counts.VIEW_MARKER,
+      detailReads: counts.READ_MARKDOWN,
+      directions: counts.GET_DIRECTIONS,
+      shares: counts.SHARE,
+      newBookmarks: counts.BOOKMARK,
+    });
 
     const round1 = (v: number | null) =>
       v === null ? null : Math.round(v * 10) / 10;
@@ -124,13 +172,9 @@ export class InsightsService {
       shopName: shop.name,
       range,
       from,
-      totals: {
-        views: totals.VIEW_MARKER,
-        detailReads: totals.READ_MARKDOWN,
-        directions: totals.GET_DIRECTIONS,
-        shares: totals.SHARE,
-        newBookmarks: totals.BOOKMARK,
-      },
+      totals: toTotals(totals),
+      // Same metrics for the period of equal length just before `from`.
+      previousTotals: toTotals(previous),
       activeBookmarks,
       daily: dates.map((date) => {
         const day = byDay.get(date)!;
@@ -146,12 +190,24 @@ export class InsightsService {
         avgDrink: round1(reviews._avg.drinkRating),
         avgService: round1(reviews._avg.serviceRating),
         avgSpace: round1(reviews._avg.spaceRating),
+        previousCount: previousReviewCount,
+        // All published reviews still waiting for an owner reply, not just this range.
+        unrepliedCount,
       },
       chats: { newConversations, customerMessages },
       score: {
         overallExperienceScore: shop.overallExperienceScore,
         totalReviewsCount: shop.totalReviewsCount,
       },
+      // Position by overall score among published shops in the same district
+      // (ties share a rank); null while the shop itself is not published.
+      districtRank: isPublished
+        ? {
+            district: shop.district,
+            rank: shopsAhead + 1,
+            total: districtShops,
+          }
+        : null,
     };
   }
 }

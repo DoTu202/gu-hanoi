@@ -14,7 +14,9 @@ export type NotificationType =
   | 'MODERATION_NEW_REQUEST'
   | 'MODERATION_DECISION'
   | 'CHAT_MESSAGE'
-  | 'REVIEW_HIDDEN';
+  | 'REVIEW_HIDDEN'
+  | 'REVIEW_OWNER_REPLY'
+  | 'SHOP_TEMPORARILY_CLOSED';
 
 export interface NotificationPayload {
   type: NotificationType;

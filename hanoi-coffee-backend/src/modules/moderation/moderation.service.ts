@@ -61,6 +61,16 @@ const CANCELLABLE_STATUSES: ModerationStatus[] = [
   ModerationStatus.NEEDS_REVISION,
 ];
 
+// An update request must change something, and coordinates only move together.
+function assertUpdatePayload(dto: UpdateShopInfoRequestDto) {
+  if (Object.values(dto).every((value) => value === undefined)) {
+    throw new BadRequestException('Không có thông tin nào cần cập nhật.');
+  }
+  if ((dto.lat === undefined) !== (dto.lng === undefined)) {
+    throw new BadRequestException('Cần gửi cả vĩ độ (lat) và kinh độ (lng).');
+  }
+}
+
 @Injectable()
 export class ModerationService {
   // Resubmitted payloads are validated per request type, so they can't use the
@@ -229,6 +239,7 @@ export class ModerationService {
         'Bạn không phải là chủ sở hữu đã xác thực của quán này. Vui lòng gửi yêu cầu Claim quán trước.',
       );
     }
+    assertUpdatePayload(dto);
 
     const created = await this.prisma.shopModerationRequest.create({
       data: {
@@ -293,6 +304,9 @@ export class ModerationService {
       }
     }
 
+    if (request.requestType === ModerationRequestType.UPDATE_SHOP_INFO) {
+      assertUpdatePayload(payload as UpdateShopInfoRequestDto);
+    }
     if (
       request.requestType === ModerationRequestType.UPDATE_SHOP_INFO &&
       request.targetShopId &&
@@ -407,6 +421,9 @@ export class ModerationService {
             slug: true,
             addressLine: true,
             district: true,
+            // Lets the admin compare the current pin with a requested move.
+            latitude: true,
+            longitude: true,
           },
         },
       },
@@ -588,6 +605,18 @@ export class ModerationService {
           await tx.coffeeShop.update({
             where: { id: request.targetShopId },
             data: {
+              ...(payload.name !== undefined && { name: payload.name }),
+              ...(payload.addressLine !== undefined && {
+                addressLine: payload.addressLine,
+              }),
+              ...(payload.district !== undefined && {
+                district: payload.district,
+              }),
+              ...(payload.lat !== undefined &&
+                payload.lng !== undefined && {
+                  latitude: Number(payload.lat),
+                  longitude: Number(payload.lng),
+                }),
               openTime: nextOpenTime,
               closeTime: nextCloseTime,
               openingHours: `${nextOpenTime} - ${nextCloseTime}`,
@@ -617,6 +646,15 @@ export class ModerationService {
               }),
             },
           });
+
+          if (payload.lat !== undefined && payload.lng !== undefined) {
+            await this.setShopLocation(
+              tx,
+              request.targetShopId,
+              Number(payload.lat),
+              Number(payload.lng),
+            );
+          }
 
           if (
             Array.isArray(payload.signatureDrinks) &&
