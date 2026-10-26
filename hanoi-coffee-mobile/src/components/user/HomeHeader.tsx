@@ -1,15 +1,9 @@
 import React from "react";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
-import { COLORS, STYLE_TAGS_META } from "../../theme/theme";
+import { COLORS, RADIUS, SHADOW, SPACING, STYLE_TAGS_META } from "../../theme/theme";
 import { NotificationBell } from "../ui/NotificationBell";
 
 export interface HomeHeaderProps {
@@ -27,9 +21,15 @@ export interface HomeHeaderProps {
   onOpenChat: () => void;
 }
 
+/** Tên gọi thân mật: chữ cuối của họ tên ("Đỗ Minh Tú" → "Tú"). */
+function firstName(fullName?: string | null): string {
+  const parts = fullName?.trim().split(/\s+/) ?? [];
+  return parts.length > 0 ? parts[parts.length - 1] : "bạn";
+}
+
 /**
- * Phần đầu feed Trang chủ (ListHeaderComponent): lời chào, ô tìm kiếm + lối tắt,
- * bộ lọc 7 phong cách, 2 bộ sưu tập nhu cầu và tiêu đề danh sách gợi ý.
+ * Phần đầu feed Trang chủ (ListHeaderComponent): lời chào, ô tìm kiếm, hai lối tắt,
+ * chip phong cách, bộ sưu tập theo nhu cầu và tiêu đề danh sách gợi ý.
  */
 export const HomeHeader: React.FC<HomeHeaderProps> = ({
   userName,
@@ -50,137 +50,119 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* LỜI CHÀO */}
       <View style={styles.greetingRow}>
         <View style={{ flex: 1 }}>
-          <View style={styles.greetingSubRow}>
-            <Ionicons name="sparkles-outline" size={rf(13)} color={COLORS.accent} />
-            <Text style={[styles.greetingSub, { fontSize: rf(12) }]} numberOfLines={1}>
-              Gu Hà Nội • Xin chào {userName || "bạn"}
-            </Text>
-          </View>
-          <Text style={[styles.greetingTitle, { fontSize: rf(20) }]}>
-            Hôm nay bạn muốn thưởng thức gì?
+          <Text style={[styles.greetingSub, { fontSize: rf(13) }]} numberOfLines={1}>
+            Chào {firstName(userName)} 👋
+          </Text>
+          <Text style={[styles.greetingTitle, { fontSize: rf(22), lineHeight: rf(28) }]}>
+            Hôm nay ngồi quán nào?
           </Text>
         </View>
         <View style={styles.headerActions}>
-          <NotificationBell variant="light" />
-          <TouchableOpacity style={styles.avatarCircle} onPress={onOpenProfile}>
-            <Ionicons name="person" size={rf(20)} color={COLORS.white} />
+          <NotificationBell />
+          <TouchableOpacity
+            style={styles.avatarCircle}
+            onPress={onOpenProfile}
+            accessibilityLabel="Hồ sơ của tôi"
+          >
+            <Ionicons name="person" size={rf(18)} color={COLORS.primaryDark} />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Ô TÌM KIẾM + LỐI TẮT */}
-      <View style={styles.searchCard}>
-        <View style={styles.searchInputRow}>
-          <Ionicons name="search-outline" size={rf(17)} color={COLORS.textMuted} />
-          <TextInput
-            style={[styles.searchInput, { fontSize: rf(13) }]}
-            placeholder="Tìm tên quán, con phố, Matcha, Pour Over..."
-            placeholderTextColor={COLORS.textMuted}
-            value={keyword}
-            onChangeText={onKeywordChange}
-          />
-          {keyword.length > 0 ? (
-            <TouchableOpacity onPress={() => onKeywordChange("")}>
-              <Ionicons name="close-circle" size={rf(18)} color={COLORS.textMuted} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <View style={styles.quickActionRow}>
-          <TouchableOpacity style={styles.quickMapShortcut} onPress={onOpenMap}>
-            <Ionicons name="map-outline" size={rf(15)} color={COLORS.textMain} />
-            <Text style={[styles.quickShortcutText, { fontSize: rf(12) }]} numberOfLines={1}>
-              Mở Bản Đồ Quanh Tôi
-            </Text>
+      <View style={styles.searchRow}>
+        <Ionicons name="search" size={rf(18)} color={COLORS.textMuted} />
+        <TextInput
+          style={[styles.searchInput, { fontSize: rf(14) }]}
+          placeholder="Tìm quán, món, con phố…"
+          placeholderTextColor={COLORS.textMuted}
+          value={keyword}
+          onChangeText={onKeywordChange}
+          returnKeyType="search"
+        />
+        {keyword.length > 0 ? (
+          <TouchableOpacity onPress={() => onKeywordChange("")} accessibilityLabel="Xoá tìm kiếm">
+            <Ionicons name="close-circle" size={rf(18)} color={COLORS.textMuted} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.quickAiShortcut} onPress={onOpenChat}>
-            <Ionicons name="chatbubble-ellipses-outline" size={rf(15)} color={COLORS.white} />
-            <Text style={[styles.quickAiShortcutText, { fontSize: rf(12) }]} numberOfLines={1}>
-              Hỏi Trợ Lý Gu Cà Phê
-            </Text>
-          </TouchableOpacity>
-        </View>
+        ) : null}
       </View>
 
-      {/* BỘ LỌC PHONG CÁCH */}
-      <View>
-        <Text style={[styles.sectionTitle, { fontSize: rf(13) }]}>7 PHONG CÁCH ĐẶC TRƯNG</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingVertical: 6 }}
-        >
-          {STYLE_TAGS_META.map((tag) => {
-            const isSelected = activeStyle === tag.code && !onlyWorkTable;
-            return (
-              <TouchableOpacity
-                key={tag.code}
+      <View style={styles.shortcutRow}>
+        <TouchableOpacity style={styles.shortcut} onPress={onOpenMap}>
+          <Ionicons name="map-outline" size={rf(16)} color={COLORS.accent} />
+          <Text style={[styles.shortcutText, { fontSize: rf(13) }]} numberOfLines={1}>
+            Quán quanh tôi
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.shortcut} onPress={onOpenChat}>
+          <Ionicons name="sparkles-outline" size={rf(16)} color={COLORS.accent} />
+          <Text style={[styles.shortcutText, { fontSize: rf(13) }]} numberOfLines={1}>
+            Hỏi trợ lý gu
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipRow}
+      >
+        {STYLE_TAGS_META.map((tag) => {
+          const isSelected = activeStyle === tag.code && !onlyWorkTable;
+          return (
+            <TouchableOpacity
+              key={tag.code}
+              style={[styles.styleChip, isSelected && styles.styleChipActive]}
+              onPress={() => onSelectStyle(tag.code)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+            >
+              <MaterialCommunityIcons
+                name={tag.iconName}
+                size={rf(15)}
+                color={isSelected ? COLORS.onPrimary : tag.color}
+              />
+              <Text
                 style={[
-                  styles.styleChip,
-                  isSelected && { backgroundColor: tag.color, borderColor: tag.color },
+                  styles.styleChipText,
+                  isSelected && styles.styleChipTextActive,
+                  { fontSize: rf(12.5) },
                 ]}
-                onPress={() => onSelectStyle(tag.code)}
               >
-                <MaterialCommunityIcons
-                  name={tag.iconName}
-                  size={rf(15)}
-                  color={isSelected ? COLORS.white : tag.color}
-                />
-                <Text
-                  style={[
-                    styles.styleChipText,
-                    isSelected && { color: COLORS.white },
-                    { fontSize: rf(12) },
-                  ]}
-                >
-                  {tag.nameVi}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                {tag.nameVi}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.collectionRow}>
+        <CollectionCard
+          icon="laptop"
+          active={onlyWorkTable}
+          title="Chạy deadline"
+          subtitle="Yên tĩnh · bàn cao · nhiều ổ điện"
+          titleSize={rf(14)}
+          onPress={() => onApplyCollection("WORK_STUDY", !onlyWorkTable)}
+        />
+        <CollectionCard
+          icon="tea"
+          active={activeStyle === "MATCHA_TEA"}
+          title="Matcha đậm vị"
+          subtitle="Coldwhisk · umami mượt"
+          titleSize={rf(14)}
+          onPress={() => onApplyCollection("MATCHA_TEA", false)}
+        />
       </View>
 
-      {/* BỘ SƯU TẬP THEO NHU CẦU */}
-      <View>
-        <Text style={[styles.sectionTitle, { fontSize: rf(13) }]}>
-          BỘ SƯU TẬP THEO NHU CẦU THỰC TẾ
-        </Text>
-        <View style={styles.collectionRow}>
-          <CollectionCard
-            icon="laptop"
-            backgroundColor="#1E3A8A"
-            active={onlyWorkTable}
-            title="Chạy Deadline Yên Tĩnh"
-            subtitle="Bàn cao • Nhiều ổ điện"
-            titleSize={rf(13)}
-            iconSize={rf(22)}
-            onPress={() => onApplyCollection("WORK_STUDY", !onlyWorkTable)}
-          />
-          <CollectionCard
-            icon="tea"
-            backgroundColor="#14532D"
-            active={activeStyle === "MATCHA_TEA"}
-            title="Matcha Kyoto Đậm Vị"
-            subtitle="Coldwhisk • Umami mượt"
-            titleSize={rf(13)}
-            iconSize={rf(22)}
-            onPress={() => onApplyCollection("MATCHA_TEA", false)}
-          />
-        </View>
-      </View>
-
-      {/* TIÊU ĐỀ DANH SÁCH */}
       <View style={styles.feedHeaderRow}>
-        <Text style={[styles.sectionTitle, { fontSize: rf(13), marginBottom: 0, flex: 1 }]}>
-          GỢI Ý HỢP GU CỦA BẠN ({resultCount} QUÁN)
+        <Text style={[styles.feedTitle, { fontSize: rf(17) }]}>
+          Gợi ý cho bạn <Text style={styles.feedCount}>· {resultCount} quán</Text>
         </Text>
         {hasActiveFilter ? (
           <TouchableOpacity onPress={onResetFilters}>
-            <Text style={[styles.resetText, { fontSize: rf(12) }]}>Đặt lại bộ lọc</Text>
+            <Text style={[styles.resetText, { fontSize: rf(13) }]}>Bỏ lọc</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -190,124 +172,76 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
 
 const CollectionCard: React.FC<{
   icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
-  backgroundColor: string;
   active: boolean;
   title: string;
   subtitle: string;
   titleSize: number;
-  iconSize: number;
   onPress: () => void;
-}> = ({ icon, backgroundColor, active, title, subtitle, titleSize, iconSize, onPress }) => (
+}> = ({ icon, active, title, subtitle, titleSize, onPress }) => (
   <TouchableOpacity
-    style={[styles.collectionCard, { backgroundColor }, active && styles.collectionCardActive]}
+    style={[styles.collectionCard, active && styles.collectionCardActive]}
     onPress={onPress}
+    accessibilityRole="button"
+    accessibilityState={{ selected: active }}
   >
-    <MaterialCommunityIcons name={icon} size={iconSize} color={COLORS.white} />
+    <View style={styles.collectionIcon}>
+      <MaterialCommunityIcons name={icon} size={20} color={COLORS.accent} />
+    </View>
     <Text style={[styles.collectionTitle, { fontSize: titleSize }]}>{title}</Text>
-    <Text style={styles.collectionSub}>{subtitle}</Text>
+    <Text style={styles.collectionSub} numberOfLines={2}>
+      {subtitle}
+    </Text>
   </TouchableOpacity>
 );
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
-    paddingTop: 8,
-    paddingBottom: 6,
+    gap: SPACING.md,
+    paddingTop: SPACING.xs,
+    paddingBottom: SPACING.xxs,
   },
   greetingRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
+    gap: SPACING.sm,
   },
-  greetingSubRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  greetingSub: {
-    flexShrink: 1,
-    color: COLORS.textMuted,
-    fontWeight: "600",
-  },
-  greetingTitle: {
-    fontWeight: "800",
-    color: COLORS.textMain,
-    marginTop: 2,
-  },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  greetingSub: { color: COLORS.textMuted, fontWeight: "500" },
+  greetingTitle: { fontWeight: "800", color: COLORS.textMain, marginTop: 2 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
   avatarCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.primary,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.brandSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  searchCard: {
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
     backgroundColor: COLORS.card,
-    borderRadius: 18,
-    padding: 12,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.md,
+    minHeight: 50,
+    gap: SPACING.xs,
+    ...SHADOW.card,
+  },
+  searchInput: { flex: 1, color: COLORS.textMain, paddingVertical: 12 },
+  shortcutRow: { flexDirection: "row", gap: SPACING.xs },
+  shortcut: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 10,
-  },
-  searchInputRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.subtle,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    color: COLORS.textMain,
-    paddingVertical: 0,
-  },
-  quickActionRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  quickMapShortcut: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 6,
-    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.md,
     paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
   },
-  quickShortcutText: {
-    flexShrink: 1,
-    fontWeight: "700",
-    color: COLORS.textMain,
-  },
-  quickAiShortcut: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickAiShortcutText: {
-    flexShrink: 1,
-    fontWeight: "700",
-    color: COLORS.white,
-  },
-  sectionTitle: {
-    fontWeight: "800",
-    color: COLORS.textMuted,
-    letterSpacing: 0.4,
-    marginBottom: 6,
-  },
+  shortcutText: { flexShrink: 1, fontWeight: "600", color: COLORS.textMain },
+  chipRow: { gap: SPACING.xs, paddingVertical: 2 },
   styleChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -317,44 +251,41 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     paddingHorizontal: 13,
     paddingVertical: 8,
-    borderRadius: 14,
+    borderRadius: RADIUS.pill,
   },
-  styleChipText: {
-    fontWeight: "700",
-    color: COLORS.textMain,
-  },
-  collectionRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
+  styleChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  styleChipText: { fontWeight: "600", color: COLORS.textMain },
+  styleChipTextActive: { color: COLORS.onPrimary },
+  collectionRow: { flexDirection: "row", gap: SPACING.sm },
   collectionCard: {
     flex: 1,
-    padding: 14,
-    borderRadius: 18,
-    gap: 4,
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.subtle,
+    borderWidth: 1.5,
+    borderColor: COLORS.subtle,
+    gap: 2,
   },
-  collectionCardActive: {
-    borderWidth: 3,
-    borderColor: "#F59E0B",
+  collectionCardActive: { backgroundColor: COLORS.brandSoft, borderColor: COLORS.brand },
+  collectionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: COLORS.card,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
   },
-  collectionTitle: {
-    color: COLORS.white,
-    fontWeight: "800",
-    marginTop: 2,
-  },
-  collectionSub: {
-    color: "#E5E7EB",
-    fontSize: 11,
-  },
+  collectionTitle: { color: COLORS.textMain, fontWeight: "700" },
+  collectionSub: { color: COLORS.textMuted, fontSize: 12 },
   feedHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
-    marginTop: 4,
+    gap: SPACING.xs,
+    marginTop: SPACING.xxs,
   },
-  resetText: {
-    color: COLORS.accent,
-    fontWeight: "700",
-  },
+  feedTitle: { flex: 1, fontWeight: "700", color: COLORS.textMain },
+  feedCount: { fontWeight: "500", color: COLORS.textMuted },
+  resetText: { color: COLORS.accent, fontWeight: "600" },
 });

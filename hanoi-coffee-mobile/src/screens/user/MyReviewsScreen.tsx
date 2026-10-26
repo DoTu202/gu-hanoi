@@ -63,13 +63,13 @@ export const MyReviewsScreen: React.FC = () => {
       accessibilityRole="button"
       accessibilityLabel="Quay lại"
     >
-      <Ionicons name="close" size={20} color={COLORS.white} />
+      <Ionicons name="close" size={20} color={COLORS.textMain} />
     </TouchableOpacity>
   );
 
   return (
     <View style={styles.safeArea}>
-      <AppScreenHeader kicker="HỒ SƠ GU" title="Đánh Giá Của Tôi" rightSlot={backButton} />
+      <AppScreenHeader kicker="Hồ sơ" title="Đánh giá của tôi" rightSlot={backButton} />
 
       {mine.loading ? (
         <LoadingView />
@@ -148,7 +148,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.14)",
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     alignItems: "center",
     justifyContent: "center",
   },

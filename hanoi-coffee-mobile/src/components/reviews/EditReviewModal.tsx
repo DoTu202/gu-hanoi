@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import { ExperienceReviewItem, UpdateReviewPayload } from "../../types/api.types";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
@@ -73,8 +74,8 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
     <BottomSheetModal
       visible={Boolean(review)}
       onClose={onClose}
-      kicker="CHỈNH SỬA"
-      title="Sửa Đánh Giá Của Bạn"
+      kicker="Chỉnh sửa"
+      title="Sửa đánh giá của bạn"
     >
       <Text style={styles.sub}>
         Điểm trải nghiệm của quán sẽ được tính lại ngay sau khi bạn lưu.
@@ -117,7 +118,7 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
       />
       <ReviewPhotoPicker photos={photos} onChange={setPhotos} />
       <PrimaryButton
-        label="Lưu Thay Đổi"
+        label="Lưu thay đổi"
         icon="checkmark-circle-outline"
         loading={submitting}
         onPress={handleSubmit}
@@ -129,5 +130,5 @@ export const EditReviewModal: React.FC<EditReviewModalProps> = ({
 const styles = StyleSheet.create({
   sub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
   ratingRow: { flexDirection: "row", gap: 8 },
-  scoreInput: { textAlign: "center", fontWeight: "800" },
+  scoreInput: { textAlign: "center", fontWeight: "700" },
 });

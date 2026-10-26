@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Marker } from "react-native-maps";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS, getStyleMeta } from "../../theme/theme";
@@ -55,7 +56,7 @@ export const ShopMarker: React.FC<ShopMarkerProps> = React.memo(
               color={COLORS.white}
             />
             <Text style={styles.pillText}>{shop.experienceScore.toFixed(1)}</Text>
-            <Ionicons name="star" size={9} color="#FDE68A" />
+            <Ionicons name="star" size={9} color={COLORS.star} />
           </View>
           {showLabel ? (
             <View style={[styles.labelBox, isSelected && styles.labelBoxSelected]}>
@@ -89,12 +90,12 @@ const styles = StyleSheet.create({
     borderColor: COLORS.white,
   },
   pillSelected: {
-    borderColor: "#FBBF24",
+    borderColor: COLORS.star,
     transform: [{ scale: 1.12 }],
   },
   pillText: {
     color: COLORS.white,
-    fontWeight: "800",
+    fontWeight: "700",
     fontSize: 11,
   },
   labelBox: {

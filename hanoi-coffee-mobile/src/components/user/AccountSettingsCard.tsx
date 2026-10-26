@@ -4,10 +4,10 @@ import {
   Alert,
   Image,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import { useAuth } from "../../context/AuthContext";
@@ -37,7 +37,7 @@ export const AccountSettingsCard: React.FC<AccountSettingsCardProps> = ({
   return (
     <>
       <SectionCard
-        title="TÀI KHOẢN"
+        title="Tài khoản"
         icon={<Ionicons name="person-circle-outline" size={16} color={COLORS.primary} />}
       >
         <SettingsRow
@@ -134,7 +134,7 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   };
 
   return (
-    <BottomSheetModal visible={visible} onClose={onClose} kicker="HỒ SƠ" title="Chỉnh Sửa Hồ Sơ">
+    <BottomSheetModal visible={visible} onClose={onClose} kicker="Hồ sơ" title="Chỉnh sửa hồ sơ">
       <FormField label="Họ và tên" value={fullName} onChangeText={setFullName} maxLength={150} />
       <View style={styles.avatarRow}>
         <View style={styles.avatarPreview}>
@@ -160,7 +160,7 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
         </TouchableOpacity>
       </View>
       <PrimaryButton
-        label="Lưu Hồ Sơ"
+        label="Lưu hồ sơ"
         icon="checkmark-circle-outline"
         loading={saving}
         disabled={avatarUpload.uploading}
@@ -210,14 +210,14 @@ const ChangePasswordModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   };
 
   return (
-    <BottomSheetModal visible={visible} onClose={onClose} kicker="BẢO MẬT" title="Đổi Mật Khẩu">
+    <BottomSheetModal visible={visible} onClose={onClose} kicker="Bảo mật" title="Đổi mật khẩu">
       <Text style={styles.sub}>
         Sau khi đổi, các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.
       </Text>
       <FormField label="Mật khẩu hiện tại" secureTextEntry value={current} onChangeText={setCurrent} />
       <FormField label="Mật khẩu mới" secureTextEntry value={next} onChangeText={setNext} maxLength={72} />
       <FormField label="Nhập lại mật khẩu mới" secureTextEntry value={confirm} onChangeText={setConfirm} maxLength={72} />
-      <PrimaryButton label="Đổi Mật Khẩu" icon="key-outline" loading={saving} onPress={handleSave} />
+      <PrimaryButton label="Đổi mật khẩu" icon="key-outline" loading={saving} onPress={handleSave} />
     </BottomSheetModal>
   );
 };
@@ -257,9 +257,9 @@ const DeleteAccountModal: React.FC<ModalProps> = ({ visible, onClose }) => {
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      kicker="VÙNG NGUY HIỂM"
+      kicker="Xoá tài khoản"
       kickerColor={COLORS.danger}
-      title="Xoá Tài Khoản"
+      title="Xoá tài khoản"
     >
       <View style={styles.warningBox}>
         <Text style={styles.warningTitle}>Khi xoá tài khoản:</Text>
@@ -281,7 +281,7 @@ const DeleteAccountModal: React.FC<ModalProps> = ({ visible, onClose }) => {
         onChangeText={setPassword}
       />
       <PrimaryButton
-        label="Xoá Tài Khoản Của Tôi"
+        label="Xoá tài khoản của tôi"
         icon="trash-outline"
         loading={deleting}
         onPress={handleDelete}
@@ -327,11 +327,11 @@ const styles = StyleSheet.create({
   },
   avatarBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
   warningBox: {
-    backgroundColor: "#FEF2F2",
+    backgroundColor: COLORS.dangerSoft,
     borderRadius: 12,
     padding: 12,
     gap: 4,
   },
-  warningTitle: { fontSize: 12, fontWeight: "800", color: COLORS.danger },
+  warningTitle: { fontSize: 12, fontWeight: "700", color: COLORS.danger },
   warningItem: { fontSize: 12, color: COLORS.textMain, lineHeight: 17 },
 });

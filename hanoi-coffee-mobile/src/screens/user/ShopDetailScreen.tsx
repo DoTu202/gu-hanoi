@@ -6,7 +6,10 @@ import Markdown from "react-native-markdown-display";
 import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import {
+  SHOP_ACTION_BAR_HEIGHT,
+  ShopActionBar,
   ShopAnnouncement,
+  ShopClosureBanner,
   ShopDetailTopBar,
   ShopGallery,
   ShopHeroCard,
@@ -35,6 +38,7 @@ import {
 import { RootStackNavigation, RootStackParamList } from "../../navigation/types";
 import { getShopGalleryImages } from "../../theme/shopImages";
 import { COLORS } from "../../theme/theme";
+import { isTemporarilyClosed } from "../../utils/formatters";
 import { openDirectionsToShop } from "../../utils/mapDirections";
 
 export const ShopDetailScreen: React.FC = () => {
@@ -84,8 +88,8 @@ export const ShopDetailScreen: React.FC = () => {
   };
 
   const handleCopyWifi = () => {
-    const pass = shop.wifiPassword || "Free Wifi";
-    copy(pass, "Đã sao chép Pass Wifi", `Mật khẩu "${pass}" đã được lưu vào bộ nhớ tạm.`);
+    if (!shop.wifiPassword) return;
+    copy(shop.wifiPassword, "Đã sao chép mật khẩu Wi-Fi", `"${shop.wifiPassword}" đã nằm trong bộ nhớ tạm.`);
   };
 
   // Tab Chat chỉ có trong app của role USER.
@@ -110,7 +114,7 @@ export const ShopDetailScreen: React.FC = () => {
       Alert.alert(
         "Cảm ơn đánh giá của bạn!",
         verified
-          ? "Đánh giá của bạn đã được gắn huy hiệu Xác thực tại quán (GPS <= 150m)!"
+          ? "Bạn đang ở quán nên đánh giá được gắn huy hiệu \"Đã ghé quán\"."
           : "Đánh giá đã được đăng lên trang chi tiết quán.",
       );
     } catch (error) {
@@ -201,35 +205,29 @@ export const ShopDetailScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ShopDetailTopBar
-        shopId={shop.id}
-        onBack={() => navigation.goBack()}
-        onRate={() => setReviewModalVisible(true)}
-        onChat={handleChatWithShop}
-      />
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <ShopDetailTopBar shopId={shop.id} onBack={() => navigation.goBack()} />
 
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
-          paddingBottom: 36,
+          paddingBottom: SHOP_ACTION_BAR_HEIGHT + 48,
           alignItems: "center",
         }}
       >
         <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
-          <ShopHeroCard shop={shop} onOpenDirections={handleOpenDirections} />
+          <ShopHeroCard shop={shop} />
 
-          {galleryList.length > 0 ? <ShopGallery shopId={shop.id} images={galleryList} /> : null}
+          {isTemporarilyClosed(shop.temporarilyClosedUntil) ? (
+            <ShopClosureBanner
+              until={shop.temporarilyClosedUntil as string}
+              note={shop.temporaryClosureNote}
+            />
+          ) : null}
 
           {shop.ownerAnnouncementMarkdown ? (
             <ShopAnnouncement text={shop.ownerAnnouncementMarkdown} />
           ) : null}
-
-          <ShopPillarScores
-            drinkScore={shop.editorialDrinkScore}
-            serviceScore={shop.editorialServiceScore}
-            spaceScore={shop.editorialSpaceScore}
-          />
 
           <ShopQuickInfoGrid
             wifiPassword={shop.wifiPassword}
@@ -242,14 +240,22 @@ export const ShopDetailScreen: React.FC = () => {
             <ShopMenuChips items={shop.menuItems} />
           ) : null}
 
+          <ShopPillarScores
+            drinkScore={shop.editorialDrinkScore}
+            serviceScore={shop.editorialServiceScore}
+            spaceScore={shop.editorialSpaceScore}
+          />
+
+          {galleryList.length > 0 ? <ShopGallery shopId={shop.id} images={galleryList} /> : null}
+
           <SectionCard
-            title="BÀI ĐÁNH GIÁ"
+            title="Bài viết của Gu Hà Nội"
             icon={<Ionicons name="document-text-outline" size={16} color={COLORS.primary} />}
           >
             <Markdown
               style={{
                 body: { color: COLORS.textMain, fontSize: rf(13.5), lineHeight: 21 },
-                heading3: { color: COLORS.primary, fontWeight: "800", marginBottom: 6 },
+                heading3: { color: COLORS.primary, fontWeight: "700", marginBottom: 6 },
               }}
             >
               {shop.editorialMarkdown}
@@ -267,6 +273,12 @@ export const ShopDetailScreen: React.FC = () => {
           />
         </View>
       </ScrollView>
+
+      <ShopActionBar
+        onDirections={handleOpenDirections}
+        onRate={() => setReviewModalVisible(true)}
+        onChat={handleChatWithShop}
+      />
 
       <ShopReviewModal
         visible={reviewModalVisible}

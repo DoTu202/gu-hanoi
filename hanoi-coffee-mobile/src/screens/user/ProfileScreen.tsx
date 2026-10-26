@@ -1,5 +1,7 @@
 import React from "react";
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../../components/ui/Text";
+import { PrimaryButton } from "../../components/ui";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../../context/AuthContext";
@@ -51,8 +53,8 @@ export const ProfileScreen: React.FC = () => {
     try {
       await taste.save();
       Alert.alert(
-        "Đã lưu Gu thưởng thức!",
-        "Trang chủ sẽ ưu tiên gợi ý những quán hợp Gu của bạn.",
+        "Đã lưu gu của bạn",
+        "Trang chủ sẽ ưu tiên những quán hợp gu.",
       );
     } catch (error) {
       Alert.alert(
@@ -83,38 +85,37 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.cardTitleRow}>
               <Ionicons name="options-outline" size={rf(18)} color={COLORS.primary} />
               <Text style={[styles.cardTitle, { fontSize: rf(15) }]}>
-                Hồ Sơ Gu Thưởng Thức (10 Giây)
+                Gu của bạn
               </Text>
             </View>
             <Text style={styles.cardSub}>
-              Chọn khu vực và phong cách bạn yêu thích để hệ thống ưu tiên xếp
-              hạng quán phù hợp nhất.
+              Chọn khu vực và phong cách bạn thích. Trang chủ sẽ ưu tiên những quán hợp gu.
             </Text>
 
-            <Text style={styles.fieldLabel}>1. Quận Hà Nội bạn hay lui tới</Text>
+            <Text style={styles.fieldLabel}>Quận bạn hay lui tới</Text>
             <MultiChoiceChips
               options={DISTRICT_OPTIONS}
               selectedValues={taste.districts}
               onToggle={taste.toggleDistrict}
             />
 
-            <Text style={styles.fieldLabel}>2. Phong cách quán yêu thích</Text>
+            <Text style={styles.fieldLabel}>Phong cách quán yêu thích</Text>
             <MultiChoiceChips
               options={STYLE_OPTIONS}
               selectedValues={taste.styleCodes}
               onToggle={taste.toggleStyle}
             />
 
-            <Text style={styles.fieldLabel}>3. Tiện ích ưu tiên hàng đầu</Text>
+            <Text style={styles.fieldLabel}>Tiện ích cần có</Text>
             <PreferenceSwitchRow
               icon={<MaterialCommunityIcons name="laptop" size={16} color={COLORS.primary} />}
-              label="Cần bàn ghế cao & nhiều ổ điện làm việc"
+              label="Bàn cao, nhiều ổ điện để làm việc"
               value={taste.needsWorkTable}
               onValueChange={taste.setNeedsWorkTable}
             />
             <PreferenceSwitchRow
               icon={<Ionicons name="car-outline" size={17} color={COLORS.primary} />}
-              label="Cần chỗ đỗ xe ô tô thuận tiện"
+              label="Có chỗ đỗ ô tô"
               value={taste.needsCarParking}
               onValueChange={taste.setNeedsCarParking}
             />
@@ -125,23 +126,19 @@ export const ProfileScreen: React.FC = () => {
               onValueChange={taste.setNeedsPetFriendly}
             />
 
-            <TouchableOpacity
-              style={styles.saveBtn}
+            <PrimaryButton
+              label="Lưu gu của tôi"
+              icon="checkmark-circle-outline"
+              loading={taste.saving}
               onPress={handleSaveTaste}
-              disabled={taste.saving}
-            >
-              <Ionicons name="checkmark-circle-outline" size={18} color={COLORS.white} />
-              <Text style={styles.saveBtnText}>
-                {taste.saving ? "Đang lưu..." : "Lưu Hồ Sơ Gu Thưởng Thức"}
-              </Text>
-            </TouchableOpacity>
+            />
           </View>
 
           <AccountSettingsCard onOpenMyReviews={() => navigation.navigate("MyReviews")} />
 
           <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
             <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
-            <Text style={styles.logoutBtnText}>Đăng Xuất Tài Khoản</Text>
+            <Text style={styles.logoutBtnText}>Đăng xuất</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -160,33 +157,22 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  cardTitle: { fontWeight: "800", color: COLORS.textMain },
+  cardTitle: { fontWeight: "700", color: COLORS.textMain },
   cardSub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
   fieldLabel: {
     fontSize: 12,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
     marginTop: 6,
   },
-  saveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 14,
-    marginTop: 6,
-  },
-  saveBtnText: { color: COLORS.white, fontWeight: "800", fontSize: 13 },
   logoutBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: COLORS.dangerSoft,
     paddingVertical: 14,
     borderRadius: 14,
   },
-  logoutBtnText: { color: COLORS.danger, fontWeight: "800", fontSize: 13 },
+  logoutBtnText: { color: COLORS.danger, fontWeight: "700", fontSize: 13 },
 });

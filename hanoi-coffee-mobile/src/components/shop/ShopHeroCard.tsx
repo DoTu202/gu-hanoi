@@ -1,5 +1,6 @@
 import React from "react";
-import { ImageBackground, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ImageBackground, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { getShopCoverImage } from "../../theme/shopImages";
@@ -9,11 +10,10 @@ import { formatShortPriceRange } from "../../utils/formatters";
 
 export interface ShopHeroCardProps {
   shop: ShopDetailData;
-  onOpenDirections: () => void;
 }
 
-/** Ảnh bìa lớn với tên quán, địa chỉ, giờ mở cửa, khoảng giá và nút Chỉ đường. */
-export const ShopHeroCard: React.FC<ShopHeroCardProps> = ({ shop, onOpenDirections }) => {
+/** Ảnh bìa lớn với tên quán, địa chỉ, giờ mở cửa và khoảng giá. */
+export const ShopHeroCard: React.FC<ShopHeroCardProps> = ({ shop }) => {
   const { rf, rs } = useResponsive();
   const primaryTag = shop.tags?.[0]?.tag;
   const primaryStyleCode = primaryTag?.code || "SPECIALTY";
@@ -32,7 +32,7 @@ export const ShopHeroCard: React.FC<ShopHeroCardProps> = ({ shop, onOpenDirectio
             {primaryTag?.nameVi || "Specialty"} • Quận {shop.district}
           </Text>
           <View style={styles.scoreBadge}>
-            <Ionicons name="star" size={12} color="#1C1917" />
+            <Ionicons name="star" size={12} color={COLORS.textMain} />
             <Text style={styles.scoreText}>{shop.overallExperienceScore} / 10</Text>
           </View>
         </View>
@@ -40,7 +40,7 @@ export const ShopHeroCard: React.FC<ShopHeroCardProps> = ({ shop, onOpenDirectio
         <View style={{ marginTop: 48, gap: 4 }}>
           <Text style={[styles.title, { fontSize: rf(22) }]}>{shop.name}</Text>
           <View style={styles.addrRow}>
-            <Ionicons name="location-outline" size={rf(15)} color="#F3F4F6" />
+            <Ionicons name="location-outline" size={rf(15)} color={COLORS.subtle} />
             <Text style={[styles.addr, { fontSize: rf(13) }]}>
               {shop.addressLine}, Quận {shop.district}, Hà Nội
             </Text>
@@ -57,13 +57,6 @@ export const ShopHeroCard: React.FC<ShopHeroCardProps> = ({ shop, onOpenDirectio
                 {formatShortPriceRange(shop.priceMin, shop.priceMax)}
               </Text>
             </View>
-            <TouchableOpacity
-              style={[styles.metaPill, { backgroundColor: COLORS.accent }]}
-              onPress={onOpenDirections}
-            >
-              <Ionicons name="navigate-outline" size={13} color={COLORS.white} />
-              <Text style={styles.metaText}>Chỉ đường</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -99,15 +92,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FBBF24",
+    backgroundColor: COLORS.star,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
   },
-  scoreText: { fontWeight: "800", color: "#1C1917", fontSize: 12 },
-  title: { color: COLORS.white, fontWeight: "800", marginTop: 4 },
+  scoreText: { fontWeight: "700", color: COLORS.textMain, fontSize: 12 },
+  title: { color: COLORS.white, fontWeight: "700", marginTop: 4 },
   addrRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  addr: { color: "#F3F4F6", flex: 1 },
+  addr: { color: COLORS.subtle, flex: 1 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   metaPill: {
     flexDirection: "row",

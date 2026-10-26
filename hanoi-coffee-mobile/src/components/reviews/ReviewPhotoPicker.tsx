@@ -4,10 +4,10 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useImageUpload } from "../../hooks/useImageUpload";
 import { COLORS } from "../../theme/theme";

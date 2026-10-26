@@ -3,10 +3,10 @@ import {
   FlatList,
   RefreshControl,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../../components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import {
   useBookmarks,
@@ -27,12 +27,12 @@ export const SavedScreen: React.FC = () => {
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="BỘ SƯU TẬP CỦA BẠN"
+        kicker="Bộ sưu tập"
         kickerIcon="bookmark"
-        title="Quán Yêu Thích Đã Lưu"
+        title="Quán đã lưu"
         rightSlot={
           <View style={styles.countBadge}>
-            <Ionicons name="heart" size={13} color="#F87171" />
+            <Ionicons name="heart" size={13} color={COLORS.danger} />
             <Text style={styles.countText} numberOfLines={1}>
               {bookmarkedEntries.length} quán
             </Text>
@@ -117,14 +117,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+backgroundColor: COLORS.card,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
+    borderColor: COLORS.border,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
   },
-  countText: { fontWeight: "800", color: COLORS.white, fontSize: 12 },
+  countText: { fontWeight: "600", color: COLORS.textMain, fontSize: 12 },
   viewBtn: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getShopCoverImage } from "../../theme/shopImages";
 import { COLORS } from "../../theme/theme";
@@ -28,9 +29,9 @@ export const DirectMessageItem: React.FC<{ message: ChatMessageItem }> = React.m
                     : "storefront-outline"
               }
               size={12}
-              color={isMine ? "#E5E7EB" : COLORS.accent}
+              color={isMine ? COLORS.border : COLORS.accent}
             />
-            <Text style={[styles.author, isMine && { color: "#E5E7EB" }]}>
+            <Text style={[styles.author, isMine && { color: COLORS.border }]}>
               {message.authorLabel} • {formatMessageTime(message.createdAt)}
             </Text>
           </View>
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
   },
   convChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   convAvatar: { width: 30, height: 30, borderRadius: 10, backgroundColor: COLORS.subtle },
-  convName: { fontSize: 11.5, fontWeight: "800", color: COLORS.textMain },
+  convName: { fontSize: 11.5, fontWeight: "700", color: COLORS.textMain },
   convSub: { fontSize: 10, color: COLORS.textMuted },
   banner: {
     flexDirection: "row",
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   bannerImg: { width: 40, height: 40, borderRadius: 10, backgroundColor: COLORS.subtle },
-  bannerTitle: { fontSize: 13, fontWeight: "800", color: COLORS.textMain },
+  bannerTitle: { fontSize: 13, fontWeight: "700", color: COLORS.textMain },
   bannerSub: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
   viewBtn: {
     flexDirection: "row",

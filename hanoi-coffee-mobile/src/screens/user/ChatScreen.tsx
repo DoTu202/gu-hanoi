@@ -100,7 +100,7 @@ export const ChatScreen: React.FC = () => {
   );
 
   const tabOptions: SegmentOption<ChatTab>[] = [
-    { value: "AI", label: "Trợ Lý AI Gu Cà Phê", icon: "sparkles-outline", activeIcon: "sparkles" },
+    { value: "AI", label: "Trợ lý gu", icon: "sparkles-outline", activeIcon: "sparkles" },
     {
       value: "DIRECT",
       label: direct.activeShop ? `Nhắn Quán (${direct.activeShop.name})` : "Nhắn Chủ Quán",
@@ -114,11 +114,11 @@ export const ChatScreen: React.FC = () => {
   return (
     <View style={styles.safeArea}>
       <AppScreenHeader
-        kicker="AI SOMMELIER & CHỦ QUÁN"
+        kicker="Trò chuyện"
         kickerIcon="robot-confused-outline"
-        title="Tư Vấn Gu & Chat Trực Tiếp"
+        title="Trợ lý gu & chủ quán"
       >
-        <SegmentedControl options={tabOptions} value={tab} onChange={setTab} variant="dark" />
+        <SegmentedControl options={tabOptions} value={tab} onChange={setTab} />
       </AppScreenHeader>
 
       <KeyboardAvoidingView

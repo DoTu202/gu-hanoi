@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: COLORS.border,
-    shadowColor: "#000",
+    shadowColor: COLORS.textMain,
     shadowOpacity: 0.14,
     shadowRadius: 6,
     elevation: 4,

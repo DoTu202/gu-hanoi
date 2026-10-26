@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { getShopCoverImage } from "../../theme/shopImages";
@@ -77,7 +78,7 @@ export const SelectedShopCard: React.FC<SelectedShopCardProps> = ({
           >
             <Image source={{ uri: coverUri }} style={styles.image} resizeMode="cover" />
             <View style={styles.imageScoreOverlay}>
-              <Ionicons name="star" size={11} color="#FBBF24" />
+              <Ionicons name="star" size={11} color={COLORS.star} />
               <Text style={styles.imageScoreText}>{shop.experienceScore.toFixed(1)}</Text>
             </View>
             <View
@@ -91,7 +92,9 @@ export const SelectedShopCard: React.FC<SelectedShopCardProps> = ({
               ]}
             >
               <View style={styles.statusDot} />
-              <Text style={styles.imageStatusText}>{shop.isOpenNow ? "Đang mở" : "Đóng cửa"}</Text>
+              <Text style={styles.imageStatusText}>
+                {shop.isOpenNow ? "Đang mở" : shop.temporarilyClosedUntil ? "Tạm nghỉ" : "Đóng cửa"}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -118,7 +121,7 @@ export const SelectedShopCard: React.FC<SelectedShopCardProps> = ({
                 <Text style={styles.pillarBoxText}>{shop.serviceScore}</Text>
               </View>
               <View style={styles.pillarBox}>
-                <Ionicons name="leaf-outline" size={rf(12)} color="#2563EB" />
+                <Ionicons name="leaf-outline" size={rf(12)} color={COLORS.info} />
                 <Text style={styles.pillarBoxText}>{shop.spaceScore}</Text>
               </View>
             </View>
@@ -174,7 +177,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     gap: 10,
-    shadowColor: "#000",
+    shadowColor: COLORS.textMain,
     shadowOpacity: 0.16,
     shadowRadius: 12,
     elevation: 6,
@@ -204,7 +207,7 @@ const styles = StyleSheet.create({
   },
   stepperText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.primary,
     paddingHorizontal: 4,
   },
@@ -220,7 +223,7 @@ const styles = StyleSheet.create({
   },
   styleTagText: {
     fontSize: 10.5,
-    fontWeight: "800",
+    fontWeight: "700",
     flexShrink: 1,
   },
   topRightBtns: {
@@ -268,7 +271,7 @@ const styles = StyleSheet.create({
   imageScoreText: {
     color: COLORS.white,
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   imageStatusBadge: {
     position: "absolute",
@@ -299,7 +302,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   shopName: {
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   addrRow: {
@@ -328,7 +331,7 @@ const styles = StyleSheet.create({
   },
   pillarBoxText: {
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.textMain,
   },
   summary: {
@@ -361,16 +364,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    backgroundColor: "#FFF7ED",
+    backgroundColor: COLORS.brandSoft,
     borderWidth: 1,
-    borderColor: "#FDBA74",
+    borderColor: COLORS.brand,
     paddingVertical: 9,
     paddingHorizontal: 8,
     borderRadius: 12,
   },
   directionsBtnText: {
     flexShrink: 1,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.accent,
   },
   openDetailBtn: {

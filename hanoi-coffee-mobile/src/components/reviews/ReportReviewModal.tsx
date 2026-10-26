@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { Alert, StyleSheet } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { ChipOption, ChipSelector } from "../ui/ChipSelector";
@@ -62,9 +63,9 @@ export const ReportReviewModal: React.FC<ReportReviewModalProps> = ({
     <BottomSheetModal
       visible={Boolean(reviewId)}
       onClose={onClose}
-      kicker="BÁO CÁO VI PHẠM"
+      kicker="Báo cáo vi phạm"
       kickerColor={COLORS.danger}
-      title="Báo Cáo Đánh Giá"
+      title="Báo cáo đánh giá"
     >
       <Text style={styles.sub}>
         Admin sẽ xem xét báo cáo của bạn. Bài nhận đủ 3 báo cáo sẽ tạm ẩn để kiểm tra.
@@ -79,7 +80,7 @@ export const ReportReviewModal: React.FC<ReportReviewModalProps> = ({
         onChangeText={setReason}
       />
       <PrimaryButton
-        label="Gửi Báo Cáo"
+        label="Gửi báo cáo"
         icon="flag-outline"
         loading={submitting}
         onPress={handleSubmit}

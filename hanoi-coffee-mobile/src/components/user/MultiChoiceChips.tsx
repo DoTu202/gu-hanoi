@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 
 export interface MultiChoiceOption {

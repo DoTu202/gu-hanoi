@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { ReviewScores } from "../../hooks/useShopDetail";
 import { COLORS } from "../../theme/theme";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
@@ -49,8 +50,8 @@ export const ShopReviewModal: React.FC<ShopReviewModalProps> = ({
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
-      kicker="GPS CHECK-IN"
-      title="Đánh Giá Trải Nghiệm Thực Tế"
+      kicker="Đánh giá quán"
+      title="Đánh giá trải nghiệm thực tế"
     >
       <Text style={styles.sub}>
         Nếu bạn đang đứng trong bán kính 150m quanh quán, PostGIS sẽ tự động gắn
@@ -98,7 +99,7 @@ export const ShopReviewModal: React.FC<ShopReviewModalProps> = ({
       <ReviewPhotoPicker photos={photos} onChange={setPhotos} />
 
       <PrimaryButton
-        label="Gửi Đánh Giá"
+        label="Gửi đánh giá"
         icon="paper-plane"
         loading={submitting}
         onPress={handleSubmit}
@@ -110,5 +111,5 @@ export const ShopReviewModal: React.FC<ShopReviewModalProps> = ({
 const styles = StyleSheet.create({
   sub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
   ratingRow: { flexDirection: "row", gap: 8 },
-  scoreInput: { textAlign: "center", fontWeight: "800" },
+  scoreInput: { textAlign: "center", fontWeight: "700" },
 });

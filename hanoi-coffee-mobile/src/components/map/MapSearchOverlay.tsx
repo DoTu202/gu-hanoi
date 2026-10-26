@@ -3,11 +3,10 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { MapAmenityFilters } from "../../hooks/useMapShops";
@@ -222,7 +221,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     paddingVertical: 7,
     gap: 8,
-    shadowColor: "#000",
+    shadowColor: COLORS.textMain,
     shadowOpacity: 0.12,
     shadowRadius: 8,
     elevation: 4,
@@ -242,7 +241,7 @@ const styles = StyleSheet.create({
   },
   countBadgeText: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
     color: COLORS.primary,
   },
   filterToggleBtn: {
@@ -271,7 +270,7 @@ const styles = StyleSheet.create({
   filterCountDotText: {
     color: COLORS.white,
     fontSize: 9,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   chipRow: {
     paddingHorizontal: 16,
@@ -312,12 +311,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FEF2F2",
+    backgroundColor: COLORS.dangerSoft,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#FECACA",
+    borderColor: COLORS.dangerSoft,
   },
   resetChipText: {
     fontSize: 11,
@@ -332,7 +331,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    shadowColor: "#000",
+    shadowColor: COLORS.textMain,
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 5,
@@ -340,6 +339,6 @@ const styles = StyleSheet.create({
   searchAreaBtnText: {
     color: COLORS.white,
     fontSize: 11.5,
-    fontWeight: "800",
+    fontWeight: "700",
   },
 });

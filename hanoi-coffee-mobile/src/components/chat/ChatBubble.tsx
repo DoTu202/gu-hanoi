@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS } from "../../theme/theme";
 

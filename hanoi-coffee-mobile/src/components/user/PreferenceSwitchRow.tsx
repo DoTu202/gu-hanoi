@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Switch, View } from "react-native";
+import { Text } from "../ui/Text";
 import { COLORS } from "../../theme/theme";
 
 export interface PreferenceSwitchRowProps {

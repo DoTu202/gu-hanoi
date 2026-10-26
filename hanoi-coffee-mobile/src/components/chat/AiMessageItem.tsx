@@ -1,5 +1,6 @@
 import React from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { AiChatMessage } from "../../hooks/useAiChat";
 import { getShopCoverImage } from "../../theme/shopImages";
@@ -71,7 +72,7 @@ const AiShopSuggestionCard: React.FC<{
             {shop.name}
           </Text>
           <View style={styles.miniScore}>
-            <Ionicons name="star" size={10} color="#B45309" />
+            <Ionicons name="star" size={10} color={COLORS.warning} />
             <Text style={styles.miniScoreText}>{shop.experienceScore}</Text>
           </View>
         </View>
@@ -102,7 +103,7 @@ const AiShopSuggestionCard: React.FC<{
 
 const styles = StyleSheet.create({
   aiBadgeRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  aiBadgeText: { fontSize: 11, fontWeight: "800", color: COLORS.primary },
+  aiBadgeText: { fontSize: 11, fontWeight: "700", color: COLORS.primary },
   criteriaWrap: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
   criteriaBadge: {
     flexDirection: "row",
@@ -130,17 +131,17 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 6,
   },
-  shopName: { fontSize: 13, fontWeight: "800", color: COLORS.textMain, flex: 1 },
+  shopName: { fontSize: 13, fontWeight: "700", color: COLORS.textMain, flex: 1 },
   miniScore: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: COLORS.warningSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 8,
   },
-  miniScoreText: { fontSize: 11, fontWeight: "800", color: "#B45309" },
+  miniScoreText: { fontSize: 11, fontWeight: "700", color: COLORS.warning },
   shopSubRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   shopSub: { fontSize: 11, color: COLORS.textMuted, flex: 1 },
   shopSummary: { fontSize: 11, color: COLORS.textMain },

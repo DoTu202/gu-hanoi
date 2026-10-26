@@ -1,5 +1,6 @@
 import React, { ComponentProps, ReactNode } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 import { ExperienceReviewItem } from "../../types/api.types";
@@ -41,7 +42,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = React.memo(
           {review.isVerifiedVisit ? (
             <View style={styles.verifiedBadge}>
               <Ionicons name="checkmark-circle" size={12} color={COLORS.success} />
-              <Text style={styles.verifiedText}>GPS ≤150m</Text>
+              <Text style={styles.verifiedText}>Đã ghé quán</Text>
             </View>
           ) : null}
         </View>
@@ -65,6 +66,19 @@ export const ReviewCard: React.FC<ReviewCardProps> = React.memo(
           {formatShortDate(review.createdAt)}
           {review.updatedAt ? " • đã chỉnh sửa" : ""}
         </Text>
+
+        {review.ownerReply ? (
+          <View style={styles.replyBox}>
+            <View style={styles.replyHeader}>
+              <Ionicons name="storefront-outline" size={12} color={COLORS.primary} />
+              <Text style={styles.replyLabel}>Phản hồi từ chủ quán</Text>
+              {review.ownerReplyAt ? (
+                <Text style={styles.replyDate}>{formatShortDate(review.ownerReplyAt)}</Text>
+              ) : null}
+            </View>
+            <Text style={styles.replyText}>{review.ownerReply}</Text>
+          </View>
+        ) : null}
 
         {actions ? <View style={styles.actionsRow}>{actions}</View> : null}
         {footer}
@@ -124,7 +138,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#D1FAE5",
+    backgroundColor: COLORS.successSoft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
@@ -134,7 +148,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: COLORS.dangerSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -143,6 +157,20 @@ const styles = StyleSheet.create({
   scores: { fontSize: 11, fontWeight: "600", color: COLORS.primary },
   content: { fontSize: 12.5, color: COLORS.textMain, marginTop: 2 },
   meta: { fontSize: 10.5, color: COLORS.textMuted },
+  replyBox: {
+    marginTop: 6,
+    backgroundColor: COLORS.card,
+    borderLeftWidth: 3,
+    borderLeftColor: COLORS.primary,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 3,
+  },
+  replyHeader: { flexDirection: "row", alignItems: "center", gap: 5 },
+  replyLabel: { flex: 1, fontSize: 11, fontWeight: "700", color: COLORS.primary },
+  replyDate: { fontSize: 10.5, color: COLORS.textMuted },
+  replyText: { fontSize: 12.5, color: COLORS.textMain, lineHeight: 17 },
   actionsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   actionBtn: {
     flexDirection: "row",

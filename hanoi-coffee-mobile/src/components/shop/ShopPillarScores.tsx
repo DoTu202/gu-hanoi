@@ -1,5 +1,6 @@
 import React, { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
 import { SectionCard } from "../ui/SectionCard";
@@ -16,24 +17,24 @@ export const ShopPillarScores: React.FC<ShopPillarScoresProps> = ({
   serviceScore,
   spaceScore,
 }) => (
-  <SectionCard title="ĐIỂM TRẢI NGHIỆM 3 TRỤ CỘT (45% ĐỒ UỐNG • 35% PHỤC VỤ • 20% KHÔNG GIAN)">
+  <SectionCard title="Điểm trải nghiệm">
     <ScoreBar
-      icon={<MaterialCommunityIcons name="coffee-outline" size={15} color="#B45309" />}
-      label="Chất lượng Đồ uống & Hạt"
+      icon={<MaterialCommunityIcons name="coffee-outline" size={15} color={COLORS.warning} />}
+      label="Chất lượng đồ uống & hạt"
       score={drinkScore}
-      color="#B45309"
+      color={COLORS.warning}
     />
     <ScoreBar
-      icon={<Ionicons name="happy-outline" size={15} color="#059669" />}
-      label="Thái độ Phục vụ & Barista"
+      icon={<Ionicons name="happy-outline" size={15} color={COLORS.success} />}
+      label="Thái độ phục vụ & barista"
       score={serviceScore}
-      color="#059669"
+      color={COLORS.success}
     />
     <ScoreBar
-      icon={<Ionicons name="leaf-outline" size={15} color="#2563EB" />}
+      icon={<Ionicons name="leaf-outline" size={15} color={COLORS.info} />}
       label="Không gian & Công thái học"
       score={spaceScore}
-      color="#2563EB"
+      color={COLORS.info}
     />
   </SectionCard>
 );
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
   },
   iconLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
   labelText: { fontSize: 12, fontWeight: "600", color: COLORS.textMain },
-  valueText: { fontSize: 12, fontWeight: "800", color: COLORS.textMain },
+  valueText: { fontSize: 12, fontWeight: "700", color: COLORS.textMain },
   track: {
     height: 8,
     backgroundColor: COLORS.subtle,

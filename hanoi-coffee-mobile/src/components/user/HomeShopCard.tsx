@@ -1,9 +1,10 @@
 import React from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { getShopCoverImage } from "../../theme/shopImages";
-import { COLORS, getStyleMeta } from "../../theme/theme";
+import { COLORS, RADIUS, SHADOW, SPACING, getStyleMeta } from "../../theme/theme";
 import { NearbyShopItem } from "../../types/api.types";
 import { BookmarkButton } from "../ui/BookmarkButton";
 
@@ -13,265 +14,181 @@ export interface HomeShopCardProps {
   onLocateOnMap: (shop: NearbyShopItem) => void;
 }
 
+/** "Đang mở" / "Tạm nghỉ" / "Đã đóng" theo dữ liệu nearby. */
+function openStatus(shop: NearbyShopItem) {
+  if (shop.isOpenNow) {
+    return { label: "Đang mở", icon: "time-outline" as const, fg: COLORS.success, bg: COLORS.successSoft };
+  }
+  if (shop.temporarilyClosedUntil) {
+    return { label: "Tạm nghỉ", icon: "pause-circle-outline" as const, fg: COLORS.warning, bg: COLORS.warningSoft };
+  }
+  return { label: "Đã đóng", icon: "moon-outline" as const, fg: COLORS.danger, bg: COLORS.dangerSoft };
+}
+
 /**
- * Card quán lớn trên feed Trang chủ: ảnh bìa + điểm + trạng thái mở cửa,
- * điểm 3 trụ cột và 2 nút "Định vị Map" / "Đọc Review & Menu".
+ * Thẻ quán trên feed Trang chủ. Chạm cả thẻ để mở chi tiết; nút nhỏ bên phải để định vị
+ * trên bản đồ; tim để lưu quán.
  */
 export const HomeShopCard: React.FC<HomeShopCardProps> = React.memo(
   ({ shop, onOpenDetail, onLocateOnMap }) => {
-    const { rf, rs, isTablet } = useResponsive();
+    const { rf, isTablet } = useResponsive();
     const styleMeta = getStyleMeta(shop.primaryStyleCode);
-    const distKm = (shop.distanceMeters / 1000).toFixed(1);
+    const distance =
+      shop.distanceMeters >= 1000
+        ? `${(shop.distanceMeters / 1000).toFixed(1)} km`
+        : `${shop.distanceMeters} m`;
     const coverUri = getShopCoverImage(shop.slug, shop.coverImageUrl, shop.primaryStyleCode);
-    const openColor = shop.isOpenNow ? COLORS.success : COLORS.danger;
+    const status = openStatus(shop);
 
     return (
-      <View
-        style={[
-          styles.card,
-          { flex: isTablet ? 0.5 : 1, marginHorizontal: isTablet ? 6 : 0, padding: rs(12) },
-        ]}
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={() => onOpenDetail(shop)}
+        style={[styles.card, { flex: isTablet ? 0.5 : 1, marginHorizontal: isTablet ? 6 : 0 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${shop.name}, ${status.label}, cách ${distance}`}
       >
-        <TouchableOpacity
-          activeOpacity={0.9}
-          style={styles.coverWrapper}
-          onPress={() => onOpenDetail(shop)}
-        >
+        <View style={styles.coverWrapper}>
           <Image source={{ uri: coverUri }} style={styles.coverImg} resizeMode="cover" />
-          <View style={styles.coverOverlayTop}>
-            <View style={styles.badgeRow}>
-              <View
-                style={[styles.scoreBadge, { backgroundColor: shop.markerColor || styleMeta.color }]}
-              >
-                <MaterialCommunityIcons name={styleMeta.iconName} size={rf(11)} color={COLORS.white} />
-                <Text style={styles.scoreBadgeText}>{shop.experienceScore.toFixed(1)}</Text>
-                <Ionicons name="star" size={rf(10)} color="#FDE68A" />
-              </View>
-              <View
-                style={[
-                  styles.openBadge,
-                  {
-                    backgroundColor: shop.isOpenNow
-                      ? "rgba(209, 250, 229, 0.95)"
-                      : "rgba(254, 226, 226, 0.95)",
-                  },
-                ]}
-              >
-                <Ionicons
-                  name={shop.isOpenNow ? "time-outline" : "close-circle-outline"}
-                  size={rf(11)}
-                  color={openColor}
-                />
-                <Text style={{ fontSize: rf(10), fontWeight: "700", color: openColor }}>
-                  {shop.isOpenNow ? "Đang mở cửa" : "Đã đóng cửa"}
-                </Text>
-              </View>
+          <View style={styles.coverTop}>
+            <View style={styles.scoreBadge}>
+              <Ionicons name="star" size={rf(11)} color={COLORS.star} />
+              <Text style={styles.scoreText}>{shop.experienceScore.toFixed(1)}</Text>
             </View>
-
             <BookmarkButton shopId={shop.id} size={rf(19)} style={styles.heartBtn} />
           </View>
-        </TouchableOpacity>
+        </View>
 
-        <View>
-          <Text style={[styles.shopName, { fontSize: rf(16) }]} numberOfLines={1}>
-            {shop.name}
+        <View style={styles.body}>
+          <View style={styles.metaRow}>
+            <View style={[styles.pill, { backgroundColor: status.bg }]}>
+              <Ionicons name={status.icon} size={rf(12)} color={status.fg} />
+              <Text style={[styles.pillText, { color: status.fg }]}>{status.label}</Text>
+            </View>
+            <View style={[styles.pill, { backgroundColor: COLORS.subtle }]}>
+              <MaterialCommunityIcons name={styleMeta.iconName} size={rf(12)} color={styleMeta.color} />
+              <Text style={[styles.pillText, { color: COLORS.textMain }]} numberOfLines={1}>
+                {styleMeta.nameVi}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.shopName, { fontSize: rf(16) }]} numberOfLines={1}>
+                {shop.name}
+              </Text>
+              <Text style={[styles.shopAddress, { fontSize: rf(12.5) }]} numberOfLines={1}>
+                {shop.district} · {distance} · {shop.addressLine}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.mapBtn}
+              onPress={() => onLocateOnMap(shop)}
+              hitSlop={6}
+              accessibilityLabel={`Xem ${shop.name} trên bản đồ`}
+            >
+              <Ionicons name="navigate" size={rf(16)} color={COLORS.accent} />
+            </TouchableOpacity>
+          </View>
+
+          <Text style={[styles.summaryText, { fontSize: rf(13) }]} numberOfLines={2}>
+            {shop.shortSummary}
           </Text>
-          <View style={styles.addressRow}>
-            <Ionicons name="location-outline" size={rf(13)} color={COLORS.textMuted} />
-            <Text style={[styles.shopAddress, { fontSize: rf(12) }]} numberOfLines={1}>
-              {shop.addressLine}, {shop.district} • Cách {distKm} km
-            </Text>
+
+          <View style={styles.pillarRow}>
+            <Pillar label="Đồ uống" value={shop.drinkScore} />
+            <View style={styles.pillarDivider} />
+            <Pillar label="Phục vụ" value={shop.serviceScore} />
+            <View style={styles.pillarDivider} />
+            <Pillar label="Không gian" value={shop.spaceScore} />
           </View>
         </View>
-
-        <Text style={[styles.summaryText, { fontSize: rf(13) }]} numberOfLines={2}>
-          {shop.shortSummary}
-        </Text>
-
-        <View style={styles.pillarRow}>
-          <PillarPill
-            icon={<MaterialCommunityIcons name="coffee-outline" size={rf(13)} color={COLORS.primary} />}
-            label="Đồ uống"
-            value={shop.drinkScore}
-            fontSize={rf(11)}
-          />
-          <PillarPill
-            icon={<Ionicons name="happy-outline" size={rf(13)} color={COLORS.success} />}
-            label="Phục vụ"
-            value={shop.serviceScore}
-            fontSize={rf(11)}
-          />
-          <PillarPill
-            icon={<Ionicons name="leaf-outline" size={rf(13)} color="#2563EB" />}
-            label="Không gian"
-            value={shop.spaceScore}
-            fontSize={rf(11)}
-          />
-        </View>
-
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.mapJumpBtn} onPress={() => onLocateOnMap(shop)}>
-            <Ionicons name="navigate-outline" size={rf(14)} color={COLORS.textMain} />
-            <Text style={[styles.mapJumpBtnText, { fontSize: rf(12) }]}>Định vị Map</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.detailJumpBtn} onPress={() => onOpenDetail(shop)}>
-            <Text style={[styles.detailJumpBtnText, { fontSize: rf(12) }]}>Đọc Review & Menu</Text>
-            <Ionicons name="arrow-forward" size={rf(14)} color={COLORS.white} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      </TouchableOpacity>
     );
   }
 );
 
-const PillarPill: React.FC<{
-  icon: React.ReactNode;
-  label: string;
-  value: number | string;
-  fontSize: number;
-}> = ({ icon, label, value, fontSize }) => (
-  <View style={styles.pillarPill}>
-    {icon}
-    <Text style={[styles.pillarText, { fontSize }]} numberOfLines={1}>
-      {label}: <Text style={styles.pillarBold}>{value}</Text>
-    </Text>
+const Pillar: React.FC<{ label: string; value: number }> = ({ label, value }) => (
+  <View style={styles.pillar}>
+    <Text style={styles.pillarValue}>{value.toFixed(1)}</Text>
+    <Text style={styles.pillarLabel}>{label}</Text>
   </View>
 );
 
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: 10,
+    borderRadius: RADIUS.xl,
+    overflow: "hidden",
+    ...SHADOW.card,
   },
   coverWrapper: {
-    width: "100%",
-    height: 158,
-    borderRadius: 14,
-    overflow: "hidden",
+    height: 176,
     backgroundColor: COLORS.subtle,
-    position: "relative",
   },
-  coverImg: {
-    width: "100%",
-    height: "100%",
-  },
-  coverOverlayTop: {
+  coverImg: { width: "100%", height: "100%" },
+  coverTop: {
     position: "absolute",
-    top: 10,
-    left: 10,
-    right: 10,
+    top: SPACING.sm,
+    left: SPACING.sm,
+    right: SPACING.sm,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
   scoreBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    gap: 4,
+    backgroundColor: "rgba(43, 29, 20, 0.72)",
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
   },
-  scoreBadgeText: {
-    color: COLORS.white,
-    fontWeight: "800",
-    fontSize: 11,
-  },
-  openBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
+  scoreText: { color: COLORS.white, fontWeight: "700", fontSize: 12.5 },
   heartBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "rgba(255, 255, 255, 0.92)",
     alignItems: "center",
     justifyContent: "center",
   },
-  shopName: {
-    fontWeight: "800",
-    color: COLORS.textMain,
-  },
-  addressRow: {
+  body: { padding: SPACING.md, gap: SPACING.xs },
+  metaRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
+  pill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    marginTop: 2,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    maxWidth: "62%",
   },
-  shopAddress: {
-    color: COLORS.textMuted,
-    flex: 1,
+  pillText: { fontSize: 11.5, fontWeight: "600" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  shopName: { fontWeight: "700", color: COLORS.textMain },
+  shopAddress: { color: COLORS.textMuted, marginTop: 2 },
+  mapBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.brandSoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  summaryText: {
-    color: COLORS.textMain,
-    lineHeight: 19,
-  },
+  summaryText: { color: COLORS.textMain, lineHeight: 19 },
   pillarRow: {
     flexDirection: "row",
-    gap: 6,
-  },
-  pillarPill: {
-    flex: 1,
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    backgroundColor: COLORS.subtle,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    borderRadius: 10,
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.xs,
+    marginTop: 4,
   },
-  pillarText: {
-    flexShrink: 1,
-    color: COLORS.textMain,
-  },
-  pillarBold: {
-    fontWeight: "800",
-  },
-  actionRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 2,
-  },
-  mapJumpBtn: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    backgroundColor: COLORS.subtle,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  mapJumpBtnText: {
-    fontWeight: "700",
-    color: COLORS.textMain,
-  },
-  detailJumpBtn: {
-    flex: 1.35,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 10,
-    borderRadius: 12,
-  },
-  detailJumpBtnText: {
-    fontWeight: "700",
-    color: COLORS.white,
-  },
+  pillar: { flex: 1, alignItems: "center" },
+  pillarValue: { fontSize: 14, fontWeight: "700", color: COLORS.textMain },
+  pillarLabel: { fontSize: 11, color: COLORS.textMuted },
+  pillarDivider: { width: 1, height: 22, backgroundColor: COLORS.border },
 });
