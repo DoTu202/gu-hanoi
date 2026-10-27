@@ -8,6 +8,38 @@ export interface LatLng {
 /** Tâm Hồ Hoàn Kiếm: dùng làm fallback khi không lấy được GPS. */
 export const DEFAULT_HANOI_CENTER: LatLng = { lat: 21.0285, lng: 105.8542 };
 
+/** Xa tâm hơn mức này thì coi như không ở Hà Nội (vd. Simulator mặc định ở California). */
+export const HANOI_SERVICE_RADIUS_METERS = 30_000;
+
+/** Khoảng cách đường chim bay (công thức haversine), tính bằng mét. */
+export function distanceMeters(a: LatLng, b: LatLng): number {
+  const R = 6_371_000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export interface SearchCenter extends LatLng {
+  /** `true` khi tâm là vị trí thật của người dùng. */
+  isDeviceLocation: boolean;
+}
+
+/**
+ * Tâm tìm quán cho Trang chủ: vị trí thật nếu có và nằm trong Hà Nội, ngược lại là Hồ Hoàn Kiếm.
+ * Làm tròn 3 chữ số (~110 m) để GPS rung nhẹ không đổi query key và gọi lại API liên tục.
+ */
+export function resolveSearchCenter(device: LatLng | null): SearchCenter {
+  if (!device || distanceMeters(device, DEFAULT_HANOI_CENTER) > HANOI_SERVICE_RADIUS_METERS) {
+    return { ...DEFAULT_HANOI_CENTER, isDeviceLocation: false };
+  }
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  return { lat: round(device.lat), lng: round(device.lng), isDeviceLocation: true };
+}
+
 /**
  * Xin quyền vị trí foreground và trả về tọa độ hiện tại.
  * Trả về `null` nếu người dùng từ chối hoặc GPS không khả dụng (không throw).

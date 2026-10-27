@@ -85,6 +85,14 @@ export const HomeScreen: React.FC = () => {
                 </Text>
               </View>
             ) : null}
+            {!feed.nearDevice ? (
+              <View style={styles.locationHint}>
+                <Ionicons name="navigate-circle-outline" size={14} color={COLORS.textMuted} />
+                <Text style={styles.locationHintText}>
+                  Khoảng cách đang tính từ Hồ Hoàn Kiếm. Bật quyền vị trí để xem quán gần bạn.
+                </Text>
+              </View>
+            ) : null}
           </>
         }
         ListEmptyComponent={
@@ -136,6 +144,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginTop: 4,
+  },
+  locationHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 4,
+    marginTop: 4,
+  },
+  locationHintText: {
+    flex: 1,
+    fontSize: 12,
+    color: COLORS.textMuted,
   },
   personalizedText: {
     flex: 1,

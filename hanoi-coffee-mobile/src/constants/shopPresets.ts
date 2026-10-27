@@ -32,3 +32,29 @@ export const HOURS_PRESETS = [
   { label: "07:30 – 22:30", open: "07:30", close: "22:30" },
   { label: "08:00 – 23:00", open: "08:00", close: "23:00" },
 ];
+
+/** Hồ sơ Gu: món gợi ý (khớp với tên món trong thực đơn quán, không phân biệt hoa thường). */
+export const FAVORITE_DRINK_PRESETS = [
+  "Cold Brew",
+  "Trà",
+  "Matcha",
+  "Latte",
+  "Espresso",
+  "Pour Over",
+  "Americano",
+  "Bạc xỉu",
+  "Croissant",
+];
+
+/** Backend chỉ nhận tối đa 10 món yêu thích, mỗi món ≤ 50 ký tự. */
+export const MAX_FAVORITE_DRINKS = 10;
+export const MAX_FAVORITE_DRINK_LENGTH = 50;
+
+/** Hồ sơ Gu: mức giá chấp nhận được, so với giá thấp nhất của quán. */
+export const MAX_PRICE_PRESETS = [
+  { value: "35000", label: "Dưới 35k" },
+  { value: "50000", label: "Dưới 50k" },
+  { value: "70000", label: "Dưới 70k" },
+  { value: "500000", label: "Không quan trọng" },
+] as const;
+export type MaxPricePreset = (typeof MAX_PRICE_PRESETS)[number]["value"];

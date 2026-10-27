@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../../components/ui/Text";
-import { PrimaryButton } from "../../components/ui";
+import { ChipSelector, FormField, PrimaryButton } from "../../components/ui";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../../context/AuthContext";
@@ -16,6 +16,21 @@ import {
   ProfileHeader,
 } from "../../components/user";
 import { COLORS, HANOI_DISTRICTS, STYLE_TAGS_META } from "../../theme/theme";
+import {
+  FAVORITE_DRINK_PRESETS,
+  MAX_FAVORITE_DRINKS,
+  MAX_PRICE_PRESETS,
+} from "../../constants/shopPresets";
+
+const PRICE_OPTIONS = MAX_PRICE_PRESETS.map((p) => ({ value: p.value, label: p.label }));
+
+const drinkIcon = (selected: boolean) => (
+  <MaterialCommunityIcons
+    name="coffee-outline"
+    size={14}
+    color={selected ? COLORS.white : COLORS.textMuted}
+  />
+);
 
 const DISTRICT_OPTIONS: MultiChoiceOption[] = HANOI_DISTRICTS.map((dist) => ({
   value: dist,
@@ -48,6 +63,34 @@ export const ProfileScreen: React.FC = () => {
   const { user, logout } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
   const taste = useTasteProfile();
+  const [drinkDraft, setDrinkDraft] = useState<string>("");
+
+  // Gợi ý cố định + các món người dùng tự thêm (để bỏ chọn được).
+  const drinkOptions = useMemo<MultiChoiceOption[]>(() => {
+    const custom = taste.favoriteDrinks.filter((d) => !FAVORITE_DRINK_PRESETS.includes(d));
+    return [...FAVORITE_DRINK_PRESETS, ...custom].map((drink) => ({
+      value: drink,
+      label: drink,
+      renderIcon: drinkIcon,
+    }));
+  }, [taste.favoriteDrinks]);
+
+  const handleAddDrink = () => {
+    const result = taste.addDrink(drinkDraft);
+    if (result === "full") {
+      Alert.alert("Đã đủ món", `Bạn chỉ chọn được tối đa ${MAX_FAVORITE_DRINKS} món yêu thích.`);
+      return;
+    }
+    setDrinkDraft("");
+  };
+
+  const handleToggleDrink = (drink: string) => {
+    if (!taste.favoriteDrinks.includes(drink) && taste.favoriteDrinks.length >= MAX_FAVORITE_DRINKS) {
+      Alert.alert("Đã đủ món", `Bạn chỉ chọn được tối đa ${MAX_FAVORITE_DRINKS} món yêu thích.`);
+      return;
+    }
+    taste.toggleDrink(drink);
+  };
 
   const handleSaveTaste = async () => {
     try {
@@ -89,8 +132,21 @@ export const ProfileScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.cardSub}>
-              Chọn khu vực và phong cách bạn thích. Trang chủ sẽ ưu tiên những quán hợp gu.
+              Chọn khu vực, phong cách, món và mức giá bạn thích. Quán hợp gu được cộng điểm
+              và đẩy lên đầu Trang chủ (quán khác vẫn hiện).
             </Text>
+            <View style={[styles.statusPill, taste.hasSavedProfile && styles.statusPillOn]}>
+              <Ionicons
+                name={taste.hasSavedProfile ? "sparkles" : "information-circle-outline"}
+                size={13}
+                color={taste.hasSavedProfile ? COLORS.accent : COLORS.textMuted}
+              />
+              <Text style={styles.statusText}>
+                {taste.hasSavedProfile
+                  ? "Trang chủ đang ưu tiên theo Gu đã lưu"
+                  : "Chưa lưu Gu: Trang chủ đang xếp theo điểm và khoảng cách"}
+              </Text>
+            </View>
 
             <Text style={styles.fieldLabel}>Quận bạn hay lui tới</Text>
             <MultiChoiceChips
@@ -104,6 +160,30 @@ export const ProfileScreen: React.FC = () => {
               options={STYLE_OPTIONS}
               selectedValues={taste.styleCodes}
               onToggle={taste.toggleStyle}
+            />
+
+            <Text style={styles.fieldLabel}>Món bạn hay gọi</Text>
+            <MultiChoiceChips
+              options={drinkOptions}
+              selectedValues={taste.favoriteDrinks}
+              onToggle={handleToggleDrink}
+            />
+            <FormField
+              label="Thêm món khác"
+              placeholder="VD: Cà phê muối"
+              value={drinkDraft}
+              onChangeText={setDrinkDraft}
+              onSubmitEditing={handleAddDrink}
+              returnKeyType="done"
+              maxLength={50}
+              hint={`Nhấn Xong để thêm · đã chọn ${taste.favoriteDrinks.length}/${MAX_FAVORITE_DRINKS} món`}
+            />
+
+            <Text style={styles.fieldLabel}>Mức giá bạn thấy hợp lý (giá thấp nhất của quán)</Text>
+            <ChipSelector
+              options={PRICE_OPTIONS}
+              value={taste.maxPrice}
+              onChange={taste.setMaxPrice}
             />
 
             <Text style={styles.fieldLabel}>Tiện ích cần có</Text>
@@ -159,6 +239,18 @@ const styles = StyleSheet.create({
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   cardTitle: { fontWeight: "700", color: COLORS.textMain },
   cardSub: { fontSize: 12, color: COLORS.textMuted, lineHeight: 17 },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.background,
+  },
+  statusPillOn: { backgroundColor: COLORS.brandSoft },
+  statusText: { fontSize: 12, color: COLORS.textMain },
   fieldLabel: {
     fontSize: 12,
     fontWeight: "700",
