@@ -20,11 +20,43 @@ if (!connectionString) {
 const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  console.log(
-    'Bắt đầu nạp dữ liệu mẫu (3 Roles + 7 Style Tags + 75 Quán Hà Nội)...',
-  );
+/**
+ * Two kinds of data:
+ * - Reference data (style tags): the app needs it everywhere, production included.
+ * - Demo data (3 accounts sharing the password Password@123, 75 shops): local dev and
+ *   e2e only. It is skipped when NODE_ENV=production and can never be forced there,
+ *   since a known ADMIN password would be a backdoor. `SEED_DEMO=false` skips it locally.
+ *   The first production admin is created with `create-admin.ts` instead.
+ *
+ * The seed only inserts or updates. It never deletes shops, and it leaves shops that
+ * already have an owner untouched, so re-running it can't wipe real data.
+ */
+function shouldSeedDemo(): boolean {
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction && process.env.SEED_DEMO === 'true') {
+    throw new Error(
+      'Không nạp dữ liệu demo trên production (tài khoản mật khẩu chung Password@123). Tạo Admin bằng create-admin.',
+    );
+  }
+  if (isProduction) return false;
+  return process.env.SEED_DEMO !== 'false';
+}
 
+async function main() {
+  const withDemo = shouldSeedDemo();
+  const tagMap = await seedStyleTags();
+  console.log(`Đã nạp ${tagMap.size} phong cách quán (style tags).`);
+
+  if (!withDemo) {
+    console.log('Bỏ qua dữ liệu demo (production hoặc SEED_DEMO=false).');
+    return;
+  }
+
+  const adminId = await seedDemoAccounts();
+  await seedDemoShops(adminId, tagMap);
+}
+
+async function seedDemoAccounts(): Promise<string> {
   // Create sample accounts for each role.
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
 
@@ -77,7 +109,10 @@ async function main() {
   console.log(`   - ADMIN      : ${admin.email}`);
   console.log(`   - SHOP_OWNER : ${sampleOwner.email}`);
   console.log(`   - USER       : ${sampleUser.email}`);
+  return admin.id;
+}
 
+async function seedStyleTags(): Promise<Map<string, number>> {
   // Seed the seven shop styles.
   const styleDefinitions = [
     {
@@ -137,7 +172,10 @@ async function main() {
     });
     tagMap.set(item.code, tag.id);
   }
+  return tagMap;
+}
 
+async function seedDemoShops(adminId: string, tagMap: Map<string, number>) {
   // Load shops, PostGIS coordinates, and images from the seed file.
   const candidatePaths = [
     path.join(process.cwd(), 'src', 'prisma', 'seed_cfShops.json'),
@@ -151,16 +189,20 @@ async function main() {
   }
 
   const shops = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-  const validSlugs = shops.map((s: { slug: string }) => s.slug);
-
-  // Remove shops that are no longer in the seed file.
-  await prisma.coffeeShop.deleteMany({
-    where: {
-      slug: { notIn: validSlugs },
-    },
-  });
+  let skippedOwned = 0;
 
   for (const shop of shops) {
+    // A claimed shop belongs to its owner now: don't overwrite their hours,
+    // Wi-Fi or photos, and don't replace their menu.
+    const existing = await prisma.coffeeShop.findUnique({
+      where: { slug: shop.slug },
+      select: { ownerId: true },
+    });
+    if (existing?.ownerId) {
+      skippedOwned += 1;
+      continue;
+    }
+
     const overallScore = Number(
       (
         shop.drink_score * 0.45 +
@@ -220,7 +262,7 @@ async function main() {
         galleryImages,
       },
       create: {
-        approvedByAdminId: admin.id,
+        approvedByAdminId: adminId,
         name: shop.name,
         slug: shop.slug,
         addressLine: shop.address,
@@ -272,7 +314,9 @@ async function main() {
         category: 'SIGNATURE',
         price: Math.round((shop.price_min + shop.price_max) / 2),
         isMustTry: true,
-        imageUrl: galleryImages[(idx + 1) % Math.max(galleryImages.length, 1)] || coverImageUrl,
+        imageUrl:
+          galleryImages[(idx + 1) % Math.max(galleryImages.length, 1)] ||
+          coverImageUrl,
       })),
     });
 
@@ -290,7 +334,8 @@ async function main() {
   }
 
   console.log(
-    `Hoàn tất nạp ${shops.length} quán cà phê Hà Nội cùng tọa độ không gian PostGIS!`,
+    `Hoàn tất nạp ${shops.length - skippedOwned} quán cà phê Hà Nội cùng tọa độ không gian PostGIS` +
+      (skippedOwned ? ` (bỏ qua ${skippedOwned} quán đã có chủ).` : '!'),
   );
 }
 
