@@ -585,6 +585,23 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       .expect(200);
     expect(guest.body.personalized).toBe(false);
 
+    // Signed in but never saved a taste profile: regular ranking, so the app
+    // must not claim it is personalized.
+    const noTaste = await register('no_taste');
+    const withoutProfile = await http()
+      .get('/api/v1/shops/nearby')
+      .query({ ...query, personalized: true })
+      .set(bearer(noTaste.accessToken))
+      .expect(200);
+    expect(withoutProfile.body.personalized).toBe(false);
+    expect(withoutProfile.body.items[0]).not.toHaveProperty('personalizationBoost');
+
+    await http()
+      .patch('/api/v1/auth/me/taste-profile')
+      .set(bearer(user.accessToken))
+      .send({ favoriteDrinks: Array.from({ length: 11 }, (_, i) => `Món ${i}`) })
+      .expect(400);
+
     const regular = await http().get('/api/v1/shops/nearby').query(query).expect(200);
     expect(regular.body).not.toHaveProperty('personalized');
     expect(regular.body.items[0]).not.toHaveProperty('personalizationBoost');

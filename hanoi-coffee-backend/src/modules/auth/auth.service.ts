@@ -64,20 +64,8 @@ export class AuthService {
           assignedRole === UserRole.SHOP_OWNER ? dto.businessName : null,
         socialOrLicenseUrl:
           assignedRole === UserRole.SHOP_OWNER ? dto.socialOrLicenseUrl : null,
-        tasteProfile:
-          assignedRole === UserRole.USER
-            ? {
-                create: {
-                  preferredDistricts: [
-                    'Ba Đình',
-                    'Hoàn Kiếm',
-                    'Đống Đa',
-                    'Tây Hồ',
-                  ],
-                  preferredStyles: ['SPECIALTY', 'WORK_STUDY'],
-                },
-              }
-            : undefined,
+        // No taste profile until the user saves one (PATCH auth/me/taste-profile
+        // upserts it), so a ranking is only "personalized" by choices they made.
       },
     });
 

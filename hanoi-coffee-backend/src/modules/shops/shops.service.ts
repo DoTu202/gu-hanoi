@@ -100,28 +100,41 @@ export class ShopsService {
     );
   }
 
-  // `userId` is only passed for personalized requests; users without a taste
-  // profile get the regular ranking. Personalized results are never cached.
   async findRecommendedNearbyShops(
     query: NearbyShopsQueryDto,
     userId?: string,
   ): Promise<NearbyShopRow[]> {
+    return (await this.findNearbyFeed(query, userId)).items;
+  }
+
+  // `userId` is only passed for personalized requests; users without a taste
+  // profile get the regular ranking, and `personalized` says which one it was.
+  // Personalized results are never cached.
+  async findNearbyFeed(
+    query: NearbyShopsQueryDto,
+    userId?: string,
+  ): Promise<{ items: NearbyShopRow[]; personalized: boolean }> {
     const tasteProfile = userId
       ? await this.prisma.userTasteProfile.findUnique({ where: { userId } })
       : null;
     if (tasteProfile) {
-      return this.queryNearbyShops(query, this.buildTasteBoost(tasteProfile));
+      const items = await this.queryNearbyShops(
+        query,
+        this.buildTasteBoost(tasteProfile),
+      );
+      return { items, personalized: true };
     }
 
     const rounded = Object.assign(new NearbyShopsQueryDto(), query, {
       lat: roundCoord(query.lat),
       lng: roundCoord(query.lng),
     });
-    return this.cache.getOrSetShops(
+    const items = await this.cache.getOrSetShops(
       nearbyCacheKey(rounded),
       CACHE_TTL.nearby,
       () => this.queryNearbyShops(rounded, null),
     );
+    return { items, personalized: false };
   }
 
   private async queryNearbyShops(
@@ -288,8 +301,13 @@ export class ShopsService {
         ),
       );
     }
-    if (profile.favoriteDrinks.length > 0) {
-      const drinkPatterns = profile.favoriteDrinks.map((d) => `%${d.trim()}%`);
+    // Blank names would become '%%' and match every menu; `%`/`_` typed by the
+    // user are matched literally.
+    const drinkPatterns = profile.favoriteDrinks
+      .map((d) => d.trim())
+      .filter(Boolean)
+      .map((d) => `%${d.replace(/[\\%_]/g, '\\$&')}%`);
+    if (drinkPatterns.length > 0) {
       terms.push(
         bonus(
           Prisma.sql`EXISTS (

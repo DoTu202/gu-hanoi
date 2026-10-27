@@ -9,7 +9,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ShopsService } from './shops.service.js';
-import { NearbyShopsQueryDto, RecordInteractionDto } from './dto/nearby-shops.dto.js';
+import {
+  NearbyShopsQueryDto,
+  RecordInteractionDto,
+} from './dto/nearby-shops.dto.js';
 import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard.js';
@@ -33,7 +36,7 @@ export class ShopsController {
     user: currentUserDecorator.ActiveUserData | undefined,
   ) {
     const personalizeFor = query.personalized ? user?.id : undefined;
-    const items = await this.shopsService.findRecommendedNearbyShops(
+    const { items, personalized } = await this.shopsService.findNearbyFeed(
       query,
       personalizeFor,
     );
@@ -44,8 +47,9 @@ export class ShopsController {
         lng: query.lng,
         radiusMeters: query.radiusMeters ?? 3000,
       },
-      // Only when requested: false for guests, who get the regular ranking.
-      ...(query.personalized && { personalized: Boolean(personalizeFor) }),
+      // Only when requested: false for guests and for users without a taste
+      // profile, who get the regular ranking.
+      ...(query.personalized && { personalized }),
       items,
     };
   }
@@ -54,7 +58,8 @@ export class ShopsController {
   @UseGuards(JwtAuthGuard)
   @Get('bookmarks/me')
   async getMyBookmarks(
-    @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
     @Query() page: CursorPaginationQueryDto,
   ) {
     return this.shopsService.getMyBookmarkedShops(user.id, page);
@@ -63,7 +68,8 @@ export class ShopsController {
   @UseGuards(JwtAuthGuard)
   @Post(':shopId/bookmark')
   async toggleBookmark(
-    @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
     @Param('shopId', new ParseUUIDPipe()) shopId: string,
   ) {
     return this.shopsService.toggleBookmarkShop(user.id, shopId);
@@ -72,7 +78,8 @@ export class ShopsController {
   @UseGuards(JwtAuthGuard)
   @Post(':shopId/interactions')
   async recordInteraction(
-    @currentUserDecorator.CurrentUser() user: currentUserDecorator.ActiveUserData,
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData,
     @Param('shopId', new ParseUUIDPipe()) shopId: string,
     @Body() dto: RecordInteractionDto,
   ) {

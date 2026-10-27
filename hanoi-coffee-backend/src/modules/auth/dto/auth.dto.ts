@@ -1,4 +1,5 @@
 import {
+  ArrayMaxSize,
   IsEmail,
   IsEnum,
   IsNotEmpty,
@@ -65,9 +66,12 @@ export class UpdateTasteProfileDto {
   @IsString({ each: true })
   preferredStyles?: string[]; // e.g., ["SPECIALTY", "MATCHA_TEA", "WORK_STUDY"]
 
+  // Matched against menu item names with ILIKE, so keep the list short.
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(10, { message: 'Chỉ chọn tối đa 10 món yêu thích' })
   @IsString({ each: true })
+  @MaxLength(50, { each: true })
   favoriteDrinks?: string[]; // e.g., ["Cold Brew", "Matcha Coldwhisk", "Pour Over"]
 
   @IsOptional()
