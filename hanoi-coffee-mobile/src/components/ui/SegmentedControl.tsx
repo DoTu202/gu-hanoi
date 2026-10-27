@@ -1,0 +1,143 @@
+import React, { ComponentProps } from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./Text";
+import { Ionicons } from "@expo/vector-icons";
+import { COLORS, RADIUS, SHADOW } from "../../theme/theme";
+import { useResponsive } from "../../hooks/useResponsive";
+
+type IoniconsName = ComponentProps<typeof Ionicons>["name"];
+
+export interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: IoniconsName;
+  activeIcon?: IoniconsName;
+  badgeCount?: number;
+}
+
+export interface SegmentedControlProps<T extends string> {
+  options: SegmentOption<T>[];
+  value: T;
+  onChange: (next: T) => void;
+}
+
+/**
+ * Generic controlled SegmentedControl component.
+ * Demonstrates React controlled component best practices (`value` + `onChange`).
+ */
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+}: SegmentedControlProps<T>) {
+  const { rf } = useResponsive();
+
+  return (
+    <View
+      style={styles.container}
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        const iconToRender = active ? opt.activeIcon || opt.icon : opt.icon;
+        const contentColor = active ? COLORS.accent : COLORS.textMuted;
+
+        return (
+          <TouchableOpacity
+            key={opt.value}
+            style={[
+              styles.segmentBtn,
+              active && styles.segmentBtnActive,
+            ]}
+            onPress={() => onChange(opt.value)}
+            activeOpacity={0.85}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+          >
+            {iconToRender ? (
+              <Ionicons name={iconToRender} size={rf(15)} color={contentColor} />
+            ) : null}
+            <Text
+              style={[
+                styles.segmentText,
+                { color: contentColor, fontSize: rf(12.5) },
+                active && styles.segmentTextActive,
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {opt.label}
+            </Text>
+            {opt.badgeCount !== undefined ? (
+              <View
+                style={[
+                  styles.badge,
+                  active ? styles.badgeActive : styles.badgeIdle,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.badgeText,
+                    { color: active ? COLORS.primaryDark : COLORS.textMuted },
+                  ]}
+                >
+                  {opt.badgeCount}
+                </Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flexDirection: "row",
+    borderRadius: RADIUS.md + 2,
+    padding: 4,
+    backgroundColor: COLORS.subtle,
+  },
+  segmentBtn: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 38,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.md - 2,
+    gap: 6,
+  },
+  segmentBtnActive: {
+    backgroundColor: COLORS.card,
+    ...SHADOW.card,
+  },
+  segmentText: {
+    flexShrink: 1,
+    fontWeight: "600",
+  },
+  segmentTextActive: {
+    fontWeight: "700",
+  },
+  badge: {
+    minWidth: 20,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeActive: {
+    backgroundColor: COLORS.brandSoft,
+  },
+  badgeIdle: {
+    backgroundColor: COLORS.card,
+  },
+  badgeText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+});

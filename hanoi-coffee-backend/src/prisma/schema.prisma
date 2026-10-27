@@ -43,6 +43,7 @@ enum ModerationRequestType {
 
 enum ModerationStatus {
   PENDING
+  NEEDS_REVISION // Admin sent the request back; the owner edits and resubmits it.
   APPROVED
   REJECTED
   CANCELLED
@@ -104,6 +105,10 @@ model User {
   hashedRefreshToken  String?      @map("hashed_refresh_token")
 
   isActive            Boolean      @default(true) @map("is_active")
+  // Access tokens issued before this instant are rejected (set on password change).
+  passwordChangedAt   DateTime?    @map("password_changed_at") @db.Timestamptz()
+  // Set when the user deletes their account; personal data is anonymized, the row is kept.
+  deletedAt           DateTime?    @map("deleted_at") @db.Timestamptz()
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -115,9 +120,13 @@ model User {
   reviewedRequests    ShopModerationRequest[] @relation("AdminReviewerRelation")
   auditLogs           ModerationAuditLog[]
   reviews             ExperienceReview[]
+  reviewReports       ReviewReport[]
   interactions        UserShopInteraction[]
+  deviceTokens        DeviceToken[]
+  notifications       Notification[]
   chatConversations   ChatConversation[]
   sentChatMessages    ChatMessage[]
+  shopChangeLogs      ShopChangeLog[]
 
   @@map("users")
 }
@@ -206,6 +215,10 @@ model CoffeeShop {
   coverImageUrl             String?                               @map("cover_image_url")
   galleryImages             String[]                              @default([]) @map("gallery_images")
 
+  // Owner-set pause: the shop stays listed but counts as closed until this instant.
+  temporarilyClosedUntil    DateTime?                             @map("temporarily_closed_until") @db.Timestamptz()
+  temporaryClosureNote      String?                               @map("temporary_closure_note") @db.VarChar(300)
+
   originType                ShopOriginType                        @default(ADMIN_SEEDED) @map("origin_type")
   status                    ShopStatus                            @default(PUBLISHED)
   publishedAt               DateTime?                             @map("published_at") @db.Timestamptz()
@@ -219,9 +232,11 @@ model CoffeeShop {
   reviews                   ExperienceReview[]
   interactions              UserShopInteraction[]
   chatConversations         ChatConversation[]
+  changeLogs                ShopChangeLog[]
 
   @@index([status, district, overallExperienceScore(sort: Desc)], name: "idx_shops_published_score")
   @@index([location], name: "idx_shops_location_gist", type: Gist)
+  @@index([ownerId], name: "idx_shops_owner")
   @@map("coffee_shops")
 }
 
@@ -241,13 +256,14 @@ model ShopMenuItem {
   shopId      String     @map("shop_id") @db.Uuid
   shop        CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
   name        String     @db.VarChar(200)
-  category    String     @db.VarChar(50) // Supported values include COFFEE, MATCHA_TEA, PASTRY_BRUNCH, and SIGNATURE.
+  category    String     @db.VarChar(50) // SIGNATURE | COFFEE | MATCHA_TEA | PASTRY_BRUNCH | OTHER
   price       Int?
   description String?
   isMustTry   Boolean    @default(true) @map("is_must_try")
   imageUrl    String?    @map("image_url")
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([shopId], name: "idx_menu_items_shop")
   @@map("shop_menu_items")
 }
 
@@ -272,6 +288,8 @@ model ShopModerationRequest {
   auditLogs                 ModerationAuditLog[]
 
   @@index([status, createdAt(sort: Asc)], name: "idx_moderation_pending")
+  @@index([requesterId, createdAt(sort: Desc)], name: "idx_moderation_requester")
+  @@index([targetShopId], name: "idx_moderation_target_shop")
   @@map("shop_moderation_requests")
 }
 
@@ -286,7 +304,23 @@ model ModerationAuditLog {
   comment        String?
   createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([requestId], name: "idx_audit_logs_request")
   @@map("moderation_audit_logs")
+}
+
+// Changes an owner applies directly, without a moderation request.
+model ShopChangeLog {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shopId    String     @map("shop_id") @db.Uuid
+  shop      CoffeeShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  actorId   String     @map("actor_id") @db.Uuid
+  actor     User       @relation(fields: [actorId], references: [id])
+  action    String     @db.VarChar(30) // QUICK_UPDATE | MENU_CREATE | MENU_UPDATE | MENU_DELETE | TEMP_CLOSE | REOPEN
+  changes   Json       @default("{}")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([shopId, createdAt(sort: Desc)], name: "idx_shop_change_logs_shop_time")
+  @@map("shop_change_logs")
 }
 
 model ExperienceReview {
@@ -303,10 +337,30 @@ model ExperienceReview {
   reviewMarkdown  String     @map("review_markdown")
   photos          String[]   @default([])
   isVerifiedVisit Boolean    @default(false) @map("is_verified_visit")
-  status          String     @default("PUBLISHED") @db.VarChar(20)
+  status          String     @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | HIDDEN
+  ownerReply      String?    @map("owner_reply") // Public reply from the shop owner.
+  ownerReplyAt    DateTime?  @map("owner_reply_at") @db.Timestamptz()
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt       DateTime?  @map("updated_at") @db.Timestamptz() // Set when the author edits the review.
+  reports         ReviewReport[]
 
+  @@index([shopId, status, createdAt(sort: Desc)], name: "idx_reviews_shop_status_time")
+  @@index([userId, shopId, createdAt(sort: Desc)], name: "idx_reviews_user_shop_time")
   @@map("experience_reviews")
+}
+
+model ReviewReport {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reviewId   String           @map("review_id") @db.Uuid
+  review     ExperienceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporterId String           @map("reporter_id") @db.Uuid
+  reporter   User             @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String           @db.VarChar(500)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@unique([reviewId, reporterId], name: "uq_review_report", map: "uq_review_report")
+  @@index([reporterId], name: "idx_review_reports_reporter")
+  @@map("review_reports")
 }
 
 model UserShopInteraction {
@@ -321,6 +375,8 @@ model UserShopInteraction {
   userLng         Float?     @map("user_lng")
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz()
 
+  @@index([userId, interactionType, createdAt(sort: Desc)], name: "idx_interactions_user_type_time")
+  @@index([shopId], name: "idx_interactions_shop")
   @@map("user_shop_interactions")
 }
 
@@ -339,7 +395,7 @@ model ChatConversation {
 
   messages        ChatMessage[]
 
-  @@unique([userId, shopId], name: "uq_chat_user_shop")
+  @@unique([userId, shopId], name: "uq_chat_user_shop", map: "uq_chat_user_shop")
   @@index([userId, lastMessageAt(sort: Desc)], name: "idx_chat_conv_user_last")
   @@index([shopId, lastMessageAt(sort: Desc)], name: "idx_chat_conv_shop_last")
   @@map("chat_conversations")
@@ -359,4 +415,35 @@ model ChatMessage {
 
   @@index([conversationId, createdAt(sort: Asc)], name: "idx_chat_msg_conv_time")
   @@map("chat_messages")
+}
+
+// Expo push token of one installed app. A token moves to whoever signs in last on that device.
+model DeviceToken {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique @db.VarChar(255)
+  platform   String   @db.VarChar(20) // ios | android
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz()
+
+  @@index([userId], name: "idx_device_tokens_user")
+  @@map("device_tokens")
+}
+
+// In-app inbox entry; also sent as a push when the user has a registered device.
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(50) // MODERATION_NEW_REQUEST | MODERATION_DECISION | CHAT_MESSAGE | REVIEW_HIDDEN | REVIEW_OWNER_REPLY | SHOP_TEMPORARILY_CLOSED
+  title     String    @db.VarChar(200)
+  body      String
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz()
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([userId, createdAt(sort: Desc)], name: "idx_notifications_user_time")
+  @@index([userId, readAt], name: "idx_notifications_user_read")
+  @@map("notifications")
 }

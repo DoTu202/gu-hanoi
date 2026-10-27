@@ -1,20 +1,24 @@
 import {
+  ArrayMaxSize,
   IsEmail,
   IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   MinLength,
   IsArray,
   IsBoolean,
   IsInt,
   Max,
-  Min
+  Min,
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
+import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
 
 export class RegisterDto {
   @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
+  @MaxLength(255)
   email: string;
 
   @IsString()
@@ -23,6 +27,7 @@ export class RegisterDto {
 
   @IsString()
   @IsNotEmpty({ message: 'Họ và tên không được để trống' })
+  @MaxLength(150)
   fullName: string;
 
   // Public registration must not grant ADMIN access.
@@ -61,9 +66,12 @@ export class UpdateTasteProfileDto {
   @IsString({ each: true })
   preferredStyles?: string[]; // e.g., ["SPECIALTY", "MATCHA_TEA", "WORK_STUDY"]
 
+  // Matched against menu item names with ILIKE, so keep the list short.
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(10, { message: 'Chỉ chọn tối đa 10 món yêu thích' })
   @IsString({ each: true })
+  @MaxLength(50, { each: true })
   favoriteDrinks?: string[]; // e.g., ["Cold Brew", "Matcha Coldwhisk", "Pour Over"]
 
   @IsOptional()
@@ -90,4 +98,34 @@ export class RefreshTokenDto {
   @IsString()
   @IsNotEmpty({ message: 'refreshToken không được để trống' })
   refreshToken: string;
+}
+export class UpdateProfileDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'Họ và tên không được để trống' })
+  @MaxLength(150)
+  fullName?: string;
+
+  @IsOptional()
+  @IsCloudinaryImageUrl()
+  @MaxLength(500)
+  avatarUrl?: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu hiện tại' })
+  currentPassword: string;
+
+  // bcrypt only reads the first 72 bytes of a password.
+  @IsString()
+  @MinLength(6, { message: 'Mật khẩu mới phải có tối thiểu 6 ký tự' })
+  @MaxLength(72, { message: 'Mật khẩu mới tối đa 72 ký tự' })
+  newPassword: string;
+}
+
+export class DeleteAccountDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu để xác nhận xoá tài khoản' })
+  password: string;
 }

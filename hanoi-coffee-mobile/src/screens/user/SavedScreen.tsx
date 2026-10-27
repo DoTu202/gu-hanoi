@@ -1,152 +1,109 @@
-import React, { useEffect } from "react";
+import React from "react";
 import {
   FlatList,
-  Image,
+  RefreshControl,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { Text } from "../../components/ui/Text";
 import { Ionicons } from "@expo/vector-icons";
-import { useAuth } from "../../context/AuthContext";
-import { useResponsive } from "../../hooks/useResponsive";
+import {
+  useBookmarks,
+  useResponsive,
+  useShopNavigation,
+  useToggleBookmark,
+} from "../../hooks";
+import { AppScreenHeader, EmptyStateCard, ShopListRow } from "../../components/ui";
 import { COLORS } from "../../theme/theme";
-import { getShopCoverImage } from "../../theme/shopImages";
 
 export const SavedScreen: React.FC = () => {
-  const navigation = useNavigation<any>();
-  const { bookmarkedEntries, toggleBookmark, fetchBookmarks } = useAuth();
-  const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
-
-  useEffect(() => {
-    fetchBookmarks();
-  }, [fetchBookmarks]);
+  const { openShop } = useShopNavigation();
+  const bookmarks = useBookmarks();
+  const toggleBookmark = useToggleBookmark();
+  const { contentMaxWidth, horizontalPadding } = useResponsive();
+  const bookmarkedEntries = bookmarks.data ?? [];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <View style={styles.safeArea}>
+      <AppScreenHeader
+        kicker="Bộ sưu tập"
+        kickerIcon="bookmark"
+        title="Quán đã lưu"
+        rightSlot={
+          <View style={styles.countBadge}>
+            <Ionicons name="heart" size={13} color={COLORS.danger} />
+            <Text style={styles.countText} numberOfLines={1}>
+              {bookmarkedEntries.length} quán
+            </Text>
+          </View>
+        }
+      />
+
       <View
         style={[
           styles.container,
           { paddingHorizontal: horizontalPadding, maxWidth: contentMaxWidth },
         ]}
       >
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.title, { fontSize: rf(20) }]}>
-              Quán Yêu Thích Đã Lưu
-            </Text>
-            <Text style={styles.subtitle}>
-              Danh sách các quán bạn đã thả tim trên Bản đồ & Trang chủ
-            </Text>
-          </View>
-          <View style={styles.countBadge}>
-            <Ionicons name="heart" size={13} color={COLORS.danger} />
-            <Text style={styles.countText}>
-              {bookmarkedEntries.length} quán
-            </Text>
-          </View>
-        </View>
-
         <FlatList
           data={bookmarkedEntries}
           keyExtractor={(item) => item.bookmarkId}
           contentContainerStyle={{ gap: 10, paddingVertical: 12 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={bookmarks.isRefetching}
+              onRefresh={() => {
+                bookmarks.refetch();
+              }}
+              tintColor={COLORS.primary}
+            />
+          }
           ListEmptyComponent={
-            <View style={styles.emptyCard}>
-              <Ionicons
-                name="heart-dislike-outline"
-                size={38}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.emptyTitle}>Bạn chưa lưu quán nào</Text>
-              <Text style={styles.emptySub}>
-                Hãy bấm biểu tượng trái tim trên Trang Chủ hoặc Bản Đồ để lưu
-                lại những quán hợp gu nhé!
-              </Text>
-            </View>
+            <EmptyStateCard
+              iconName="heart-dislike-outline"
+              iconColor={COLORS.textMuted}
+              iconBgColor={COLORS.subtle}
+              title="Bạn chưa lưu quán nào"
+              description="Hãy bấm biểu tượng trái tim trên Trang Chủ hoặc Bản Đồ để lưu lại những quán hợp gu nhé!"
+            />
           }
           renderItem={({ item }) => (
-            <View style={styles.savedCard}>
-              <Image
-                source={{
-                  uri: getShopCoverImage(
-                    item.shop.slug,
-                    item.shop.coverImageUrl,
-                  ),
-                }}
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 12,
-                  backgroundColor: COLORS.subtle,
-                }}
-                resizeMode="cover"
-              />
-              <View style={{ flex: 1 }}>
-                <View style={styles.shopTitleRow}>
-                  <Text
-                    style={[styles.shopName, { fontSize: rf(15) }]}
-                    numberOfLines={1}
+            <ShopListRow
+              shop={{
+                slug: item.shop.slug,
+                name: item.shop.name,
+                coverImageUrl: item.shop.coverImageUrl,
+                addressLine: item.shop.addressLine,
+                district: item.shop.district,
+                score: item.shop.overallExperienceScore,
+                summary: item.shop.shortSummary,
+              }}
+              rightSlot={
+                <>
+                  <TouchableOpacity
+                    style={styles.viewBtn}
+                    onPress={() => openShop(item.shop.slug, item.shop.id)}
                   >
-                    {item.shop.name}
-                  </Text>
-                  <View style={styles.scoreInline}>
-                    <Text style={styles.scoreInlineText}>
-                      {item.shop.overallExperienceScore}
-                    </Text>
-                    <Ionicons name="star" size={11} color="#B45309" />
-                  </View>
-                </View>
-
-                <View style={styles.addrRow}>
-                  <Ionicons
-                    name="location-outline"
-                    size={13}
-                    color={COLORS.textMuted}
-                  />
-                  <Text style={styles.shopAddr} numberOfLines={1}>
-                    {item.shop.addressLine}, Quận {item.shop.district}
-                  </Text>
-                </View>
-
-                <Text style={styles.shopSummary} numberOfLines={2}>
-                  {item.shop.shortSummary}
-                </Text>
-              </View>
-
-              <View style={styles.actionCol}>
-                <TouchableOpacity
-                  style={styles.viewBtn}
-                  onPress={() =>
-                    navigation.navigate("ShopDetail", {
-                      slug: item.shop.slug,
-                      shopId: item.shop.id,
-                    })
-                  }
-                >
-                  <Ionicons name="eye-outline" size={14} color={COLORS.white} />
-                  <Text style={styles.viewBtnText}>Xem</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.removeBtn}
-                  onPress={() => toggleBookmark(item.shop.id)}
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={14}
-                    color={COLORS.danger}
-                  />
-                  <Text style={styles.removeBtnText}>Bỏ lưu</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+                    <Ionicons name="eye-outline" size={14} color={COLORS.white} />
+                    <Text style={styles.viewBtnText}>Xem</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.removeBtn}
+                    onPress={() =>
+                      toggleBookmark.mutate({ shopId: item.shop.id, currentlySaved: true })
+                    }
+                  >
+                    <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
+                    <Text style={styles.removeBtnText}>Bỏ lưu</Text>
+                  </TouchableOpacity>
+                </>
+              }
+            />
           )}
         />
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -154,45 +111,20 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.background,
-    alignItems: "center",
   },
-  container: { flex: 1, width: "100%", paddingTop: 10 },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  title: { fontWeight: "800", color: COLORS.textMain },
-  subtitle: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  container: { flex: 1, width: "100%", alignSelf: "center", paddingTop: 8 },
   countBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: COLORS.subtle,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  countText: { fontWeight: "800", color: COLORS.primary, fontSize: 12 },
-  savedCard: {
-    backgroundColor: COLORS.card,
-    padding: 14,
-    borderRadius: 18,
+backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
-  shopTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  shopName: { fontWeight: "800", color: COLORS.textMain, flexShrink: 1 },
-  scoreInline: { flexDirection: "row", alignItems: "center", gap: 2 },
-  scoreInlineText: { fontSize: 12, fontWeight: "800", color: "#B45309" },
-  addrRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 2 },
-  shopAddr: { fontSize: 12, color: COLORS.textMuted, flex: 1 },
-  shopSummary: { fontSize: 12, color: COLORS.textMain, marginTop: 4 },
-  actionCol: { gap: 6 },
+  countText: { fontWeight: "600", color: COLORS.textMain, fontSize: 12 },
   viewBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -215,21 +147,4 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   removeBtnText: { color: COLORS.danger, fontWeight: "700", fontSize: 11 },
-  emptyCard: {
-    backgroundColor: COLORS.card,
-    padding: 28,
-    borderRadius: 20,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: 8,
-    marginTop: 20,
-  },
-  emptyTitle: { fontSize: 15, fontWeight: "800", color: COLORS.textMain },
-  emptySub: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    textAlign: "center",
-    lineHeight: 18,
-  },
 });

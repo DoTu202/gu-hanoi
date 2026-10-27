@@ -1,10 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { Prisma } from '@prisma/client';
+import { CacheService } from '../../common/cache/cache.service.js';
+import { Prisma, UserTasteProfile } from '@prisma/client';
 import {
   NearbyShopsQueryDto,
   RecordInteractionDto,
 } from './dto/nearby-shops.dto.js';
+import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
+import {
+  cursorPageArgs,
+  toCursorPage,
+} from '../../common/pagination/cursor-pagination.js';
 
 export interface NearbyShopRow {
   id: string;
@@ -18,6 +28,9 @@ export interface NearbyShopRow {
   openTime: string;
   closeTime: string;
   isOpenNow: boolean;
+  // Set only while an owner-set closure is active.
+  temporarilyClosedUntil: Date | null;
+  temporaryClosureNote: string | null;
   priceMin: number;
   priceMax: number;
   wifiPassword: string | null;
@@ -37,42 +50,119 @@ export interface NearbyShopRow {
   markerColor: string | null;
   distanceMeters: number;
   recommendationRankScore: number;
+  // Only present when results are personalized with a taste profile.
+  personalizationBoost?: number;
+}
+
+// Rank bonus per matching preference. The base rank is roughly 6-9, so a
+// shop matching everything gains about 2.4 points.
+const TASTE_BOOST = {
+  district: 0.6,
+  style: 0.6,
+  favoriteDrink: 0.3,
+  price: 0.3,
+  amenity: 0.3,
+};
+
+const CACHE_TTL = { styles: 3600, detail: 300, nearby: 60 }; // seconds; nearby is short because of "open now"
+
+// ~11 m; nearby requests are run with rounded coordinates so every request
+// sharing a cache key really gets the same result.
+const roundCoord = (value: number) => Math.round(value * 1e4) / 1e4;
+
+// Deterministic cache key from the defined query fields.
+function nearbyCacheKey(query: NearbyShopsQueryDto): string {
+  const entries = Object.entries(query)
+    .filter(
+      ([, value]) => value !== undefined && value !== false && value !== '',
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `nearby:${JSON.stringify(entries)}`;
 }
 
 @Injectable()
 export class ShopsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   async getAllStyleTags() {
-    return this.prisma.styleTag.findMany({
-      include: {
-        _count: {
-          select: { shops: true },
+    return this.cache.getOrSetShops('styles', CACHE_TTL.styles, () =>
+      this.prisma.styleTag.findMany({
+        include: {
+          _count: {
+            select: { shops: true },
+          },
         },
-      },
-      orderBy: { id: 'asc' },
-    });
+        orderBy: { id: 'asc' },
+      }),
+    );
   }
 
   async findRecommendedNearbyShops(
     query: NearbyShopsQueryDto,
+    userId?: string,
+  ): Promise<NearbyShopRow[]> {
+    return (await this.findNearbyFeed(query, userId)).items;
+  }
+
+  // `userId` is only passed for personalized requests; users without a taste
+  // profile get the regular ranking, and `personalized` says which one it was.
+  // Personalized results are never cached.
+  async findNearbyFeed(
+    query: NearbyShopsQueryDto,
+    userId?: string,
+  ): Promise<{ items: NearbyShopRow[]; personalized: boolean }> {
+    const tasteProfile = userId
+      ? await this.prisma.userTasteProfile.findUnique({ where: { userId } })
+      : null;
+    if (tasteProfile) {
+      const items = await this.queryNearbyShops(
+        query,
+        this.buildTasteBoost(tasteProfile),
+      );
+      return { items, personalized: true };
+    }
+
+    const rounded = Object.assign(new NearbyShopsQueryDto(), query, {
+      lat: roundCoord(query.lat),
+      lng: roundCoord(query.lng),
+    });
+    const items = await this.cache.getOrSetShops(
+      nearbyCacheKey(rounded),
+      CACHE_TTL.nearby,
+      () => this.queryNearbyShops(rounded, null),
+    );
+    return { items, personalized: false };
+  }
+
+  private async queryNearbyShops(
+    query: NearbyShopsQueryDto,
+    tasteBoost: Prisma.Sql | null,
   ): Promise<NearbyShopRow[]> {
     const radius = query.radiusMeters ?? 3000;
     const userPointGeography = Prisma.sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
 
-    // Evaluate opening hours in Hanoi time, including overnight hours and closed days.
+    const isTemporarilyClosedSqlExpr = Prisma.sql`(cs.temporarily_closed_until IS NOT NULL AND cs.temporarily_closed_until > NOW())`;
+
+    // Evaluate opening hours in Hanoi time, including overnight hours, closed
+    // days and an owner-set temporary closure.
     const isOpenNowSqlExpr = Prisma.sql`(
-      cs.is_open_24_7 = TRUE
-      OR (
-        NOT (UPPER(TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DY')) = ANY(cs.closed_days))
-        AND (
-          CASE
-            WHEN cs.close_time >= cs.open_time THEN
-              TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') BETWEEN cs.open_time AND cs.close_time
-            ELSE
-              (TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') >= cs.open_time
-               OR TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') <= cs.close_time)
-          END
+      NOT ${isTemporarilyClosedSqlExpr}
+      AND (
+        cs.is_open_24_7 = TRUE
+        OR (
+          NOT (UPPER(TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DY')) = ANY(cs.closed_days))
+          AND (
+            CASE
+              WHEN cs.close_time >= cs.open_time THEN
+                TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') BETWEEN cs.open_time AND cs.close_time
+              ELSE
+                (TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') >= cs.open_time
+                 OR TO_CHAR(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') <= cs.close_time)
+            END
+          )
         )
       )
     )`;
@@ -136,6 +226,8 @@ export class ShopsService {
         cs.open_time AS "openTime",
         cs.close_time AS "closeTime",
         ${isOpenNowSqlExpr} AS "isOpenNow",
+        CASE WHEN ${isTemporarilyClosedSqlExpr} THEN cs.temporarily_closed_until END AS "temporarilyClosedUntil",
+        CASE WHEN ${isTemporarilyClosedSqlExpr} THEN cs.temporary_closure_note END AS "temporaryClosureNote",
         cs.price_min AS "priceMin",
         cs.price_max AS "priceMax",
         cs.wifi_password AS "wifiPassword",
@@ -156,8 +248,10 @@ export class ShopsService {
         ROUND(ST_Distance(cs.location, ${userPointGeography})::numeric, 0)::int AS "distanceMeters",
         ROUND((
           (cs.overall_experience_score * 0.75) +
-          (EXP(-0.0003 * ST_Distance(cs.location, ${userPointGeography})) * 10 * 0.25)
+          (EXP(-0.0003 * ST_Distance(cs.location, ${userPointGeography})) * 10 * 0.25) +
+          ${tasteBoost ?? Prisma.sql`0`}
         )::numeric, 2)::float8 AS "recommendationRankScore"
+        ${tasteBoost ? Prisma.sql`, ROUND((${tasteBoost})::numeric, 2)::float8 AS "personalizationBoost"` : Prisma.empty}
       FROM coffee_shops cs
       LEFT JOIN LATERAL (
         SELECT st.code, st.marker_color
@@ -175,7 +269,81 @@ export class ShopsService {
     return shops;
   }
 
+  // SQL expression (over `cs`) adding a bonus for each preference the shop matches.
+  private buildTasteBoost(profile: UserTasteProfile): Prisma.Sql {
+    // The cast matters: with `ELSE 0`, Postgres would type the parameter as integer.
+    const bonus = (condition: Prisma.Sql, points: number) =>
+      Prisma.sql`CASE WHEN ${condition} THEN ${points}::float8 ELSE 0 END`;
+
+    const terms: Prisma.Sql[] = [
+      bonus(
+        Prisma.sql`cs.price_min <= ${profile.maxPricePreference}`,
+        TASTE_BOOST.price,
+      ),
+    ];
+    if (profile.preferredDistricts.length > 0) {
+      terms.push(
+        bonus(
+          Prisma.sql`cs.district = ANY(${profile.preferredDistricts}::text[])`,
+          TASTE_BOOST.district,
+        ),
+      );
+    }
+    if (profile.preferredStyles.length > 0) {
+      terms.push(
+        bonus(
+          Prisma.sql`EXISTS (
+            SELECT 1 FROM coffee_shop_tags cst
+            INNER JOIN style_tags st ON st.id = cst.tag_id
+            WHERE cst.shop_id = cs.id AND st.code = ANY(${profile.preferredStyles}::text[])
+          )`,
+          TASTE_BOOST.style,
+        ),
+      );
+    }
+    // Blank names would become '%%' and match every menu; `%`/`_` typed by the
+    // user are matched literally.
+    const drinkPatterns = profile.favoriteDrinks
+      .map((d) => d.trim())
+      .filter(Boolean)
+      .map((d) => `%${d.replace(/[\\%_]/g, '\\$&')}%`);
+    if (drinkPatterns.length > 0) {
+      terms.push(
+        bonus(
+          Prisma.sql`EXISTS (
+            SELECT 1 FROM shop_menu_items smi
+            WHERE smi.shop_id = cs.id AND smi.name ILIKE ANY(${drinkPatterns}::text[])
+          )`,
+          TASTE_BOOST.favoriteDrink,
+        ),
+      );
+    }
+    if (profile.needsCarParking) {
+      terms.push(bonus(Prisma.sql`cs.has_car_parking`, TASTE_BOOST.amenity));
+    }
+    if (profile.needsPetFriendly) {
+      terms.push(bonus(Prisma.sql`cs.is_pet_friendly`, TASTE_BOOST.amenity));
+    }
+    if (profile.needsWorkTable) {
+      terms.push(
+        bonus(
+          Prisma.sql`cs.seating_comfort IN ('HIGH_TABLE_WORK', 'ERGONOMIC_SOFA_AND_DESK') AND cs.power_outlets = 'MANY'`,
+          TASTE_BOOST.amenity,
+        ),
+      );
+    }
+
+    return Prisma.sql`(${Prisma.join(terms, ' + ')})`;
+  }
+
   async getShopDetailBySlug(slug: string) {
+    // Unknown slugs throw inside the loader, so they are never cached.
+    return this.cache.getOrSetShops(`detail:${slug}`, CACHE_TTL.detail, () =>
+      this.loadShopDetail(slug),
+    );
+  }
+
+  private async loadShopDetail(slug: string) {
     const shop = await this.prisma.coffeeShop.findUnique({
       where: { slug },
       include: {
@@ -219,50 +387,63 @@ export class ShopsService {
       throw new NotFoundException('Không tìm thấy quán cà phê cần lưu.');
     }
 
-    const existingBookmark = await this.prisma.userShopInteraction.findFirst({
-      where: {
-        userId,
-        shopId,
-        interactionType: 'BOOKMARK',
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize toggles for the same user+shop so a double tap cannot create duplicate bookmarks.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bookmark:${userId}:${shopId}`}))`;
 
-    if (existingBookmark) {
-      await this.prisma.userShopInteraction.deleteMany({
+      const existingBookmark = await tx.userShopInteraction.findFirst({
         where: {
           userId,
           shopId,
           interactionType: 'BOOKMARK',
         },
       });
+
+      if (existingBookmark) {
+        await tx.userShopInteraction.deleteMany({
+          where: {
+            userId,
+            shopId,
+            interactionType: 'BOOKMARK',
+          },
+        });
+        return {
+          bookmarked: false,
+          shopId,
+          shopName: shop.name,
+          message: `Đã bỏ lưu "${shop.name}" khỏi danh sách yêu thích.`,
+        };
+      }
+
+      const created = await tx.userShopInteraction.create({
+        data: {
+          userId,
+          shopId,
+          interactionType: 'BOOKMARK',
+        },
+      });
+
       return {
-        bookmarked: false,
+        bookmarked: true,
+        interactionId: created.id.toString(), // BigInt is not JSON-serializable.
         shopId,
         shopName: shop.name,
-        message: `Đã bỏ lưu "${shop.name}" khỏi danh sách yêu thích.`,
+        message: `Đã lưu "${shop.name}" vào danh sách yêu thích!`,
       };
-    }
-
-    const created = await this.prisma.userShopInteraction.create({
-      data: {
-        userId,
-        shopId,
-        interactionType: 'BOOKMARK',
-      },
     });
-
-    return {
-      bookmarked: true,
-      interactionId: created.id.toString(), // BigInt is not JSON-serializable.
-      shopId,
-      shopName: shop.name,
-      message: `Đã lưu "${shop.name}" vào danh sách yêu thích!`,
-    };
   }
 
   // List a user's bookmarked shops.
-  async getMyBookmarkedShops(userId: string) {
+  // Without `limit` the full list is returned, as before; with it, one page plus `nextCursor`.
+  async getMyBookmarkedShops(
+    userId: string,
+    page: CursorPaginationQueryDto = {},
+  ) {
+    const paging = page.limit
+      ? cursorPageArgs(page.limit, this.parseBookmarkCursor(page.cursor))
+      : {};
     const bookmarks = await this.prisma.userShopInteraction.findMany({
+      ...paging,
       where: {
         userId,
         interactionType: 'BOOKMARK',
@@ -290,17 +471,30 @@ export class ShopsService {
           },
         },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: page.limit
+        ? [{ createdAt: 'desc' }, { id: 'desc' }]
+        : { createdAt: 'desc' },
     });
 
-    return {
-      count: bookmarks.length,
-      items: bookmarks.map((b) => ({
-        bookmarkId: b.id.toString(), // BigInt is not JSON-serializable.
-        savedAt: b.createdAt,
-        shop: b.shop,
-      })),
-    };
+    const items = bookmarks.map((b) => ({
+      bookmarkId: b.id.toString(), // BigInt is not JSON-serializable.
+      savedAt: b.createdAt,
+      shop: b.shop,
+    }));
+
+    if (!page.limit) {
+      return { count: items.length, items };
+    }
+    const result = toCursorPage(items, page.limit, (item) => item.bookmarkId);
+    return { count: result.items.length, ...result };
+  }
+
+  private parseBookmarkCursor(cursor?: string): bigint | undefined {
+    if (cursor === undefined) return undefined;
+    if (!/^\d+$/.test(cursor)) {
+      throw new BadRequestException('Cursor phân trang không hợp lệ.');
+    }
+    return BigInt(cursor);
   }
 
   // Record shop engagement events.

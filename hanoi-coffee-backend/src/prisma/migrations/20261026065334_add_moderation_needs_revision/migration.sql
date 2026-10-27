@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "ModerationStatus" ADD VALUE 'NEEDS_REVISION' BEFORE 'APPROVED';

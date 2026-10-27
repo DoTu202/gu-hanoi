@@ -1,13 +1,19 @@
 import {
+  ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
-  OnModuleInit,
 } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ShopsService, NearbyShopRow } from '../shops/shops.service.js';
 import { AskAiAssistantDto, SendDirectMessageDto } from './dto/chat.dto.js';
 import { NearbyShopsQueryDto } from '../shops/dto/nearby-shops.dto.js';
+import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
+import {
+  cursorPageArgs,
+  toCursorPage,
+} from '../../common/pagination/cursor-pagination.js';
 
 const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
   {
@@ -145,73 +151,23 @@ const DRINK_KEYWORD_CANDIDATES = [
   'bagel',
 ];
 
+// Conversations seeded for a user who has none yet.
+const STARTER_SHOP_SLUGS = [
+  'nomi-coffee-bar-vu-duc-than',
+  'dong-dong-ngo-van-so',
+  'gain-hanoi-phu-doan',
+];
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
-export class ChatService implements OnModuleInit {
-  private readonly logger = new Logger(ChatService.name);
-
+export class ChatService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly shopsService: ShopsService,
+    private readonly notifications: NotificationsService,
   ) {}
-
-  async onModuleInit() {
-    await this.ensureChatTables();
-  }
-
-  private async ensureChatTables() {
-    try {
-      await this.prisma.$executeRawUnsafe(`
-        CREATE TABLE IF NOT EXISTS "chat_conversations" (
-          "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-          "user_id" UUID NOT NULL,
-          "shop_id" UUID NOT NULL,
-          "last_message_text" TEXT,
-          "last_message_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          "unread_by_user" INTEGER NOT NULL DEFAULT 0,
-          "unread_by_owner" INTEGER NOT NULL DEFAULT 0,
-          "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          CONSTRAINT "chat_conversations_pkey" PRIMARY KEY ("id"),
-          CONSTRAINT "chat_conversations_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-          CONSTRAINT "chat_conversations_shop_id_fkey" FOREIGN KEY ("shop_id") REFERENCES "coffee_shops"("id") ON DELETE CASCADE ON UPDATE CASCADE
-        );
-      `);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE UNIQUE INDEX IF NOT EXISTS "uq_chat_user_shop" ON "chat_conversations"("user_id", "shop_id");
-      `);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE INDEX IF NOT EXISTS "idx_chat_conv_user_last" ON "chat_conversations"("user_id", "last_message_at" DESC);
-      `);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE INDEX IF NOT EXISTS "idx_chat_conv_shop_last" ON "chat_conversations"("shop_id", "last_message_at" DESC);
-      `);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE TABLE IF NOT EXISTS "chat_messages" (
-          "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-          "conversation_id" UUID NOT NULL,
-          "sender_id" UUID,
-          "sender_role" VARCHAR(30) NOT NULL DEFAULT 'USER',
-          "author_label" VARCHAR(150) NOT NULL,
-          "content" TEXT NOT NULL,
-          "is_read" BOOLEAN NOT NULL DEFAULT false,
-          "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          CONSTRAINT "chat_messages_pkey" PRIMARY KEY ("id"),
-          CONSTRAINT "chat_messages_conversation_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "chat_conversations"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-          CONSTRAINT "chat_messages_sender_id_fkey" FOREIGN KEY ("sender_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE
-        );
-      `);
-      await this.prisma.$executeRawUnsafe(`
-        CREATE INDEX IF NOT EXISTS "idx_chat_msg_conv_time" ON "chat_messages"("conversation_id", "created_at" ASC);
-      `);
-    } catch (err) {
-      this.logger.warn(
-        `Không thể tự động kiểm tra bảng chat_conversations/chat_messages: ${String(err)}`,
-      );
-    }
-  }
 
   async askAiAssistant(dto: AskAiAssistantDto) {
     const rawPrompt = dto.prompt.trim();
@@ -510,8 +466,61 @@ export class ChatService implements OnModuleInit {
     );
   }
 
-  async getUserConversations(userId: string) {
-    let conversations = await this.prisma.chatConversation.findMany({
+  // Without `limit` the full list is returned, as before; with it, one page plus `nextCursor`.
+  async getUserConversations(
+    userId: string,
+    page: CursorPaginationQueryDto = {},
+  ) {
+    let conversations = await this.findUserConversations(userId, page);
+
+    // Preload conversations with popular shops for new users (first page only).
+    if (conversations.length === 0 && !page.cursor) {
+      for (const slug of STARTER_SHOP_SLUGS) {
+        try {
+          await this.getOrCreateConversation(userId, slug);
+        } catch {
+          // Skip missing starter shops.
+        }
+      }
+      conversations = await this.findUserConversations(userId, page);
+    }
+
+    const items = conversations.map((c) => ({
+      conversationId: c.id,
+      lastMessageText: c.lastMessageText,
+      lastMessageAt: c.lastMessageAt,
+      unreadByUser: c.unreadByUser,
+      shop: {
+        id: c.shop.id,
+        name: c.shop.name,
+        slug: c.shop.slug,
+        addressLine: c.shop.addressLine,
+        district: c.shop.district,
+        openingHours: c.shop.openingHours,
+        coverImageUrl: c.shop.coverImageUrl,
+        hasCarParking: c.shop.hasCarParking,
+        wifiPassword: c.shop.wifiPassword,
+        primaryStyleCode: c.shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
+      },
+    }));
+
+    if (!page.limit) {
+      return { count: items.length, items };
+    }
+    const result = toCursorPage(
+      items,
+      page.limit,
+      (item) => item.conversationId,
+    );
+    return { count: result.items.length, ...result };
+  }
+
+  private findUserConversations(
+    userId: string,
+    page: CursorPaginationQueryDto,
+  ) {
+    return this.prisma.chatConversation.findMany({
+      ...(page.limit ? cursorPageArgs(page.limit, page.cursor) : {}),
       where: { userId },
       include: {
         shop: {
@@ -533,74 +542,17 @@ export class ChatService implements OnModuleInit {
           },
         },
       },
-      orderBy: { lastMessageAt: 'desc' },
+      orderBy: page.limit
+        ? [{ lastMessageAt: 'desc' }, { id: 'desc' }]
+        : { lastMessageAt: 'desc' },
     });
-
-    // Preload conversations with popular shops for new users.
-    if (conversations.length === 0) {
-      const starterSlugs = [
-        'nomi-coffee-bar-vu-duc-than',
-        'dong-dong-ngo-van-so',
-        'gain-hanoi-phu-doan',
-      ];
-      for (const slug of starterSlugs) {
-        try {
-          await this.getOrCreateConversation(userId, slug);
-        } catch {
-          // Skip missing starter shops.
-        }
-      }
-
-      conversations = await this.prisma.chatConversation.findMany({
-        where: { userId },
-        include: {
-          shop: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              addressLine: true,
-              district: true,
-              openingHours: true,
-              coverImageUrl: true,
-              hasCarParking: true,
-              wifiPassword: true,
-              tags: {
-                include: { tag: true },
-                orderBy: { isPrimaryStyle: 'desc' },
-                take: 1,
-              },
-            },
-          },
-        },
-        orderBy: { lastMessageAt: 'desc' },
-      });
-    }
-
-    return {
-      count: conversations.length,
-      items: conversations.map((c) => ({
-        conversationId: c.id,
-        lastMessageText: c.lastMessageText,
-        lastMessageAt: c.lastMessageAt,
-        unreadByUser: c.unreadByUser,
-        shop: {
-          id: c.shop.id,
-          name: c.shop.name,
-          slug: c.shop.slug,
-          addressLine: c.shop.addressLine,
-          district: c.shop.district,
-          openingHours: c.shop.openingHours,
-          coverImageUrl: c.shop.coverImageUrl,
-          hasCarParking: c.shop.hasCarParking,
-          wifiPassword: c.shop.wifiPassword,
-          primaryStyleCode: c.shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
-        },
-      })),
-    };
   }
 
-  async getOrCreateConversation(userId: string, shopIdOrSlug: string) {
+  async getOrCreateConversation(
+    userId: string,
+    shopIdOrSlug: string,
+    messageLimit?: number,
+  ) {
     const shop = await this.resolveShopByIdOrSlug(shopIdOrSlug);
 
     let conversation = await this.prisma.chatConversation.findUnique({
@@ -611,9 +563,7 @@ export class ChatService implements OnModuleInit {
         },
       },
       include: {
-        messages: {
-          orderBy: { createdAt: 'asc' },
-        },
+        messages: this.messageWindow(messageLimit),
       },
     });
 
@@ -627,17 +577,15 @@ export class ChatService implements OnModuleInit {
           lastMessageAt: new Date(),
           messages: {
             create: {
-              senderRole: 'SHOP_OWNER',
-              authorLabel: `${shop.name} (Chủ quán)`,
+              senderRole: 'AUTO_ASSISTANT',
+              authorLabel: this.autoAssistantLabel(shop.name),
               content: greeting,
               isRead: true,
             },
           },
         },
         include: {
-          messages: {
-            orderBy: { createdAt: 'asc' },
-          },
+          messages: this.messageWindow(messageLimit),
         },
       });
     } else if (conversation.unreadByUser > 0) {
@@ -661,8 +609,59 @@ export class ChatService implements OnModuleInit {
         hasCarParking: shop.hasCarParking,
         primaryStyleCode: shop.tags?.[0]?.tag?.code ?? 'SPECIALTY',
       },
-      messages: conversation.messages,
+      messages: this.chronological(conversation.messages, messageLimit),
     };
+  }
+
+  // Newest `messageLimit` messages when a limit is given; otherwise the full history.
+  private messageWindow(messageLimit?: number) {
+    return messageLimit
+      ? { orderBy: { createdAt: 'desc' as const }, take: messageLimit }
+      : { orderBy: { createdAt: 'asc' as const } };
+  }
+
+  private chronological<T>(messages: T[], messageLimit?: number): T[] {
+    return messageLimit ? [...messages].reverse() : messages;
+  }
+
+  private autoAssistantLabel(shopName: string): string {
+    return `${shopName} (Trợ lý tự động)`;
+  }
+
+  // Same side effect as getOrCreateConversation (greeting on first contact) without loading the message history.
+  private async ensureConversationId(
+    userId: string,
+    shop: Parameters<ChatService['buildInitialShopGreeting']>[0] & {
+      id: string;
+    },
+  ): Promise<string> {
+    const existing = await this.prisma.chatConversation.findUnique({
+      where: { uq_chat_user_shop: { userId, shopId: shop.id } },
+      select: { id: true },
+    });
+    if (existing) {
+      return existing.id;
+    }
+
+    const greeting = this.buildInitialShopGreeting(shop);
+    const created = await this.prisma.chatConversation.create({
+      data: {
+        userId,
+        shopId: shop.id,
+        lastMessageText: greeting,
+        lastMessageAt: new Date(),
+        messages: {
+          create: {
+            senderRole: 'AUTO_ASSISTANT',
+            authorLabel: this.autoAssistantLabel(shop.name),
+            content: greeting,
+            isRead: true,
+          },
+        },
+      },
+      select: { id: true },
+    });
+    return created.id;
   }
 
   async sendDirectMessage(
@@ -671,47 +670,67 @@ export class ChatService implements OnModuleInit {
     dto: SendDirectMessageDto,
   ) {
     const shop = await this.resolveShopByIdOrSlug(shopIdOrSlug);
-    const convData = await this.getOrCreateConversation(userId, shop.id);
+    const conversationId = await this.ensureConversationId(userId, shop);
 
     const userContent = dto.content.trim();
-    const userMessage = await this.prisma.chatMessage.create({
-      data: {
-        conversationId: convData.conversationId,
-        senderId: userId,
-        senderRole: 'USER',
-        authorLabel: 'Bạn',
-        content: userContent,
-        isRead: true,
-      },
+    // A shop with a real owner waits for the owner's reply; only unclaimed shops get the rule-based auto reply.
+    const autoReplyText = shop.ownerId
+      ? null
+      : this.buildSmartOwnerReply(userContent, shop);
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const userMessage = await tx.chatMessage.create({
+        data: {
+          conversationId,
+          senderId: userId,
+          senderRole: 'USER',
+          authorLabel: 'Bạn',
+          content: userContent,
+          isRead: true,
+        },
+      });
+
+      const ownerReply = autoReplyText
+        ? await tx.chatMessage.create({
+            data: {
+              conversationId,
+              senderRole: 'AUTO_ASSISTANT',
+              authorLabel: this.autoAssistantLabel(shop.name),
+              content: autoReplyText,
+              isRead: true,
+            },
+          })
+        : null;
+
+      await tx.chatConversation.update({
+        where: { id: conversationId },
+        data: {
+          lastMessageText: autoReplyText ?? userContent,
+          lastMessageAt: new Date(),
+          unreadByUser: 0,
+          ...(shop.ownerId && { unreadByOwner: { increment: 1 } }),
+        },
+      });
+
+      return {
+        conversationId,
+        userMessage,
+        ownerReply,
+      };
     });
 
-    const ownerReplyText = this.buildSmartOwnerReply(userContent, shop);
-    const ownerReply = await this.prisma.chatMessage.create({
-      data: {
-        conversationId: convData.conversationId,
-        senderRole: 'SHOP_OWNER',
-        authorLabel: `${shop.name} (Chủ quán)`,
-        content: ownerReplyText,
-        isRead: true,
-      },
-    });
-
-    await this.prisma.chatConversation.update({
-      where: { id: convData.conversationId },
-      data: {
-        lastMessageText: ownerReplyText,
-        lastMessageAt: new Date(),
-      },
-    });
-
-    return {
-      conversationId: convData.conversationId,
-      userMessage,
-      ownerReply,
-    };
+    if (shop.ownerId) {
+      await this.notifications.notify([shop.ownerId], {
+        type: 'CHAT_MESSAGE',
+        title: `Tin nhắn mới tại ${shop.name}`,
+        body: userContent,
+        data: { conversationId, shopId: shop.id },
+      });
+    }
+    return result;
   }
 
-  async getOwnerInboxConversations(ownerId: string) {
+  async getOwnerInboxConversations(ownerId: string, messageLimit?: number) {
     const ownedShops = await this.prisma.coffeeShop.findMany({
       where: { ownerId },
       select: { id: true, name: true, slug: true, district: true },
@@ -727,9 +746,7 @@ export class ChatService implements OnModuleInit {
       include: {
         user: { select: { id: true, fullName: true, email: true } },
         shop: { select: { id: true, name: true, slug: true, district: true } },
-        messages: {
-          orderBy: { createdAt: 'asc' },
-        },
+        messages: this.messageWindow(messageLimit),
       },
       orderBy: { lastMessageAt: 'desc' },
     });
@@ -746,44 +763,91 @@ export class ChatService implements OnModuleInit {
         lastMessageText: c.lastMessageText,
         lastMessageAt: c.lastMessageAt,
         unreadByShop: c.unreadByOwner,
-        messages: c.messages,
+        messages: this.chronological(c.messages, messageLimit),
       })),
     };
   }
 
-  async replyAsShopOwner(
+  private async findConversationForOwner(
     ownerId: string,
+    ownerRole: UserRole,
     conversationId: string,
-    dto: SendDirectMessageDto,
   ) {
     const conversation = await this.prisma.chatConversation.findUnique({
       where: { id: conversationId },
-      include: { shop: true },
+      include: {
+        shop: { select: { id: true, name: true, slug: true, ownerId: true } },
+      },
     });
 
     if (!conversation) {
       throw new NotFoundException('Không tìm thấy hội thoại.');
     }
 
+    if (ownerRole !== UserRole.ADMIN && conversation.shop.ownerId !== ownerId) {
+      throw new ForbiddenException(
+        'Bạn không phải chủ sở hữu của quán trong hội thoại này.',
+      );
+    }
+    return conversation;
+  }
+
+  async markReadByOwner(
+    ownerId: string,
+    ownerRole: UserRole,
+    conversationId: string,
+  ) {
+    await this.findConversationForOwner(ownerId, ownerRole, conversationId);
+    await this.prisma.chatConversation.update({
+      where: { id: conversationId },
+      data: { unreadByOwner: 0 },
+    });
+    return { conversationId, unreadByShop: 0 };
+  }
+
+  async replyAsShopOwner(
+    ownerId: string,
+    ownerRole: UserRole,
+    conversationId: string,
+    dto: SendDirectMessageDto,
+  ) {
+    const conversation = await this.findConversationForOwner(
+      ownerId,
+      ownerRole,
+      conversationId,
+    );
+
     const content = dto.content.trim();
-    const message = await this.prisma.chatMessage.create({
+    const [message] = await this.prisma.$transaction([
+      this.prisma.chatMessage.create({
+        data: {
+          conversationId: conversation.id,
+          senderId: ownerId,
+          senderRole: 'SHOP_OWNER',
+          authorLabel: `${conversation.shop.name} (Chủ quán)`,
+          content,
+          isRead: true,
+        },
+      }),
+      this.prisma.chatConversation.update({
+        where: { id: conversation.id },
+        data: {
+          lastMessageText: content,
+          lastMessageAt: new Date(),
+          unreadByOwner: 0,
+          unreadByUser: { increment: 1 },
+        },
+      }),
+    ]);
+
+    await this.notifications.notify([conversation.userId], {
+      type: 'CHAT_MESSAGE',
+      title: `${conversation.shop.name} đã trả lời bạn`,
+      body: content,
       data: {
         conversationId: conversation.id,
-        senderId: ownerId,
-        senderRole: 'SHOP_OWNER',
-        authorLabel: `${conversation.shop.name} (Chủ quán)`,
-        content,
-        isRead: true,
-      },
-    });
-
-    await this.prisma.chatConversation.update({
-      where: { id: conversation.id },
-      data: {
-        lastMessageText: content,
-        lastMessageAt: new Date(),
-        unreadByOwner: 0,
-        unreadByUser: { increment: 1 },
+        shopId: conversation.shop.id,
+        shopSlug: conversation.shop.slug,
       },
     });
 

@@ -2,11 +2,13 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { getJwtAccessSecret } from '../../../config/jwt.config.js';
 
 export interface JwtPayload {
   sub: string;
   email: string;
   role: string;
+  iat?: number; // Seconds since epoch, added by jsonwebtoken.
 }
 
 @Injectable()
@@ -15,8 +17,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey:
-        process.env.JWT_ACCESS_SECRET || 'hanoi_coffee_access_secret_2026',
+      secretOrKey: getJwtAccessSecret(),
     });
   }
 
@@ -30,6 +31,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         fullName: true,
         role: true,
         isActive: true,
+        passwordChangedAt: true,
       },
     });
 
@@ -39,6 +41,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       );
     }
 
-    return user;
+    // Tokens issued before the last password change belong to old sessions.
+    const { passwordChangedAt, ...activeUser } = user;
+    if (
+      passwordChangedAt &&
+      (payload.iat ?? 0) * 1000 < passwordChangedAt.getTime()
+    ) {
+      throw new UnauthorizedException(
+        'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.',
+      );
+    }
+
+    return activeUser;
   }
 }
