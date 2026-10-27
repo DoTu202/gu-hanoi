@@ -67,8 +67,9 @@ export function useAiChat(coords: LatLng) {
         const hasServerResponse = Boolean(
           (error as { response?: unknown } | null)?.response
         );
-        const networkMessage =
-          "Hiện chưa kết nối được tới máy chủ gợi ý. Hãy kiểm tra Backend NestJS nhé!";
+        const networkMessage = __DEV__
+          ? "Hiện chưa kết nối được tới máy chủ gợi ý. Hãy kiểm tra Backend NestJS nhé!"
+          : "Hiện chưa kết nối được tới máy chủ gợi ý. Bạn kiểm tra mạng rồi hỏi lại nhé!";
         setMessages((prev) => [
           ...prev,
           {

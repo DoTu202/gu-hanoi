@@ -36,6 +36,13 @@ const MODE_OPTIONS: SegmentOption<AuthMode>[] = [
 
 const DEMO_PASSWORD = "Password@123";
 
+/** Lỗi mạng: bản dev chỉ ra URL backend đang gọi; bản phát hành dùng lời nhắn cho người dùng. */
+function connectionErrorMessage(): string {
+  return __DEV__
+    ? `Không thể kết nối tới Backend (${API_BASE_URL}). Hãy đảm bảo NestJS đang chạy ở cổng 3000!`
+    : "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+}
+
 export const AuthScreen: React.FC = () => {
   const { login, register } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
@@ -92,9 +99,7 @@ export const AuthScreen: React.FC = () => {
         });
       }
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        `Không thể kết nối tới Backend (${API_BASE_URL}). Hãy đảm bảo NestJS đang chạy ở cổng 3000!`;
+      const msg = err?.response?.data?.message || connectionErrorMessage();
       Alert.alert(
         mode === "LOGIN" ? "Đăng nhập chưa thành công" : "Đăng ký chưa thành công",
         Array.isArray(msg) ? msg.join("\n") : String(msg),
@@ -111,9 +116,7 @@ export const AuthScreen: React.FC = () => {
     try {
       await login(demoEmail, DEMO_PASSWORD);
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        `Không thể kết nối tới ${API_BASE_URL}. Hãy kiểm tra server NestJS đang chạy!`;
+      const msg = err?.response?.data?.message || connectionErrorMessage();
       Alert.alert("Lỗi kết nối Backend", String(msg));
     } finally {
       setSubmitting(false);
@@ -252,7 +255,10 @@ export const AuthScreen: React.FC = () => {
               </View>
             </View>
 
-            <DemoAccountsPanel disabled={submitting} onPick={handleQuickDemoLogin} />
+            {/* Tài khoản demo chỉ có trong DB dev (seed không tạo chúng trên production). */}
+            {__DEV__ ? (
+              <DemoAccountsPanel disabled={submitting} onPick={handleQuickDemoLogin} />
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

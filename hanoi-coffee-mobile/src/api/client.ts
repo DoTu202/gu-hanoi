@@ -10,9 +10,6 @@ export const STORAGE_KEYS = {
   USER_DATA: "@hanoi_coffee_user_data",
 };
 
-// Local Mac LAN IP detected on en0 for physical devices when Expo runs in --tunnel mode
-const MAC_LAN_FALLBACK_IP = "10.255.177.132";
-
 const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 function isTunnelDomain(host: string): boolean {
@@ -25,14 +22,33 @@ function isTunnelDomain(host: string): boolean {
   );
 }
 
-// Build ordered candidate API URLs for Expo Go (LAN & Tunnel), iOS Simulator, and Android Emulator.
+/**
+ * Ordered candidate API URLs.
+ * - Release build: only `EXPO_PUBLIC_API_URL` (https), baked in at build time. A missing or
+ *   http URL throws at startup so a misconfigured build fails in QA instead of silently
+ *   calling a developer machine.
+ * - Development (Expo Go, simulators, emulators): `EXPO_PUBLIC_API_URL` if set, then the Metro
+ *   host, `EXPO_PUBLIC_DEV_LAN_IP` (the backend machine's Wi-Fi IP, for physical devices in
+ *   --tunnel mode), the Android emulator alias and localhost.
+ */
 export function getCandidateApiBaseUrls(): string[] {
-  const candidates: string[] = [];
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
 
-  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
-  if (envUrl) {
-    candidates.push(envUrl.replace(/\/+$/, ""));
+  if (!__DEV__) {
+    if (!envUrl || !envUrl.startsWith("https://")) {
+      throw new Error(
+        "EXPO_PUBLIC_API_URL phải là URL https của backend khi build bản phát hành (vd. https://api.example.com/api/v1)."
+      );
+    }
+    return [envUrl];
   }
+
+  const candidates: string[] = [];
+  if (envUrl) {
+    candidates.push(envUrl);
+  }
+  const devLanIp = process.env.EXPO_PUBLIC_DEV_LAN_IP?.trim();
+  const devLanUrl = devLanIp && IPV4_REGEX.test(devLanIp) ? `http://${devLanIp}:3000/api/v1` : null;
 
   const debuggerHost =
     Constants.expoConfig?.hostUri ||
@@ -49,16 +65,16 @@ export function getCandidateApiBaseUrls(): string[] {
       candidates.push(`http://${host}:3000/api/v1`);
     } else if (host && isTunnelDomain(host)) {
       // Expo --tunnel mode:
-      // 1) Try Mac LAN IP directly first (works immediately on same Wi-Fi without restarting Metro)
-      // 2) Fallback to Expo Tunnel URL (proxied by metro.config.js -> 127.0.0.1:3000)
-      candidates.push(`http://${MAC_LAN_FALLBACK_IP}:3000/api/v1`);
+      // 1) The backend machine's LAN IP, if configured (same Wi-Fi, no proxy hop)
+      // 2) The Expo tunnel URL (proxied by metro.config.js -> 127.0.0.1:3000)
+      if (devLanUrl) candidates.push(devLanUrl);
       candidates.push(`https://${host}/api/v1`);
       candidates.push(`http://${host}/api/v1`);
     }
   }
 
-  // Always include Mac LAN IP and simulator loopbacks as safety fallbacks
-  candidates.push(`http://${MAC_LAN_FALLBACK_IP}:3000/api/v1`);
+  // LAN IP and simulator loopbacks as fallbacks
+  if (devLanUrl) candidates.push(devLanUrl);
 
   if (Platform.OS === "android") {
     candidates.push("http://10.0.2.2:3000/api/v1");
@@ -98,6 +114,23 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+/** Đã có ít nhất một response từ `API_BASE_URL` hiện tại (tức là URL này trỏ tới đúng backend). */
+let baseUrlConfirmed = false;
+
+const IDEMPOTENT_METHODS = new Set(["get", "head", "options", "put", "delete"]);
+
+/**
+ * Có được gửi lại request sang URL ứng viên khác không.
+ * - Chưa xác nhận URL nào: request gần như chắc chắn chưa tới server → được thử tiếp.
+ * - Đã xác nhận URL: POST/PATCH bị timeout có thể đã được server xử lý, gửi lại sẽ tạo bản trùng
+ *   (đánh giá, tin nhắn…). Chỉ thử tiếp khi kết nối không thành lập được (Network Error) hoặc 502.
+ */
+function canFailOver(error: AxiosError, method: string | undefined): boolean {
+  if (!baseUrlConfirmed) return true;
+  if (IDEMPOTENT_METHODS.has((method ?? "get").toLowerCase())) return true;
+  return error.response?.status === 502 || error.code === AxiosError.ERR_NETWORK;
+}
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 /**
@@ -119,7 +152,12 @@ function refreshAccessToken(): Promise<string | null> {
           [STORAGE_KEYS.REFRESH_TOKEN, nextRefresh],
         ]);
         return accessToken as string;
-      } catch {
+      } catch (error) {
+        // Mất mạng / timeout: chưa biết refresh token còn hợp lệ không, nên giữ phiên để thử lại sau.
+        // Chỉ đăng xuất khi server thực sự từ chối (có response) hoặc máy không còn refresh token.
+        if (axios.isAxiosError(error) && !error.response) {
+          return null;
+        }
         await AsyncStorage.multiRemove([
           STORAGE_KEYS.ACCESS_TOKEN,
           STORAGE_KEYS.REFRESH_TOKEN,
@@ -137,8 +175,15 @@ function refreshAccessToken(): Promise<string | null> {
 
 // Automatically fail over across candidate API URLs on network errors, and refresh expired JWTs on 401.
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    baseUrlConfirmed = true;
+    return response;
+  },
   async (error: AxiosError) => {
+    // Backend trả lỗi HTTP (trừ 502 của proxy) nghĩa là URL đang dùng là đúng.
+    if (error.response && error.response.status !== 502) {
+      baseUrlConfirmed = true;
+    }
     // Request bị huỷ chủ động (AbortSignal từ TanStack Query): không failover, không retry.
     if (axios.isCancel(error)) {
       return Promise.reject(error);
@@ -153,10 +198,15 @@ apiClient.interceptors.response.use(
     if (
       originalRequest &&
       (!error.response || error.response.status === 502) &&
-      originalRequest.url
+      originalRequest.url &&
+      canFailOver(error, originalRequest.method)
     ) {
       const candidates = getCandidateApiBaseUrls();
-      const nextIndex = (originalRequest._candidateIndex ?? 0) + 1;
+      // Request mới bắt đầu từ vị trí của URL nó đã dùng, để không quay lại các URL đã hỏng trước đó.
+      const currentIndex =
+        originalRequest._candidateIndex ??
+        Math.max(0, candidates.indexOf(originalRequest.baseURL ?? ""));
+      const nextIndex = currentIndex + 1;
 
       if (nextIndex < candidates.length) {
         const nextBaseUrl = candidates[nextIndex];
@@ -164,6 +214,7 @@ apiClient.interceptors.response.use(
         originalRequest.baseURL = nextBaseUrl;
         API_BASE_URL = nextBaseUrl;
         apiClient.defaults.baseURL = nextBaseUrl;
+        baseUrlConfirmed = false;
         return apiClient(originalRequest);
       }
     }
