@@ -8,9 +8,14 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+
+// Trim before validating so a whitespace-only text fails @IsNotEmpty.
+const Trim = () =>
+  Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
 export class AskAiAssistantDto {
+  @Trim()
   @IsString()
   @IsNotEmpty({ message: 'Nội dung câu hỏi không được để trống.' })
   @MaxLength(600)
@@ -40,6 +45,7 @@ export class AskAiAssistantDto {
 }
 
 export class SendDirectMessageDto {
+  @Trim()
   @IsString()
   @IsNotEmpty({ message: 'Nội dung tin nhắn không được để trống.' })
   @MaxLength(1000)
