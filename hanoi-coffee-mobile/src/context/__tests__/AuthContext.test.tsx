@@ -1,5 +1,6 @@
 import React from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { apiClient } from "../../api/client";
 import { emitSessionExpired } from "../../api/sessionEvents";
@@ -12,11 +13,6 @@ import {
 import { AuthProvider, useAuth } from "../AuthContext";
 
 jest.mock("../../api/client", () => ({
-  STORAGE_KEYS: {
-    ACCESS_TOKEN: "@hanoi_coffee_access_token",
-    REFRESH_TOKEN: "@hanoi_coffee_refresh_token",
-    USER_DATA: "@hanoi_coffee_user_data",
-  },
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
 }));
 jest.mock("../../notifications/pushRegistration", () => ({
@@ -26,6 +22,8 @@ jest.mock("../../notifications/pushRegistration", () => ({
 }));
 
 const api = apiClient as unknown as Record<"get" | "post" | "patch" | "delete", jest.Mock>;
+const ACCESS = "hanoi_coffee.access_token";
+const REFRESH = "hanoi_coffee.refresh_token";
 const ME = { id: "u1", email: "user@hanoicoffee.vn", fullName: "Gu User", role: "USER" };
 
 const renderAuth = async () => {
@@ -57,7 +55,7 @@ describe("AuthContext", () => {
   });
 
   it("mở app có token đã lưu thì khôi phục phiên và đăng ký push", async () => {
-    await AsyncStorage.setItem("@hanoi_coffee_access_token", "a");
+    await SecureStore.setItemAsync(ACCESS, "a");
     const auth = await renderAuth();
     expect(auth.current.user).toEqual(ME);
     expect(api.get).toHaveBeenCalledWith("/auth/me");
@@ -65,7 +63,7 @@ describe("AuthContext", () => {
   });
 
   it("token đã lưu nhưng /auth/me lỗi thì về trạng thái chưa đăng nhập", async () => {
-    await AsyncStorage.setItem("@hanoi_coffee_access_token", "a");
+    await SecureStore.setItemAsync(ACCESS, "a");
     api.get.mockRejectedValue(new Error("401"));
     const auth = await renderAuth();
     expect(auth.current.user).toBeNull();
@@ -81,9 +79,10 @@ describe("AuthContext", () => {
       email: "user@hanoicoffee.vn",
       password: "Password@123",
     });
-    expect(await AsyncStorage.getItem("@hanoi_coffee_access_token")).toBe("acc");
-    expect(await AsyncStorage.getItem("@hanoi_coffee_refresh_token")).toBe("ref");
-    expect(JSON.parse((await AsyncStorage.getItem("@hanoi_coffee_user_data"))!)).toEqual(ME);
+    expect(await SecureStore.getItemAsync(ACCESS)).toBe("acc");
+    expect(await SecureStore.getItemAsync(REFRESH)).toBe("ref");
+    // Hồ sơ (có email) không còn được lưu dạng rõ trên máy.
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
     expect(auth.current.user).toEqual(ME);
   });
 
@@ -93,12 +92,12 @@ describe("AuthContext", () => {
     await expect(act(() => auth.current.login("a@b.vn", "sai"))).rejects.toEqual({
       response: { status: 401 },
     });
-    expect(await AsyncStorage.getItem("@hanoi_coffee_access_token")).toBeNull();
+    expect(await SecureStore.getItemAsync(ACCESS)).toBeNull();
     expect(auth.current.user).toBeNull();
   });
 
   it("đăng xuất gỡ push trước, rồi xoá phiên và cache kể cả khi request lỗi", async () => {
-    await AsyncStorage.setItem("@hanoi_coffee_access_token", "a");
+    await SecureStore.setItemAsync(ACCESS, "a");
     const auth = await renderAuth();
     const clear = jest.spyOn(queryClient, "clear");
     api.post.mockRejectedValue(new Error("offline"));
@@ -107,12 +106,12 @@ describe("AuthContext", () => {
 
     expect(unregisterPushNotifications).toHaveBeenCalled();
     expect(auth.current.user).toBeNull();
-    expect(await AsyncStorage.getItem("@hanoi_coffee_access_token")).toBeNull();
+    expect(await SecureStore.getItemAsync(ACCESS)).toBeNull();
     expect(clear).toHaveBeenCalled();
   });
 
   it("phiên hết hạn (interceptor phát sự kiện) thì đưa về màn đăng nhập", async () => {
-    await AsyncStorage.setItem("@hanoi_coffee_access_token", "a");
+    await SecureStore.setItemAsync(ACCESS, "a");
     const auth = await renderAuth();
     expect(auth.current.user).not.toBeNull();
 
@@ -132,11 +131,11 @@ describe("AuthContext", () => {
     });
 
     expect(message).toBe("Đã đổi mật khẩu");
-    expect(await AsyncStorage.getItem("@hanoi_coffee_access_token")).toBe("acc2");
+    expect(await SecureStore.getItemAsync(ACCESS)).toBe("acc2");
   });
 
   it("xoá tài khoản không gọi /auth/logout, chỉ quên push token và xoá phiên", async () => {
-    await AsyncStorage.setItem("@hanoi_coffee_access_token", "a");
+    await SecureStore.setItemAsync(ACCESS, "a");
     api.delete.mockResolvedValue({});
     const auth = await renderAuth();
 

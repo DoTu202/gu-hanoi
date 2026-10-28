@@ -6,8 +6,8 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { apiClient, STORAGE_KEYS } from "../api/client";
+import { apiClient } from "../api/client";
+import { clearTokens, getAccessToken, saveTokens } from "../api/tokenStorage";
 import { queryClient, queryKeys } from "../api/queryClient";
 import { onSessionExpired } from "../api/sessionEvents";
 import { accountApi } from "../api/endpoints/account.api";
@@ -49,10 +49,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 async function persistTokens(auth: Pick<AuthResponse, "accessToken" | "refreshToken">) {
-  await AsyncStorage.multiSet([
-    [STORAGE_KEYS.ACCESS_TOKEN, auth.accessToken],
-    [STORAGE_KEYS.REFRESH_TOKEN, auth.refreshToken],
-  ]);
+  await saveTokens(auth.accessToken, auth.refreshToken);
 }
 
 /**
@@ -75,7 +72,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const res = await apiClient.get<UserProfile>("/auth/me");
       setUser(res.data);
-      await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(res.data));
     } catch {
       setUser(null);
     }
@@ -85,7 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     (async () => {
       try {
-        const token = await AsyncStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+        const token = await getAccessToken();
         if (token) await refreshProfile();
       } finally {
         setIsLoadingAuth(false);
@@ -131,11 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // Luôn xoá phiên cục bộ, kể cả khi request lỗi.
     } finally {
-      await AsyncStorage.multiRemove([
-        STORAGE_KEYS.ACCESS_TOKEN,
-        STORAGE_KEYS.REFRESH_TOKEN,
-        STORAGE_KEYS.USER_DATA,
-      ]);
+      await clearTokens();
       clearLocalSession();
     }
   }, [clearLocalSession]);
@@ -153,7 +145,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
     const profile = await accountApi.updateProfile(payload);
     setUser(profile);
-    await AsyncStorage.setItem(STORAGE_KEYS.USER_DATA, JSON.stringify(profile));
   }, []);
 
   const changePassword = useCallback(
@@ -172,11 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       // Server đã xoá token thiết bị cùng tài khoản; chỉ cần quên token cục bộ.
       await forgetPushToken();
       // Tài khoản không còn nên không gọi /auth/logout; chỉ xoá phiên cục bộ.
-      await AsyncStorage.multiRemove([
-        STORAGE_KEYS.ACCESS_TOKEN,
-        STORAGE_KEYS.REFRESH_TOKEN,
-        STORAGE_KEYS.USER_DATA,
-      ]);
+      await clearTokens();
       clearLocalSession();
     },
     [clearLocalSession]

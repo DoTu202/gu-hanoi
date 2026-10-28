@@ -509,7 +509,6 @@ export interface AdminCatalogShopItem {
 export interface OwnerInboxConversationItem {
   conversationId: string;
   customerName: string;
-  customerEmail?: string;
   shopId: string;
   shopName: string;
   shopSlug: string;

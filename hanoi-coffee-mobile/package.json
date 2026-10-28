@@ -20,6 +20,7 @@
     "expo-image-picker": "~58.0.10",
     "expo-location": "~58.0.19",
     "expo-notifications": "~58.1.6",
+    "expo-secure-store": "~58.0.2",
     "expo-splash-screen": "~58.0.11",
     "expo-status-bar": "~58.0.4",
     "lucide-react-native": "^1.61.0",
@@ -57,9 +58,6 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "setupFiles": [
-      "./jest.setup.ts"
-    ],
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/e2e/"
@@ -70,6 +68,9 @@
     "transformIgnorePatterns": [
       "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native)"
     ],
-    "testTimeout": 15000
+    "testTimeout": 15000,
+    "setupFilesAfterEnv": [
+      "./jest.setup.ts"
+    ]
   }
 }

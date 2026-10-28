@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 import axios, { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 
 type ClientModule = typeof import("../client");
@@ -48,6 +49,8 @@ function loadClient(adapter: Adapter) {
 }
 
 const DEV_LAN_IP = "192.168.1.20";
+const ACCESS = "hanoi_coffee.access_token";
+const REFRESH = "hanoi_coffee.refresh_token";
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -104,12 +107,28 @@ describe("URL backend theo môi trường", () => {
 
 describe("apiClient", () => {
   it("gắn access token đã lưu vào header Authorization", async () => {
-    await AsyncStorage.setItem("@hanoi_coffee_access_token", "token-A");
+    await SecureStore.setItemAsync(ACCESS, "token-A");
     const { apiClient, sent } = loadClient(async (config) => ok(config));
 
     await apiClient.get("/auth/me");
 
     expect(sent[0].headers.Authorization).toBe("Bearer token-A");
+  });
+
+  it("token lưu ở bản cũ (AsyncStorage, không mã hoá) được chuyển sang SecureStore rồi xoá", async () => {
+    await AsyncStorage.multiSet([
+      ["@hanoi_coffee_access_token", "legacy-access"],
+      ["@hanoi_coffee_refresh_token", "legacy-refresh"],
+      ["@hanoi_coffee_user_data", '{"email":"user@gu.vn"}'],
+    ]);
+    const { apiClient, sent } = loadClient(async (config) => ok(config));
+
+    await apiClient.get("/auth/me");
+
+    // Người dùng không bị đăng xuất khi cập nhật app.
+    expect(sent[0].headers.Authorization).toBe("Bearer legacy-access");
+    expect(await SecureStore.getItemAsync(REFRESH)).toBe("legacy-refresh");
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
   });
 
   it("danh sách URL ứng viên không trùng lặp và kết thúc bằng localhost", () => {
@@ -243,11 +262,8 @@ describe("apiClient", () => {
 
   describe("401 và refresh token", () => {
     beforeEach(async () => {
-      await AsyncStorage.multiSet([
-        ["@hanoi_coffee_access_token", "old-access"],
-        ["@hanoi_coffee_refresh_token", "old-refresh"],
-        ["@hanoi_coffee_user_data", "{}"],
-      ]);
+      await SecureStore.setItemAsync(ACCESS, "old-access");
+      await SecureStore.setItemAsync(REFRESH, "old-refresh");
     });
 
     it("các request 401 đồng thời chỉ refresh một lần rồi gửi lại bằng token mới", async () => {
@@ -267,8 +283,8 @@ describe("apiClient", () => {
       expect(refresh).toHaveBeenCalledTimes(1);
       expect(refresh.mock.calls[0][1]).toEqual({ refreshToken: "old-refresh" });
       expect(sent).toHaveLength(4);
-      expect(await AsyncStorage.getItem("@hanoi_coffee_access_token")).toBe("new-access");
-      expect(await AsyncStorage.getItem("@hanoi_coffee_refresh_token")).toBe("new-refresh");
+      expect(await SecureStore.getItemAsync(ACCESS)).toBe("new-access");
+      expect(await SecureStore.getItemAsync(REFRESH)).toBe("new-refresh");
     });
 
     it("refresh token bị từ chối thì xoá phiên và phát sự kiện hết phiên", async () => {
@@ -282,8 +298,8 @@ describe("apiClient", () => {
       await expect(apiClient.get("/auth/me")).rejects.toMatchObject({ response: { status: 401 } });
 
       expect(expired).toHaveBeenCalledTimes(1);
-      expect(await AsyncStorage.getItem("@hanoi_coffee_access_token")).toBeNull();
-      expect(await AsyncStorage.getItem("@hanoi_coffee_user_data")).toBeNull();
+      expect(await SecureStore.getItemAsync(ACCESS)).toBeNull();
+      expect(await SecureStore.getItemAsync(REFRESH)).toBeNull();
     });
 
     it("mất mạng lúc refresh thì KHÔNG đăng xuất người dùng", async () => {
@@ -297,7 +313,7 @@ describe("apiClient", () => {
       await expect(apiClient.get("/auth/me")).rejects.toBeDefined();
 
       expect(expired).not.toHaveBeenCalled();
-      expect(await AsyncStorage.getItem("@hanoi_coffee_refresh_token")).toBe("old-refresh");
+      expect(await SecureStore.getItemAsync(REFRESH)).toBe("old-refresh");
     });
 
     it("sai mật khẩu khi đăng nhập (401 từ /auth/login) không kích hoạt refresh", async () => {
