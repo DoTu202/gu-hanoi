@@ -7,6 +7,7 @@ import { UserRole } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ShopsService, NearbyShopRow } from '../shops/shops.service.js';
+import { hideWifiPassword } from '../shops/hide-wifi-password.js';
 import { AskAiAssistantDto, SendDirectMessageDto } from './dto/chat.dto.js';
 import { NearbyShopsQueryDto } from '../shops/dto/nearby-shops.dto.js';
 import { CursorPaginationQueryDto } from '../../common/pagination/cursor-pagination.dto.js';
@@ -18,7 +19,14 @@ import {
 const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
   {
     district: 'Hoàn Kiếm',
-    aliases: ['hoàn kiếm', 'hoan kiem', 'phố cổ', 'pho co', 'nhà thờ', 'hồ gươm'],
+    aliases: [
+      'hoàn kiếm',
+      'hoan kiem',
+      'phố cổ',
+      'pho co',
+      'nhà thờ',
+      'hồ gươm',
+    ],
   },
   {
     district: 'Ba Đình',
@@ -26,7 +34,14 @@ const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
   },
   {
     district: 'Tây Hồ',
-    aliases: ['tây hồ', 'tay ho', 'hồ tây', 'ho tay', 'quảng an', 'tô ngọc vân'],
+    aliases: [
+      'tây hồ',
+      'tay ho',
+      'hồ tây',
+      'ho tay',
+      'quảng an',
+      'tô ngọc vân',
+    ],
   },
   {
     district: 'Đống Đa',
@@ -34,7 +49,12 @@ const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
   },
   {
     district: 'Hai Bà Trưng',
-    aliases: ['hai bà trưng', 'hai ba trung', 'triệu việt vương', 'bùi thị xuân'],
+    aliases: [
+      'hai bà trưng',
+      'hai ba trung',
+      'triệu việt vương',
+      'bùi thị xuân',
+    ],
   },
   {
     district: 'Long Biên',
@@ -42,7 +62,13 @@ const DISTRICT_PATTERNS: Array<{ district: string; aliases: string[] }> = [
   },
   {
     district: 'Cầu Giấy',
-    aliases: ['cầu giấy', 'cau giay', 'trần duy hưng', 'nghĩa tân', 'dịch vọng'],
+    aliases: [
+      'cầu giấy',
+      'cau giay',
+      'trần duy hưng',
+      'nghĩa tân',
+      'dịch vọng',
+    ],
   },
   {
     district: 'Hà Đông',
@@ -113,7 +139,14 @@ const STYLE_PATTERNS: Array<{
   {
     code: 'HIDDEN_ALLEY',
     labelVi: 'Hidden Ngõ Nhỏ',
-    keywords: ['ngõ nhỏ', 'hidden', 'ẩn mình', 'khu tập thể', 'vintage', 'núp hẻm'],
+    keywords: [
+      'ngõ nhỏ',
+      'hidden',
+      'ẩn mình',
+      'khu tập thể',
+      'vintage',
+      'núp hẻm',
+    ],
   },
   {
     code: 'CAFE_WINE',
@@ -258,17 +291,20 @@ export class ChatService {
     // Relax filters incrementally when no shops match.
     if (matchedShops.length === 0 && query.keyword) {
       const relaxed = { ...query, keyword: undefined };
-      matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
+      matchedShops =
+        await this.shopsService.findRecommendedNearbyShops(relaxed);
       usedRelaxedFallback = true;
     }
     if (matchedShops.length === 0 && query.needsWorkTable && query.styleCode) {
       const relaxed = { ...query, styleCode: undefined };
-      matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
+      matchedShops =
+        await this.shopsService.findRecommendedNearbyShops(relaxed);
       usedRelaxedFallback = true;
     }
     if (matchedShops.length === 0 && query.district) {
       const relaxed = { ...query, district: undefined };
-      matchedShops = await this.shopsService.findRecommendedNearbyShops(relaxed);
+      matchedShops =
+        await this.shopsService.findRecommendedNearbyShops(relaxed);
       usedRelaxedFallback = true;
     }
 
@@ -299,7 +335,8 @@ export class ChatService {
       detectedCriteria,
       totalMatched: matchedShops.length,
       replyText,
-      shops: topShops,
+      // The assistant is public (no login), so no Wi-Fi passwords in its cards.
+      shops: topShops.map(hideWifiPassword),
     };
   }
 
@@ -382,9 +419,7 @@ export class ChatService {
       const carStatus = shop.hasCarParking
         ? 'Quán **có chỗ đỗ ô tô** thuận tiện'
         : 'Hiện khu vực trước quán ưu tiên đỗ xe máy (ô tô nên gửi bãi lân cận)';
-      const detail = shop.parkingInfo
-        ? ` Chi tiết: ${shop.parkingInfo}.`
-        : '';
+      const detail = shop.parkingInfo ? ` Chi tiết: ${shop.parkingInfo}.` : '';
       const alley = shop.alleyDirectionsNote
         ? ` Chỉ dẫn đường vào: ${shop.alleyDirectionsNote}.`
         : '';
@@ -433,9 +468,7 @@ export class ChatService {
     ) {
       const items = (shop.menuItems || [])
         .map((m) =>
-          m.price
-            ? `${m.name} (${Math.round(m.price / 1000)}k)`
-            : m.name,
+          m.price ? `${m.name} (${Math.round(m.price / 1000)}k)` : m.name,
         )
         .join(', ');
       const priceRange = `${Math.round(shop.priceMin / 1000)}k – ${Math.round(shop.priceMax / 1000)}k`;
@@ -744,7 +777,8 @@ export class ChatService {
     const conversations = await this.prisma.chatConversation.findMany({
       where: { shopId: { in: shopIds } },
       include: {
-        user: { select: { id: true, fullName: true, email: true } },
+        // Name only: a customer's email is personal data the shop owner doesn't need.
+        user: { select: { id: true, fullName: true } },
         shop: { select: { id: true, name: true, slug: true, district: true } },
         messages: this.messageWindow(messageLimit),
       },
@@ -756,7 +790,6 @@ export class ChatService {
       items: conversations.map((c) => ({
         conversationId: c.id,
         customerName: c.user?.fullName || 'Khách hàng Gu Hà Nội',
-        customerEmail: c.user?.email || '',
         shopId: c.shop.id,
         shopName: c.shop.name,
         shopSlug: c.shop.slug,

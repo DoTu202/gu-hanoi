@@ -72,25 +72,19 @@ describe('JwtAuthGuard.handleRequest', () => {
 describe('OptionalJwtAuthGuard', () => {
   const guard = new OptionalJwtAuthGuard();
 
-  it('không yêu cầu cá nhân hoá thì bỏ qua token, kể cả token hỏng', () => {
-    const ctx = contextFor({
-      query: {},
-      headers: { authorization: 'Bearer expired' },
-    });
-    expect(guard.canActivate(ctx)).toBe(true);
-  });
-
-  it('yêu cầu cá nhân hoá nhưng không gửi token thì vẫn ẩn danh', () => {
+  it('không gửi token thì cho qua ẩn danh', () => {
     const ctx = contextFor({ query: { personalized: 'true' }, headers: {} });
     expect(guard.canActivate(ctx)).toBe(true);
   });
 
-  it('yêu cầu cá nhân hoá kèm token thì mới xác thực JWT', () => {
+  it('có gửi token thì luôn xác thực, kể cả khi không xin cá nhân hoá', () => {
+    // An expired token must get a 401 so the app refreshes and retries,
+    // instead of silently losing the Wi-Fi password and personalization.
     const parent = vi
       .spyOn(JwtAuthGuard.prototype, 'canActivate')
       .mockReturnValue(true as never);
     const ctx = contextFor({
-      query: { personalized: 'true' },
+      query: {},
       headers: { authorization: 'Bearer x' },
     });
     expect(guard.canActivate(ctx)).toBe(true);

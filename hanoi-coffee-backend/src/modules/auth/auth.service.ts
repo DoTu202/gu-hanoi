@@ -371,9 +371,11 @@ export class AuthService {
     const payload = { sub: userId, email, role };
 
     const [accessToken, refreshToken] = await Promise.all([
+      // Short-lived: a leaked access token stays usable after logout until it
+      // expires. The app refreshes on 401, so users don't notice.
       this.jwtService.signAsync(payload, {
         secret: this.accessSecret,
-        expiresIn: '1d',
+        expiresIn: '15m',
       }),
       // jwtid makes every refresh token unique, even when issued in the same second.
       this.jwtService.signAsync(payload, {

@@ -10,19 +10,37 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
+import { applyDecorators } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
+
+export const PASSWORD_MIN_LENGTH = 8;
+
+// Password rule for new passwords (register, change password): 8–72 characters
+// with at least one letter and one digit. bcrypt only reads the first 72 bytes.
+// Logging in keeps accepting older, shorter passwords.
+export const StrongPassword = () =>
+  applyDecorators(
+    IsString(),
+    MinLength(PASSWORD_MIN_LENGTH, {
+      message: `Mật khẩu phải có tối thiểu ${PASSWORD_MIN_LENGTH} ký tự`,
+    }),
+    MaxLength(72, { message: 'Mật khẩu tối đa 72 ký tự' }),
+    Matches(/(?=.*\p{L})(?=.*\d)/u, {
+      message: 'Mật khẩu cần có cả chữ và số',
+    }),
+  );
 
 export class RegisterDto {
   @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
   @MaxLength(255)
   email: string;
 
-  @IsString()
-  @MinLength(6, { message: 'Mật khẩu phải có tối thiểu 6 ký tự' })
+  @StrongPassword()
   password: string;
 
   @IsString()
@@ -117,10 +135,7 @@ export class ChangePasswordDto {
   @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu hiện tại' })
   currentPassword: string;
 
-  // bcrypt only reads the first 72 bytes of a password.
-  @IsString()
-  @MinLength(6, { message: 'Mật khẩu mới phải có tối thiểu 6 ký tự' })
-  @MaxLength(72, { message: 'Mật khẩu mới tối đa 72 ký tự' })
+  @StrongPassword()
   newPassword: string;
 }
 

@@ -1,8 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -13,7 +14,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
  * Every account and shop is created by this suite and removed in afterAll.
  */
 describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, chat (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
   const runId = Date.now();
   const http = () => request(app.getHttpServer());
@@ -73,15 +74,8 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
 
@@ -329,9 +323,15 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
       const cleared = await patch({ parkingInfo: null }).expect(200);
       expect(cleared.body.parkingInfo).toBeNull();
 
-      // The public detail must reflect the change right away (cache invalidated).
-      const detail = await http().get(`/api/v1/shops/${slug}`).expect(200);
+      // The detail reflects the change right away (cache invalidated); the
+      // Wi-Fi password only shows to signed-in users.
+      const detail = await http()
+        .get(`/api/v1/shops/${slug}`)
+        .set(bearer(customer.accessToken))
+        .expect(200);
       expect(detail.body.wifiPassword).toBe('cafe2026');
+      const anonymous = await http().get(`/api/v1/shops/${slug}`).expect(200);
+      expect(anonymous.body.wifiPassword).toBeNull();
 
       const logs = await http()
         .get(`/api/v1/merchant/shops/${shopId}/change-logs`)
@@ -625,6 +625,9 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
         unreadByShop: 1,
         lastMessageText: 'Quán còn chỗ ngồi không ạ?',
       });
+      // The owner sees the customer's name, never their email.
+      expect(thread).not.toHaveProperty('customerEmail');
+      expect(JSON.stringify(inbox.body)).not.toContain(customer.email);
 
       const chatNotices = await notificationsOf(
         owner.accessToken,
@@ -827,6 +830,111 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
         .expect(200);
       expect(await nearbyShop()).toBeDefined();
       await http().get(`/api/v1/shops/${slug}`).expect(200);
+    });
+  });
+
+  describe('Bảo mật', () => {
+    it('giới hạn đăng nhập tính theo IP thật của từng người (sau proxy)', async () => {
+      const attempt = (ip: string) =>
+        http()
+          .post('/api/v1/auth/login')
+          .set('X-Forwarded-For', ip)
+          .send({ email: customer.email, password: 'Sai12345!' });
+      // Login allows 10 tries a minute per IP.
+      for (let i = 0; i < 10; i += 1) {
+        await attempt('203.0.113.10').expect(401);
+      }
+      await attempt('203.0.113.10').expect(429);
+      // Someone else behind the same proxy is not locked out.
+      await attempt('203.0.113.20').expect(401);
+    });
+
+    it('mật khẩu Wi-Fi chỉ hiện khi đã đăng nhập; token hỏng thì 401 để app refresh', async () => {
+      const shop = await prisma.coffeeShop.findFirst({
+        where: { status: 'PUBLISHED', wifiPassword: { not: null } },
+        select: { id: true, slug: true, latitude: true, longitude: true },
+      });
+      expect(shop).not.toBeNull();
+      const detail = `/api/v1/shops/${shop!.slug}`;
+
+      expect(
+        (await http().get(detail).expect(200)).body.wifiPassword,
+      ).toBeNull();
+      const signedIn = await http()
+        .get(detail)
+        .set(bearer(customer.accessToken))
+        .expect(200);
+      expect(signedIn.body.wifiPassword).toEqual(expect.any(String));
+      await http().get(detail).set(bearer('not-a-jwt')).expect(401);
+
+      const query = {
+        lat: shop!.latitude,
+        lng: shop!.longitude,
+        radiusMeters: 500,
+      };
+      const anonymous = await http()
+        .get('/api/v1/shops/nearby')
+        .query(query)
+        .expect(200);
+      expect(
+        anonymous.body.items.every(
+          (s: { wifiPassword: unknown }) => s.wifiPassword === null,
+        ),
+      ).toBe(true);
+      const nearby = await http()
+        .get('/api/v1/shops/nearby')
+        .query(query)
+        .set(bearer(customer.accessToken))
+        .expect(200);
+      expect(
+        nearby.body.items.find((s: { id: string }) => s.id === shop!.id)
+          .wifiPassword,
+      ).toEqual(expect.any(String));
+
+      // The AI assistant is public, so its cards never carry a Wi-Fi password.
+      const ai = await http()
+        .post('/api/v1/chat/ai-assistant')
+        .send({ prompt: 'quán cà phê làm việc' })
+        .expect(201);
+      expect(
+        ai.body.shops.every(
+          (s: { wifiPassword: unknown }) => s.wifiPassword === null,
+        ),
+      ).toBe(true);
+    });
+
+    it('mật khẩu mới phải có tối thiểu 8 ký tự, gồm cả chữ và số', async () => {
+      for (const password of ['Ab1', 'chiCoChuThoi', '12345678']) {
+        await http()
+          .post('/api/v1/auth/register')
+          .set('X-Forwarded-For', '203.0.113.30')
+          .send({
+            email: `weak_${runId}_${password.length}@gmail.com`,
+            password,
+            fullName: 'Weak',
+            role: 'USER',
+          })
+          .expect(400);
+      }
+      await http()
+        .post('/api/v1/auth/change-password')
+        .set(bearer(customer.accessToken))
+        .send({ currentPassword: 'Test1234!', newPassword: 'chiCoChuThoi' })
+        .expect(400);
+      // Old, shorter passwords still log in: the rule only applies to new ones.
+    });
+
+    it('access token sống 15 phút', () => {
+      const payload = JSON.parse(
+        Buffer.from(customer.accessToken.split('.')[1], 'base64url').toString(),
+      );
+      expect(payload.exp - payload.iat).toBe(15 * 60);
+    });
+
+    it('trả header bảo mật (helmet) và không lộ framework', async () => {
+      const res = await http().get('/api/v1/health').expect(200);
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['x-powered-by']).toBeUndefined();
     });
   });
 });
