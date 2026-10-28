@@ -17,6 +17,7 @@ import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS, RADIUS, SHADOW, SPACING } from "../../theme/theme";
 import { API_BASE_URL } from "../../api/client";
 import { UserRole } from "../../types/api.types";
+import { getPasswordProblem, PASSWORD_HINT } from "../../utils/password";
 import { GuLogo } from "../../components/brand/GuLogo";
 import { PrimaryButton, SegmentedControl, SegmentOption } from "../../components/ui";
 import {
@@ -79,8 +80,9 @@ export const AuthScreen: React.FC = () => {
         Alert.alert("Thiếu thông tin", "Vui lòng nhập Tên quán của bạn.");
         return;
       }
-      if (password.trim().length < 6) {
-        Alert.alert("Mật khẩu chưa hợp lệ", "Mật khẩu cần có tối thiểu 6 ký tự.");
+      const passwordProblem = getPasswordProblem(password);
+      if (passwordProblem) {
+        Alert.alert("Mật khẩu chưa hợp lệ", passwordProblem);
         return;
       }
     }
@@ -232,7 +234,7 @@ export const AuthScreen: React.FC = () => {
                 secure
                 autoComplete={isLogin ? "current-password" : "new-password"}
                 textContentType={isLogin ? "password" : "newPassword"}
-                hint={isLogin ? undefined : "Tối thiểu 6 ký tự"}
+                hint={isLogin ? undefined : PASSWORD_HINT}
                 value={password}
                 onChangeText={setPassword}
               />

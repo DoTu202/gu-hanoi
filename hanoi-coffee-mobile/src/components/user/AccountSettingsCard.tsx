@@ -17,6 +17,7 @@ import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { FormField } from "../ui/FormField";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { SectionCard } from "../ui/SectionCard";
+import { getPasswordProblem, PASSWORD_HINT } from "../../utils/password";
 
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 type ActiveModal = "profile" | "password" | "delete" | null;
@@ -188,8 +189,9 @@ const ChangePasswordModal: React.FC<ModalProps> = ({ visible, onClose }) => {
       Alert.alert("Thiếu thông tin", "Vui lòng nhập mật khẩu hiện tại và mật khẩu mới.");
       return;
     }
-    if (next.length < 6) {
-      Alert.alert("Mật khẩu quá ngắn", "Mật khẩu mới phải có tối thiểu 6 ký tự.");
+    const problem = getPasswordProblem(next);
+    if (problem) {
+      Alert.alert("Mật khẩu mới chưa hợp lệ", problem);
       return;
     }
     if (next !== confirm) {
@@ -215,7 +217,7 @@ const ChangePasswordModal: React.FC<ModalProps> = ({ visible, onClose }) => {
         Sau khi đổi, các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.
       </Text>
       <FormField label="Mật khẩu hiện tại" secureTextEntry value={current} onChangeText={setCurrent} />
-      <FormField label="Mật khẩu mới" secureTextEntry value={next} onChangeText={setNext} maxLength={72} />
+      <FormField label="Mật khẩu mới" hint={PASSWORD_HINT} secureTextEntry value={next} onChangeText={setNext} maxLength={72} />
       <FormField label="Nhập lại mật khẩu mới" secureTextEntry value={confirm} onChangeText={setConfirm} maxLength={72} />
       <PrimaryButton label="Đổi mật khẩu" icon="key-outline" loading={saving} onPress={handleSave} />
     </BottomSheetModal>
