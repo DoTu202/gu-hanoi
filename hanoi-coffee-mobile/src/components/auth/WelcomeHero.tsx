@@ -9,10 +9,10 @@ import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS, RADIUS, SPACING } from "../../theme/theme";
 
 const HERO = require("../../../assets/welcome-hero.jpg");
-/** Tỉ lệ ảnh (cao / rộng) của `welcome-hero.jpg` (768 × 1005). */
-const HERO_RATIO = 1005 / 768;
-/** Phần dưới ảnh (từ 72% chiều cao) đã được làm mờ dần sang màu nền kem. */
-const HERO_FADE_START = 0.72;
+/** Tỉ lệ ảnh (cao / rộng) của `welcome-hero.jpg` (900 × 1124). */
+const HERO_RATIO = 1124 / 900;
+/** Phần dưới ảnh (từ 74% chiều cao) đã được làm mờ dần sang màu nền (`COLORS.background`). */
+const HERO_FADE_START = 0.74;
 
 export interface WelcomeHeroProps {
   onLogin: () => void;
@@ -20,8 +20,8 @@ export interface WelcomeHeroProps {
 }
 
 /**
- * Màn chào: ảnh quán ở phần trên, mờ dần sang nền kem; logo, lời giới thiệu và 2 nút ở dưới.
- * Trên màn hình thấp, ảnh trượt lên để phần mờ luôn nằm ngay dưới nội dung (không che ly
+ * Màn chào: ảnh pha cà phê ở phần trên, mờ dần sang màu nền; logo, lời giới thiệu và 2 nút ở dưới.
+ * Trên màn hình thấp, ảnh trượt lên để phần mờ luôn nằm ngay dưới nội dung (không che bình
  * cà phê ở đáy ảnh).
  */
 export const WelcomeHero: React.FC<WelcomeHeroProps> = ({ onLogin, onRegister }) => {

@@ -8,8 +8,10 @@ import { getApiErrorMessage } from "../../api/unwrap";
 import {
   SHOP_ACTION_BAR_HEIGHT,
   ShopActionBar,
+  ShopAmenities,
   ShopAnnouncement,
   ShopClosureBanner,
+  ShopCoffeeProfile,
   ShopDetailTopBar,
   ShopGallery,
   ShopHeroCard,
@@ -18,6 +20,7 @@ import {
   ShopQuickInfoGrid,
   ShopReviewList,
   ShopReviewModal,
+  ShopStrengths,
 } from "../../components/shop";
 import { EmptyStateCard, LoadingView, SectionCard } from "../../components/ui";
 import {
@@ -74,13 +77,7 @@ export const ShopDetailScreen: React.FC = () => {
     );
   }
 
-  const primaryStyleCode = shop.tags?.[0]?.tag?.code || "SPECIALTY";
-  const galleryList = getShopGalleryImages(
-    shop.slug,
-    shop.galleryImages,
-    shop.coverImageUrl,
-    primaryStyleCode,
-  );
+  const galleryList = getShopGalleryImages(shop.galleryImages, shop.coverImageUrl);
 
   const handleOpenDirections = () => {
     detail.trackDirections();
@@ -215,7 +212,7 @@ export const ShopDetailScreen: React.FC = () => {
           alignItems: "center",
         }}
       >
-        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 16 }}>
           <ShopHeroCard shop={shop} />
 
           {isTemporarilyClosed(shop.temporarilyClosedUntil) ? (
@@ -235,6 +232,16 @@ export const ShopDetailScreen: React.FC = () => {
             powerOutlets={shop.powerOutlets}
             onCopyWifi={handleCopyWifi}
           />
+
+          <ShopStrengths codes={shop.strengths} />
+
+          <ShopCoffeeProfile
+            brewMethods={shop.brewMethods}
+            roastsInHouse={shop.roastsInHouse}
+            beanOriginNote={shop.beanOriginNote}
+          />
+
+          <ShopAmenities shop={shop} />
 
           {shop.menuItems && shop.menuItems.length > 0 ? (
             <ShopMenuChips items={shop.menuItems} />

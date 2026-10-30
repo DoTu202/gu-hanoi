@@ -1,9 +1,9 @@
 import React from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS, getStyleMeta } from "../../theme/theme";
 import { NearbyShopItem } from "../../types/api.types";
 import { BookmarkButton } from "../ui/BookmarkButton";
@@ -32,7 +32,6 @@ export const SelectedShopCard: React.FC<SelectedShopCardProps> = ({
 }) => {
   const { rf, contentMaxWidth } = useResponsive();
   const styleMeta = getStyleMeta(shop.primaryStyleCode);
-  const coverUri = getShopCoverImage(shop.slug, shop.coverImageUrl, shop.primaryStyleCode);
 
   return (
     <View style={styles.wrapper}>
@@ -76,7 +75,12 @@ export const SelectedShopCard: React.FC<SelectedShopCardProps> = ({
             style={styles.imageContainer}
             onPress={() => onOpenDetail(shop)}
           >
-            <Image source={{ uri: coverUri }} style={styles.image} resizeMode="cover" />
+            <ShopPhoto
+              uri={shop.coverImageUrl}
+              styleCode={shop.primaryStyleCode}
+              variant="thumb"
+              style={styles.image}
+            />
             <View style={styles.imageScoreOverlay}>
               <Ionicons name="star" size={11} color={COLORS.star} />
               <Text style={styles.imageScoreText}>{shop.experienceScore.toFixed(1)}</Text>

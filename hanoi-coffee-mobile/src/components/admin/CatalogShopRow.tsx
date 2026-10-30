@@ -1,14 +1,13 @@
 import React from "react";
 import {
   ActivityIndicator,
-  Image,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
 import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS, getStyleMeta } from "../../theme/theme";
 import { AdminCatalogShopItem } from "../../types/api.types";
 
@@ -28,7 +27,6 @@ export const CatalogShopRow: React.FC<CatalogShopRowProps> = React.memo(
     const isPublished = (shop.status || "PUBLISHED") === "PUBLISHED";
     const styleCode = shop.tags?.[0]?.tag?.code || "SPECIALTY";
     const styleMeta = getStyleMeta(styleCode);
-    const coverUri = getShopCoverImage(shop.slug, shop.coverImageUrl, styleCode);
 
     return (
       <View style={styles.card}>
@@ -38,7 +36,12 @@ export const CatalogShopRow: React.FC<CatalogShopRowProps> = React.memo(
           onPress={() => onOpen(shop)}
         >
           <View style={styles.thumbWrapper}>
-            <Image source={{ uri: coverUri }} style={styles.thumb} resizeMode="cover" />
+            <ShopPhoto
+              uri={shop.coverImageUrl}
+              styleCode={styleCode}
+              variant="thumb"
+              style={styles.thumb}
+            />
             <View style={styles.thumbScoreBadge}>
               <Ionicons name="star" size={9} color={COLORS.star} />
               <Text style={styles.thumbScoreText}>

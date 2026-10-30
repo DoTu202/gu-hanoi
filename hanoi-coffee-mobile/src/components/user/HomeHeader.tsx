@@ -27,6 +27,16 @@ function firstName(fullName?: string | null): string {
   return parts.length > 0 ? parts[parts.length - 1] : "bạn";
 }
 
+/** Lời chào và icon theo buổi: sáng (5–11h), chiều (11–18h), tối. */
+function greetingFor(hour: number): {
+  text: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+} {
+  if (hour >= 5 && hour < 11) return { text: "Chào buổi sáng", icon: "weather-sunny" };
+  if (hour >= 11 && hour < 18) return { text: "Chào buổi chiều", icon: "coffee-outline" };
+  return { text: "Chào buổi tối", icon: "weather-night" };
+}
+
 /**
  * Phần đầu feed Trang chủ (ListHeaderComponent): lời chào, ô tìm kiếm, hai lối tắt,
  * chip phong cách, bộ sưu tập theo nhu cầu và tiêu đề danh sách gợi ý.
@@ -46,16 +56,20 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
   onOpenChat,
 }) => {
   const { rf } = useResponsive();
+  const greeting = greetingFor(new Date().getHours());
   const hasActiveFilter = activeStyle !== "ALL" || onlyWorkTable || keyword.trim() !== "";
 
   return (
     <View style={styles.container}>
       <View style={styles.greetingRow}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.greetingSub, { fontSize: rf(13) }]} numberOfLines={1}>
-            Chào {firstName(userName)} 👋
-          </Text>
-          <Text style={[styles.greetingTitle, { fontSize: rf(22), lineHeight: rf(28) }]}>
+          <View style={styles.greetingSubRow}>
+            <MaterialCommunityIcons name={greeting.icon} size={rf(15)} color={COLORS.textMuted} />
+            <Text style={[styles.greetingSub, { fontSize: rf(13) }]} numberOfLines={1}>
+              {greeting.text}, {firstName(userName)}
+            </Text>
+          </View>
+          <Text style={[styles.greetingTitle, { fontSize: rf(26), lineHeight: rf(32) }]}>
             Hôm nay ngồi quán nào?
           </Text>
         </View>
@@ -157,7 +171,7 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
       </View>
 
       <View style={styles.feedHeaderRow}>
-        <Text style={[styles.feedTitle, { fontSize: rf(17) }]}>
+        <Text style={[styles.feedTitle, { fontSize: rf(19) }]}>
           Gợi ý cho bạn <Text style={styles.feedCount}>· {resultCount} quán</Text>
         </Text>
         {hasActiveFilter ? (
@@ -205,7 +219,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.sm,
   },
-  greetingSub: { color: COLORS.textMuted, fontWeight: "500" },
+  greetingSubRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  greetingSub: { flexShrink: 1, color: COLORS.textMuted, fontWeight: "500" },
   greetingTitle: { fontWeight: "800", color: COLORS.textMain, marginTop: 2 },
   headerActions: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
   avatarCircle: {
@@ -220,9 +235,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.card,
-    borderRadius: RADIUS.lg,
-    paddingHorizontal: SPACING.md,
-    minHeight: 50,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.lg,
+    minHeight: 52,
     gap: SPACING.xs,
     ...SHADOW.card,
   },
@@ -237,8 +254,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingVertical: 10,
+    borderRadius: RADIUS.pill,
+    paddingVertical: 11,
   },
   shortcutText: { flexShrink: 1, fontWeight: "600", color: COLORS.textMain },
   chipRow: { gap: SPACING.xs, paddingVertical: 2 },
@@ -253,14 +270,14 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: RADIUS.pill,
   },
-  styleChipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  styleChipActive: { backgroundColor: COLORS.textMain, borderColor: COLORS.textMain },
   styleChipText: { fontWeight: "600", color: COLORS.textMain },
   styleChipTextActive: { color: COLORS.onPrimary },
   collectionRow: { flexDirection: "row", gap: SPACING.sm },
   collectionCard: {
     flex: 1,
     padding: SPACING.md,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.xl,
     backgroundColor: COLORS.subtle,
     borderWidth: 1.5,
     borderColor: COLORS.subtle,
@@ -285,7 +302,7 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
     marginTop: SPACING.xxs,
   },
-  feedTitle: { flex: 1, fontWeight: "700", color: COLORS.textMain },
+  feedTitle: { flex: 1, fontWeight: "800", color: COLORS.textMain },
   feedCount: { fontWeight: "500", color: COLORS.textMuted },
   resetText: { color: COLORS.accent, fontWeight: "600" },
 });

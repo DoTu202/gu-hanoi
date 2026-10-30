@@ -1,8 +1,8 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Text } from "../ui/Text";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS, getStyleMeta } from "../../theme/theme";
 import { OwnedShopItem } from "../../types/api.types";
 import { StatusBadge } from "../ui/StatusBadge";
@@ -24,16 +24,10 @@ export const OwnedShopHeroCard: React.FC<OwnedShopHeroCardProps> = React.memo(
     return (
       <View style={styles.heroCard}>
         <View style={styles.heroCoverWrap}>
-          <Image
-            source={{
-              uri: getShopCoverImage(
-                shop.slug,
-                shop.coverImageUrl,
-                primaryStyleCode
-              ),
-            }}
+          <ShopPhoto
+            uri={shop.coverImageUrl}
+            styleCode={primaryStyleCode}
             style={styles.heroCoverImg}
-            resizeMode="cover"
           />
           <View style={styles.heroOverlayTop}>
             <View style={styles.verifiedBadge}>

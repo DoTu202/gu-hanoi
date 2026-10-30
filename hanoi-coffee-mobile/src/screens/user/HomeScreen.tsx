@@ -56,7 +56,7 @@ export const HomeScreen: React.FC = () => {
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
           paddingBottom: 28,
-          gap: 12,
+          gap: 20,
         }}
         refreshControl={
           <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refreshRecommendations} />

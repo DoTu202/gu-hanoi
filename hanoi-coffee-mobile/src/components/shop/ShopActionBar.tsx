@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   square: {
     width: 68,
     height: 52,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.lg,
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   primary: {
     flex: 1,
     height: 52,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.primary,
     flexDirection: "row",
     alignItems: "center",

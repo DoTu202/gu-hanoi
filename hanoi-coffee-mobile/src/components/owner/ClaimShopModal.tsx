@@ -3,13 +3,12 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
 import { Text, TextInput } from "../ui/Text";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS } from "../../theme/theme";
 import { AdminCatalogShopItem } from "../../types/api.types";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
@@ -115,10 +114,10 @@ export const ClaimShopModal: React.FC<ClaimShopModalProps> = ({
                   ]}
                   onPress={() => setSelectedShop(item)}
                 >
-                  <Image
-                    source={{
-                      uri: getShopCoverImage(item.slug, item.coverImageUrl),
-                    }}
+                  <ShopPhoto
+                    uri={item.coverImageUrl}
+                    styleCode={item.tags?.[0]?.tag?.code}
+                    variant="thumb"
                     style={styles.claimShopThumb}
                   />
                   <View style={{ flex: 1 }}>
