@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import {
   ClaimShopModal,
+  EditShopProfileModal,
   LiveOperationsBentoGrid,
   MenuManagerModal,
   OwnedShopHeroCard,
@@ -23,6 +24,7 @@ import {
   OwnerReviewsSection,
   OwnerTodoStrip,
   RequestShopInfoChangeModal,
+  ShopProfileProgressCard,
   SignatureMenuSection,
   TemporaryClosureCard,
   UpdateOperationsModal,
@@ -69,6 +71,7 @@ export const OwnerDashboardScreen: React.FC = () => {
   );
 
   const [editModalVisible, setEditModalVisible] = useState<boolean>(false);
+  const [profileModalVisible, setProfileModalVisible] = useState<boolean>(false);
   const [infoChangeVisible, setInfoChangeVisible] = useState<boolean>(false);
   const [menuModalVisible, setMenuModalVisible] = useState<boolean>(false);
   const [claimModalVisible, setClaimModalVisible] = useState<boolean>(false);
@@ -91,6 +94,19 @@ export const OwnerDashboardScreen: React.FC = () => {
       await tools.quickUpdate(payload);
       setEditModalVisible(false);
       Alert.alert("Đã lưu!", "Thông tin vận hành mới đã hiển thị cho khách.");
+    } catch (error) {
+      Alert.alert(
+        "Không lưu được",
+        getApiErrorMessage(error, "Vui lòng kiểm tra lại thông tin và kết nối.")
+      );
+    }
+  };
+
+  const handleSaveProfile = async (payload: OwnerQuickUpdatePayload) => {
+    try {
+      await tools.quickUpdate(payload);
+      setProfileModalVisible(false);
+      Alert.alert("Đã lưu hồ sơ quán!", "Khách đã thấy thông tin mới trên trang quán.");
     } catch (error) {
       Alert.alert(
         "Không lưu được",
@@ -211,6 +227,10 @@ export const OwnerDashboardScreen: React.FC = () => {
                 onOpenReviews={scrollToReviews}
                 onOpenMessages={() => navigation.navigate("OwnerInboxTab")}
               />
+              <ShopProfileProgressCard
+                completeness={activeShop.profileCompleteness}
+                onEdit={() => setProfileModalVisible(true)}
+              />
               <OwnerQuickActions
                 actions={[
                   {
@@ -264,6 +284,13 @@ export const OwnerDashboardScreen: React.FC = () => {
         submitting={tools.savingQuickUpdate}
         onClose={() => setEditModalVisible(false)}
         onSubmit={handleQuickUpdate}
+      />
+      <EditShopProfileModal
+        visible={profileModalVisible}
+        shop={activeShop}
+        submitting={tools.savingQuickUpdate}
+        onClose={() => setProfileModalVisible(false)}
+        onSubmit={handleSaveProfile}
       />
       <RequestShopInfoChangeModal
         visible={infoChangeVisible}

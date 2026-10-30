@@ -10,7 +10,23 @@ import {
 import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { COLORS } from "../../theme/theme";
-import { ExperienceReviewItem, ShopMenuItem } from "../../types/api.types";
+import {
+  ExperienceReviewItem,
+  NoiseLevel,
+  PowerOutletLevel,
+  SeatingComfort,
+  ShopDetailData,
+  ShopMenuItem,
+  WifiQualityLevel,
+} from "../../types/api.types";
+import {
+  NOISE_LEVEL_LABEL,
+  POWER_OUTLET_LABEL,
+  SEATING_LABEL,
+  WIFI_QUALITY_LABEL,
+  brewMethodOptions,
+  strengthOptions,
+} from "../../theme/shopProfile";
 import { SectionCard } from "../ui/SectionCard";
 import { ReviewCard } from "../reviews/ReviewCard";
 import { formatHourAndDay } from "../../utils/formatters";
@@ -52,25 +68,6 @@ export const ShopAnnouncement: React.FC<{ text: string }> = ({ text }) => (
   </View>
 );
 
-// Nhãn tiếng Việt cho các enum SeatingComfort / PowerOutletLevel của backend.
-const SEATING_LABEL: Record<string, string> = {
-  HIGH_TABLE_WORK: "Bàn cao làm việc",
-  ERGONOMIC_SOFA_AND_DESK: "Sofa và bàn làm việc",
-  ERGONOMIC_MIXED: "Ghế đa dạng",
-  HIGH_TABLE_AND_ATTIC: "Bàn cao, gác xép",
-  BALCONY_AND_INDOOR: "Ban công và trong nhà",
-  BAR_AND_GARDEN: "Quầy bar, sân vườn",
-  BAR_AND_COMPACT: "Quầy bar, chỗ nhỏ",
-  COMPACT_COZY: "Nhỏ, ấm cúng",
-  LOW_CHILL_CHAIR: "Ghế thấp thư giãn",
-};
-const OUTLET_LABEL: Record<string, string> = {
-  MANY: "nhiều ổ cắm",
-  MEDIUM: "ổ cắm vừa đủ",
-  FEW: "ít ổ cắm",
-  NONE: "không có ổ cắm",
-};
-
 export const ShopQuickInfoGrid: React.FC<{
   wifiPassword?: string | null;
   seatingComfort?: string | null;
@@ -102,14 +99,127 @@ export const ShopQuickInfoGrid: React.FC<{
         <Text style={styles.infoLabel}>Chỗ ngồi</Text>
       </View>
       <Text style={styles.infoValue} numberOfLines={2}>
-        {SEATING_LABEL[seatingComfort ?? ""] ?? "Đang cập nhật"}
+        {SEATING_LABEL[seatingComfort as SeatingComfort] ?? "Đang cập nhật"}
       </Text>
       {powerOutlets ? (
-        <Text style={styles.infoSub}>{OUTLET_LABEL[powerOutlets] ?? ""}</Text>
+        <Text style={styles.infoSub}>
+          {POWER_OUTLET_LABEL[powerOutlets as PowerOutletLevel] ?? ""}
+        </Text>
       ) : null}
     </View>
   </View>
 );
+
+/** Top 3 điểm mạnh chủ quán tự chọn; ẩn khi chưa chọn. */
+export const ShopStrengths: React.FC<{ codes?: string[] | null }> = ({ codes }) => {
+  const options = strengthOptions(codes);
+  if (options.length === 0) return null;
+  return (
+    <SectionCard
+      title="Điểm mạnh của quán"
+      icon={<Ionicons name="ribbon-outline" size={16} color={COLORS.primary} />}
+    >
+      <View style={styles.strengthRow}>
+        {options.map((o) => (
+          <View key={o.code} style={styles.strengthCard}>
+            <MaterialCommunityIcons name={o.icon} size={22} color={COLORS.accent} />
+            <Text style={styles.strengthLabel} numberOfLines={2}>
+              {o.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </SectionCard>
+  );
+};
+
+type AmenityShop = Pick<
+  ShopDetailData,
+  | "noiseLevel"
+  | "wifiQuality"
+  | "hasAc"
+  | "hasCarParking"
+  | "isPetFriendly"
+  | "parkingInfo"
+  | "hasPastryOrFood"
+  | "allowOutdoorSmoking"
+  | "isOpen247"
+>;
+
+/** Tiện nghi: độ ồn, Wi-Fi, điều hoà, đỗ xe, thú cưng, đồ ăn, hút thuốc, 24/7. */
+export const ShopAmenities: React.FC<{ shop: AmenityShop }> = ({ shop }) => {
+  const rows: Array<{ icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; text: string }> = [];
+  const noise = NOISE_LEVEL_LABEL[shop.noiseLevel as NoiseLevel];
+  if (noise) rows.push({ icon: "volume-medium", text: `Độ ồn: ${noise}` });
+  const wifi = WIFI_QUALITY_LABEL[shop.wifiQuality as WifiQualityLevel];
+  if (wifi) rows.push({ icon: "wifi", text: shop.wifiQuality === "NONE" ? wifi : `Wi-Fi: ${wifi}` });
+  if (shop.hasAc) rows.push({ icon: "air-conditioner", text: "Có điều hoà" });
+  if (shop.isOpen247) rows.push({ icon: "clock-outline", text: "Mở cửa 24/7" });
+  if (shop.hasPastryOrFood) rows.push({ icon: "silverware-fork-knife", text: "Có bánh, đồ ăn" });
+  rows.push(
+    shop.hasCarParking
+      ? { icon: "car", text: "Có chỗ đỗ ô tô" }
+      : { icon: "car", text: "Chỉ gửi xe máy" }
+  );
+  if (shop.isPetFriendly) rows.push({ icon: "paw", text: "Đón thú cưng" });
+  if (shop.allowOutdoorSmoking) rows.push({ icon: "smoking", text: "Có khu hút thuốc ngoài trời" });
+
+  return (
+    <SectionCard
+      title="Tiện nghi"
+      icon={<MaterialCommunityIcons name="table-chair" size={16} color={COLORS.primary} />}
+    >
+      <View style={styles.amenityWrap}>
+        {rows.map((row) => (
+          <View key={row.text} style={styles.amenityChip}>
+            <MaterialCommunityIcons name={row.icon} size={14} color={COLORS.accent} />
+            <Text style={styles.amenityText}>{row.text}</Text>
+          </View>
+        ))}
+      </View>
+      {shop.parkingInfo ? <Text style={styles.amenityNote}>Gửi xe: {shop.parkingInfo}</Text> : null}
+    </SectionCard>
+  );
+};
+
+/** Cà phê: cách pha, rang tại quán, nguồn hạt; ẩn khi chủ quán chưa điền gì. */
+export const ShopCoffeeProfile: React.FC<{
+  brewMethods?: string[] | null;
+  roastsInHouse?: boolean;
+  beanOriginNote?: string | null;
+}> = ({ brewMethods, roastsInHouse, beanOriginNote }) => {
+  const methods = brewMethodOptions(brewMethods);
+  if (methods.length === 0 && !roastsInHouse && !beanOriginNote) return null;
+  return (
+    <SectionCard
+      title="Cà phê"
+      icon={<MaterialCommunityIcons name="coffee-outline" size={16} color={COLORS.primary} />}
+    >
+      {methods.length > 0 ? (
+        <View style={styles.amenityWrap}>
+          {methods.map((m) => (
+            <View key={m.code} style={styles.amenityChip}>
+              <MaterialCommunityIcons name={m.icon} size={14} color={COLORS.accent} />
+              <Text style={styles.amenityText}>{m.label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {roastsInHouse ? (
+        <View style={styles.coffeeLine}>
+          <MaterialCommunityIcons name="fire" size={15} color={COLORS.accent} />
+          <Text style={styles.coffeeText}>Quán tự rang hạt</Text>
+        </View>
+      ) : null}
+      {beanOriginNote ? (
+        <View style={styles.coffeeLine}>
+          <MaterialCommunityIcons name="earth" size={15} color={COLORS.accent} />
+          <Text style={styles.coffeeText}>Nguồn hạt: {beanOriginNote}</Text>
+        </View>
+      ) : null}
+    </SectionCard>
+  );
+};
 
 /** Món "khuyên thử" hiện trước dạng chip nổi bật; phần còn lại của thực đơn liệt kê bên dưới. */
 export const ShopMenuChips: React.FC<{ items: ShopMenuItem[] }> = ({ items }) => {
@@ -256,6 +366,32 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   infoValue: { flexShrink: 1, fontSize: 13, fontWeight: "700", color: COLORS.textMain },
+  strengthRow: { flexDirection: "row", gap: 8 },
+  strengthCard: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.subtle,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
+  },
+  strengthLabel: { fontSize: 12, fontWeight: "700", color: COLORS.textMain, textAlign: "center" },
+  amenityWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  amenityChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  amenityText: { fontSize: 12, color: COLORS.textMain },
+  amenityNote: { fontSize: 12, color: COLORS.textMuted },
+  coffeeLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  coffeeText: { flexShrink: 1, fontSize: 13, color: COLORS.textMain },
   drinkWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   drinkChip: {
     flexDirection: "row",

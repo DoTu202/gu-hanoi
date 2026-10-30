@@ -5,6 +5,8 @@ export * from "./ModerationHistoryCard";
 export * from "./OwnedShopHeroCard";
 export * from "./SignatureMenuSection";
 export * from "./UpdateOperationsModal";
+export * from "./EditShopProfileModal";
+export * from "./ShopProfileProgressCard";
 export * from "./OwnerProfileCard";
 export * from "./FormStepCard";
 export * from "./SubmitShopForm";
