@@ -27,8 +27,19 @@ const INITIAL_HANOI_REGION: Region = {
   latitudeDelta: 0.055,
   longitudeDelta: 0.055,
 };
-/** Mức zoom (latitudeDelta) từ đó trở xuống thì hiện nhãn tên trên mọi marker. */
+/** Mức zoom (latitudeDelta) từ đó trở xuống thì hiện nhãn tên trên các marker trong khung nhìn. */
 const LABEL_ZOOM_THRESHOLD = 0.026;
+
+/**
+ * Quán có nằm trong khung nhìn hiện tại không. Chỉ marker trong khung mới hiện nhãn: bật nhãn
+ * cho cả 95 marker cùng lúc khiến native chụp lại mọi marker và bản đồ đứng hình.
+ */
+function isInRegion(shop: NearbyShopItem, region: Region): boolean {
+  return (
+    Math.abs(shop.latitude - region.latitude) <= region.latitudeDelta / 2 &&
+    Math.abs(shop.longitude - region.longitude) <= region.longitudeDelta / 2
+  );
+}
 /** Kéo bản đồ lệch khỏi tâm tìm kiếm quá ngưỡng này (độ) thì gợi ý "Tìm tại khu vực này". */
 const SEARCH_AREA_THRESHOLD_DEG = 0.012;
 
@@ -41,8 +52,8 @@ export const MapScreen: React.FC = () => {
   const { setSearchCenter, setSelectedShop } = map;
 
   const mapRef = useRef<MapView | null>(null);
-  const [mapCenter, setMapCenter] = useState<LatLng>(DEFAULT_HANOI_CENTER);
-  const [currentDelta, setCurrentDelta] = useState<number>(INITIAL_HANOI_REGION.latitudeDelta);
+  const [region, setRegion] = useState<Region>(INITIAL_HANOI_REGION);
+  const currentDelta = region.latitudeDelta;
   const [showSearchAreaBtn, setShowSearchAreaBtn] = useState<boolean>(false);
 
   // Ref cho giá trị đổi liên tục (zoom, GPS) để `handleSelectShop` giữ identity ổn định
@@ -97,18 +108,17 @@ export const MapScreen: React.FC = () => {
     [setSelectedShop, animateTo]
   );
 
-  const handleRegionChangeComplete = (region: Region) => {
-    setCurrentDelta(region.latitudeDelta);
-    setMapCenter({ lat: region.latitude, lng: region.longitude });
+  const handleRegionChangeComplete = (next: Region) => {
+    setRegion(next);
     const distDeg = Math.hypot(
-      region.latitude - map.searchCenter.lat,
-      region.longitude - map.searchCenter.lng
+      next.latitude - map.searchCenter.lat,
+      next.longitude - map.searchCenter.lng
     );
     if (distDeg > SEARCH_AREA_THRESHOLD_DEG) setShowSearchAreaBtn(true);
   };
 
   const handleSearchThisArea = () => {
-    setSearchCenter(mapCenter);
+    setSearchCenter({ lat: region.latitude, lng: region.longitude });
     setShowSearchAreaBtn(false);
   };
 
@@ -167,7 +177,7 @@ export const MapScreen: React.FC = () => {
               key={shop.id}
               shop={shop}
               isSelected={isSelected}
-              showLabel={isSelected || isZoomedIn}
+              showLabel={isSelected || (isZoomedIn && isInRegion(shop, region))}
               onPress={handleSelectShop}
             />
           );
