@@ -37,6 +37,8 @@ export type AdminTabParamList = {
 
 export type RootStackParamList = {
   Auth: undefined;
+  ForgotPassword: { email?: string } | undefined;
+  VerifyEmail: { email: string };
   UserTabs: NavigatorScreenParams<UserTabParamList> | undefined;
   OwnerTabs: NavigatorScreenParams<OwnerTabParamList> | undefined;
   AdminTabs: NavigatorScreenParams<AdminTabParamList> | undefined;

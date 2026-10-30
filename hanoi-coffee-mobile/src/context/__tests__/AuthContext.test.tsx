@@ -147,6 +147,103 @@ describe("AuthContext", () => {
     expect(auth.current.user).toBeNull();
   });
 
+  it("đăng ký: chưa lưu token, chưa đăng nhập; trả email cần xác minh", async () => {
+    api.post.mockResolvedValue({ data: { verificationRequired: true, email: "new@gu.vn" } });
+    const auth = await renderAuth();
+
+    let pending = { email: "" };
+    await act(async () => {
+      pending = await auth.current.register({
+        email: " New@Gu.VN ",
+        password: "Test1234!",
+        fullName: "Gu",
+      });
+    });
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/auth/register",
+      expect.objectContaining({ email: "new@gu.vn" })
+    );
+    expect(pending).toEqual({ email: "new@gu.vn" });
+    expect(await SecureStore.getItemAsync(ACCESS)).toBeNull();
+    expect(auth.current.user).toBeNull();
+  });
+
+  it("nhập đúng mã xác minh: lưu token và vào app", async () => {
+    api.post.mockResolvedValue({ data: { accessToken: "accV", refreshToken: "refV" } });
+    const auth = await renderAuth();
+
+    await act(() => auth.current.verifyEmail(" New@Gu.vn", "654321"));
+
+    expect(api.post).toHaveBeenCalledWith("/auth/verify-email", {
+      email: "new@gu.vn",
+      code: "654321",
+    });
+    expect(await SecureStore.getItemAsync(ACCESS)).toBe("accV");
+    expect(auth.current.user).toEqual(ME);
+  });
+
+  it("quên mật khẩu: gửi email đã chuẩn hoá, trả thông báo của server", async () => {
+    api.post.mockResolvedValue({ data: { message: "Nếu email này đã đăng ký..." } });
+    const auth = await renderAuth();
+
+    let message = "";
+    await act(async () => {
+      message = await auth.current.requestPasswordReset(" Me@Gu.VN ");
+    });
+
+    expect(api.post).toHaveBeenCalledWith("/auth/forgot-password", { email: "me@gu.vn" });
+    expect(message).toBe("Nếu email này đã đăng ký...");
+  });
+
+  it("đặt lại mật khẩu bằng mã: lưu token mới và vào app luôn", async () => {
+    api.post.mockResolvedValue({ data: { accessToken: "acc3", refreshToken: "ref3" } });
+    const auth = await renderAuth();
+
+    await act(() => auth.current.resetPassword("Me@Gu.vn", "123456", "MatKhauMoi9"));
+
+    expect(api.post).toHaveBeenCalledWith("/auth/reset-password", {
+      email: "me@gu.vn",
+      code: "123456",
+      newPassword: "MatKhauMoi9",
+    });
+    expect(await SecureStore.getItemAsync(ACCESS)).toBe("acc3");
+    expect(await SecureStore.getItemAsync(REFRESH)).toBe("ref3");
+    expect(auth.current.user).toEqual(ME);
+  });
+
+  it("đăng nhập Google: gửi ID token (vai trò, tên quán chỉ khi là chủ quán) và lưu token", async () => {
+    api.post.mockResolvedValue({ data: { accessToken: "accG", refreshToken: "refG" } });
+    const auth = await renderAuth();
+
+    await act(() => auth.current.loginWithGoogle("google-id-token", "USER", "Bỏ qua"));
+    expect(api.post).toHaveBeenLastCalledWith("/auth/google", {
+      idToken: "google-id-token",
+      role: "USER",
+      businessName: undefined,
+    });
+
+    await act(() => auth.current.loginWithGoogle("google-id-token", "SHOP_OWNER", " Nomi "));
+    expect(api.post).toHaveBeenLastCalledWith("/auth/google", {
+      idToken: "google-id-token",
+      role: "SHOP_OWNER",
+      businessName: "Nomi",
+    });
+    expect(await SecureStore.getItemAsync(ACCESS)).toBe("accG");
+    expect(auth.current.user).toEqual(ME);
+  });
+
+  it("xoá tài khoản Google (không mật khẩu) không gửi mật khẩu", async () => {
+    await SecureStore.setItemAsync(ACCESS, "a");
+    api.delete.mockResolvedValue({});
+    const auth = await renderAuth();
+
+    await act(() => auth.current.deleteAccount());
+
+    expect(api.delete).toHaveBeenCalledWith("/auth/me", { data: {} });
+    expect(auth.current.user).toBeNull();
+  });
+
   it("cập nhật hồ sơ gu tải lại hồ sơ và làm mới gợi ý quán", async () => {
     api.patch.mockResolvedValue({});
     const auth = await renderAuth();

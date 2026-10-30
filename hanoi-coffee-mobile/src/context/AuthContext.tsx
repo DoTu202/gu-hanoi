@@ -11,6 +11,7 @@ import { clearTokens, getAccessToken, saveTokens } from "../api/tokenStorage";
 import { queryClient, queryKeys } from "../api/queryClient";
 import { onSessionExpired } from "../api/sessionEvents";
 import { accountApi } from "../api/endpoints/account.api";
+import { signOutOfGoogle } from "../auth/googleSignIn";
 import {
   forgetPushToken,
   registerForPushNotifications,
@@ -35,15 +36,27 @@ export interface RegisterPayload {
 interface AuthContextValue {
   user: UserProfile | null;
   isLoadingAuth: boolean;
+  /** Email chưa xác minh: ném lỗi mà `isEmailNotVerifiedError` (api/authErrors) nhận ra. */
   login: (email: string, password: string) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  /** Chưa đăng nhập: trả email cần xác minh, mã đã được gửi tới đó (xem `verifyEmail`). */
+  register: (payload: RegisterPayload) => Promise<{ email: string }>;
+  /** Nhập mã xác minh email, rồi đăng nhập luôn. */
+  verifyEmail: (email: string, code: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateTasteProfile: (dto: Partial<UserTasteProfile>) => Promise<void>;
   updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
   /** Trả về thông báo từ server; các thiết bị khác bị đăng xuất. */
   changePassword: (currentPassword: string, newPassword: string) => Promise<string>;
-  deleteAccount: (password: string) => Promise<void>;
+  /** `password` bỏ trống với tài khoản chỉ đăng nhập bằng Google. */
+  deleteAccount: (password?: string) => Promise<void>;
+  /** Gửi mã đặt lại mật khẩu; trả thông báo của server. */
+  requestPasswordReset: (email: string) => Promise<string>;
+  /** Đặt mật khẩu mới bằng mã trong email, rồi đăng nhập luôn. */
+  resetPassword: (email: string, code: string, newPassword: string) => Promise<void>;
+  /** ID token từ Google; vai trò chỉ dùng khi tài khoản Google này mới. */
+  loginWithGoogle: (idToken: string, role?: UserRole, businessName?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -110,13 +123,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshProfile]
   );
 
-  const register = useCallback(
-    async (payload: RegisterPayload) => {
-      const res = await apiClient.post<AuthResponse>("/auth/register", payload);
+  const loginWithGoogle = useCallback(
+    async (idToken: string, role?: UserRole, businessName?: string) => {
+      const res = await apiClient.post<AuthResponse>("/auth/google", {
+        idToken,
+        role,
+        businessName: role === "SHOP_OWNER" ? businessName?.trim() || undefined : undefined,
+      });
       await persistTokens(res.data);
       await refreshProfile();
     },
     [refreshProfile]
+  );
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const res = await apiClient.post<{ email: string }>("/auth/register", {
+      ...payload,
+      email: payload.email.trim().toLowerCase(),
+    });
+    return { email: res.data.email };
+  }, []);
+
+  const verifyEmail = useCallback(
+    async (email: string, code: string) => {
+      const res = await accountApi.verifyEmail(email.trim().toLowerCase(), code);
+      await persistTokens(res);
+      await refreshProfile();
+    },
+    [refreshProfile]
+  );
+
+  const resendVerification = useCallback(
+    (email: string) => accountApi.resendVerification(email.trim().toLowerCase()),
+    []
   );
 
   const logout = useCallback(async () => {
@@ -128,6 +167,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       // Luôn xoá phiên cục bộ, kể cả khi request lỗi.
     } finally {
       await clearTokens();
+      await signOutOfGoogle();
       clearLocalSession();
     }
   }, [clearLocalSession]);
@@ -158,7 +198,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const deleteAccount = useCallback(
-    async (password: string) => {
+    async (password?: string) => {
       await accountApi.deleteAccount(password);
       // Server đã xoá token thiết bị cùng tài khoản; chỉ cần quên token cục bộ.
       await forgetPushToken();
@@ -169,30 +209,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [clearLocalSession]
   );
 
+  const requestPasswordReset = useCallback(
+    (email: string) => accountApi.requestPasswordReset(email.trim().toLowerCase()),
+    []
+  );
+
+  const resetPassword = useCallback(
+    async (email: string, code: string, newPassword: string) => {
+      const res = await accountApi.resetPassword(email.trim().toLowerCase(), code, newPassword);
+      await persistTokens(res);
+      await refreshProfile();
+    },
+    [refreshProfile]
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       isLoadingAuth,
       login,
       register,
+      verifyEmail,
+      resendVerification,
       logout,
       refreshProfile,
       updateTasteProfile,
       updateProfile,
       changePassword,
       deleteAccount,
+      requestPasswordReset,
+      resetPassword,
+      loginWithGoogle,
     }),
     [
       user,
       isLoadingAuth,
       login,
       register,
+      verifyEmail,
+      resendVerification,
       logout,
       refreshProfile,
       updateTasteProfile,
       updateProfile,
       changePassword,
       deleteAccount,
+      requestPasswordReset,
+      resetPassword,
+      loginWithGoogle,
     ]
   );
 

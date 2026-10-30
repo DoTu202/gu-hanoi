@@ -55,7 +55,7 @@ export const AccountSettingsCard: React.FC<AccountSettingsCardProps> = ({
         ) : null}
         <SettingsRow
           icon="key-outline"
-          label="Đổi mật khẩu"
+          label={user?.hasPassword === false ? "Đặt mật khẩu" : "Đổi mật khẩu"}
           onPress={() => setActive("password")}
         />
         {user?.role !== "ADMIN" ? (
@@ -172,7 +172,7 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
 };
 
 const ChangePasswordModal: React.FC<ModalProps> = ({ visible, onClose }) => {
-  const { changePassword } = useAuth();
+  const { user, changePassword } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -211,6 +211,20 @@ const ChangePasswordModal: React.FC<ModalProps> = ({ visible, onClose }) => {
     }
   };
 
+  // Tài khoản chỉ đăng nhập bằng Google chưa có mật khẩu để "đổi".
+  if (user?.hasPassword === false) {
+    return (
+      <BottomSheetModal visible={visible} onClose={onClose} kicker="Bảo mật" title="Đặt mật khẩu">
+        <Text style={styles.sub}>
+          Tài khoản của bạn đăng nhập bằng Google nên chưa có mật khẩu. Để đặt mật khẩu: đăng xuất,
+          chọn "Quên mật khẩu?" ở màn đăng nhập và nhập {user.email}. Mã xác nhận sẽ được gửi tới
+          email này.
+        </Text>
+        <PrimaryButton label="Đã hiểu" icon="checkmark-outline" variant="ghost" onPress={onClose} />
+      </BottomSheetModal>
+    );
+  }
+
   return (
     <BottomSheetModal visible={visible} onClose={onClose} kicker="Bảo mật" title="Đổi mật khẩu">
       <Text style={styles.sub}>
@@ -226,6 +240,8 @@ const ChangePasswordModal: React.FC<ModalProps> = ({ visible, onClose }) => {
 
 const DeleteAccountModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   const { user, deleteAccount } = useAuth();
+  // Tài khoản Google không có mật khẩu: phiên đăng nhập là đủ để xác nhận.
+  const needsPassword = user?.hasPassword !== false;
   const [password, setPassword] = useState("");
   const [deleting, setDeleting] = useState(false);
 
@@ -233,7 +249,7 @@ const DeleteAccountModal: React.FC<ModalProps> = ({ visible, onClose }) => {
     setDeleting(true);
     try {
       // Thành công thì AuthContext xoá phiên và app quay về màn đăng nhập.
-      await deleteAccount(password);
+      await deleteAccount(needsPassword ? password : undefined);
     } catch (error) {
       setDeleting(false);
       Alert.alert("Không thể xoá tài khoản", getApiErrorMessage(error, "Vui lòng thử lại."));
@@ -241,7 +257,7 @@ const DeleteAccountModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   };
 
   const handleDelete = () => {
-    if (!password) {
+    if (needsPassword && !password) {
       Alert.alert("Thiếu mật khẩu", "Vui lòng nhập mật khẩu để xác nhận.");
       return;
     }
@@ -276,12 +292,14 @@ const DeleteAccountModal: React.FC<ModalProps> = ({ visible, onClose }) => {
           </Text>
         ) : null}
       </View>
-      <FormField
-        label="Nhập mật khẩu để xác nhận"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
+      {needsPassword ? (
+        <FormField
+          label="Nhập mật khẩu để xác nhận"
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+        />
+      ) : null}
       <PrimaryButton
         label="Xoá tài khoản của tôi"
         icon="trash-outline"

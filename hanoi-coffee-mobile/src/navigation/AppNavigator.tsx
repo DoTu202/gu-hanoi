@@ -28,6 +28,8 @@ import {
 
 // Auth Screen
 import { AuthScreen } from "../screens/auth/AuthScreen";
+import { ForgotPasswordScreen } from "../screens/auth/ForgotPasswordScreen";
+import { VerifyEmailScreen } from "../screens/auth/VerifyEmailScreen";
 
 // USER Role Screens
 import { HomeScreen } from "../screens/user/HomeScreen";
@@ -60,7 +62,7 @@ type TabIcons = Record<string, [IoniconsName, IoniconsName]>;
 
 /**
  * Tuỳ chọn tab dùng chung cho cả 3 vai trò: nền sáng, tab đang chọn có icon trong
- * "viên thuốc" màu cam nhạt và nhãn cam đậm.
+ * "viên thuốc" màu nhạt và nhãn màu nhấn.
  */
 function tabScreenOptions(icons: TabIcons) {
   return ({ route }: { route: { name: string } }) => ({
@@ -80,9 +82,6 @@ function tabScreenOptions(icons: TabIcons) {
   });
 }
 
-// ============================================================================
-// 1. BOTTOM TABS CHO VAI TRÒ USER (KHÁCH HÀNG)
-// ============================================================================
 const USER_TAB_ICONS: TabIcons = {
   UserHome: ["home-outline", "home"],
   UserMap: ["map-outline", "map"],
@@ -103,9 +102,6 @@ function UserBottomTabs() {
   );
 }
 
-// ============================================================================
-// 2. BOTTOM TABS CHO VAI TRÒ SHOP_OWNER (CHỦ QUÁN)
-// ============================================================================
 const OWNER_TAB_ICONS: TabIcons = {
   OwnerDashboardTab: ["storefront-outline", "storefront"],
   OwnerSubmitTab: ["add-circle-outline", "add-circle"],
@@ -140,9 +136,6 @@ function OwnerBottomTabs() {
   );
 }
 
-// ============================================================================
-// 3. BOTTOM TABS CHO VAI TRÒ ADMIN (QUẢN TRỊ VIÊN)
-// ============================================================================
 const ADMIN_TAB_ICONS: TabIcons = {
   AdminModerationTab: ["shield-checkmark-outline", "shield-checkmark"],
   AdminCatalogTab: ["layers-outline", "layers"],
@@ -182,13 +175,8 @@ function AdminBottomTabs() {
   );
 }
 
-// ============================================================================
-// ROOT NAVIGATOR ĐIỀU PHỐI THEO TRẠNG THÁI ĐĂNG NHẬP & ROLE
-// ============================================================================
-/**
- * Push notification: làm mới badge khi có thông báo lúc app đang mở, và mở đúng màn hình khi
- * người dùng bấm vào thông báo (kể cả khi app được mở từ trạng thái tắt hẳn).
- */
+
+// ROOT NAVIGATOR 
 function useNotificationNavigation(role: UserRole | undefined) {
   const client = useQueryClient();
   const lastResponse = Notifications.useLastNotificationResponse();
@@ -231,7 +219,11 @@ export const AppNavigator: React.FC = () => {
     <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!user ? (
-          <Stack.Screen name="Auth" component={AuthScreen} />
+          <>
+            <Stack.Screen name="Auth" component={AuthScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+            <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
+          </>
         ) : user.role === "ADMIN" ? (
           <>
             <Stack.Screen name="AdminTabs" component={AdminBottomTabs} />
