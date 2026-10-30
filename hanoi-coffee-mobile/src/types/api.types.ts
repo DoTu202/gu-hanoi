@@ -45,6 +45,9 @@ export interface UserProfile {
   businessName?: string | null;
   isVerifiedOwner?: boolean;
   tasteProfile?: UserTasteProfile | null;
+  authProvider?: "LOCAL" | "GOOGLE" | "PHONE";
+  /** `false` với tài khoản chỉ đăng nhập bằng Google: ẩn các ô mật khẩu. */
+  hasPassword?: boolean;
 }
 
 export interface AuthResponse {
@@ -211,6 +214,15 @@ export interface ShopDetailData {
   seatingComfort: string;
   powerOutlets: string;
   noiseLevel: string;
+  parkingInfo?: string | null;
+  hasPastryOrFood?: boolean;
+  allowOutdoorSmoking?: boolean;
+  isOpen247?: boolean;
+  /** Hồ sơ do chủ quán điền; mảng rỗng khi chưa điền. */
+  strengths?: string[];
+  brewMethods?: string[];
+  roastsInHouse?: boolean;
+  beanOriginNote?: string | null;
   editorialDrinkScore: number;
   editorialServiceScore: number;
   editorialSpaceScore: number;
@@ -325,6 +337,20 @@ export interface OwnedShopItem {
   parkingInfo?: string | null;
   hasCarParking: boolean;
   isPetFriendly: boolean;
+  wifiQuality?: WifiQualityLevel;
+  powerOutlets?: PowerOutletLevel;
+  seatingComfort?: SeatingComfort;
+  noiseLevel?: NoiseLevel;
+  hasAc?: boolean;
+  hasPastryOrFood?: boolean;
+  allowOutdoorSmoking?: boolean;
+  isOpen247?: boolean;
+  strengths?: string[];
+  brewMethods?: string[];
+  roastsInHouse?: boolean;
+  beanOriginNote?: string | null;
+  /** Có trong `merchant/my-shops` và mọi phản hồi sửa quán của chủ quán. */
+  profileCompleteness?: ProfileCompleteness;
   editorialDrinkScore: number;
   editorialServiceScore: number;
   editorialSpaceScore: number;
@@ -389,6 +415,51 @@ export interface OwnerQuickUpdatePayload {
   ownerAnnouncementMarkdown?: string | null;
   coverImageUrl?: string | null;
   galleryImages?: string[];
+  wifiQuality?: WifiQualityLevel;
+  powerOutlets?: PowerOutletLevel;
+  seatingComfort?: SeatingComfort;
+  noiseLevel?: NoiseLevel;
+  hasAc?: boolean;
+  hasPastryOrFood?: boolean;
+  allowOutdoorSmoking?: boolean;
+  isOpen247?: boolean;
+  /** Mã trong `BREW_METHOD_META` (theme/shopProfile.ts). */
+  brewMethods?: string[];
+  roastsInHouse?: boolean;
+  beanOriginNote?: string | null;
+  /** Tối đa 3 mã trong `STRENGTH_META`, theo thứ tự hiển thị. */
+  strengths?: string[];
+  /** 1–3 mã phong cách; mã đầu là phong cách chính (màu ghim trên bản đồ). */
+  tagCodes?: string[];
+}
+
+export type WifiQualityLevel = "GOOD" | "MEDIUM" | "POOR" | "NONE";
+export type PowerOutletLevel = "MANY" | "MEDIUM" | "FEW" | "NONE";
+export type NoiseLevel = "QUIET" | "MODERATE" | "LIVELY";
+export type SeatingComfort =
+  | "HIGH_TABLE_WORK"
+  | "ERGONOMIC_SOFA_AND_DESK"
+  | "ERGONOMIC_MIXED"
+  | "HIGH_TABLE_AND_ATTIC"
+  | "BALCONY_AND_INDOOR"
+  | "BAR_AND_GARDEN"
+  | "BAR_AND_COMPACT"
+  | "COMPACT_COZY"
+  | "LOW_CHILL_CHAIR";
+
+/** Mục hồ sơ quán còn thiếu (khớp `PROFILE_ITEMS` ở backend). */
+export type ProfileItem =
+  | "COVER_IMAGE"
+  | "GALLERY"
+  | "STYLE_TAGS"
+  | "STRENGTHS"
+  | "BREW_METHODS"
+  | "BEAN_ORIGIN"
+  | "MENU";
+
+export interface ProfileCompleteness {
+  percent: number;
+  missing: ProfileItem[];
 }
 
 export interface OwnerReviewsPage extends CursorPage<ExperienceReviewItem> {
@@ -509,7 +580,6 @@ export interface AdminCatalogShopItem {
 export interface OwnerInboxConversationItem {
   conversationId: string;
   customerName: string;
-  customerEmail?: string;
   shopId: string;
   shopName: string;
   shopSlug: string;

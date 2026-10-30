@@ -1,8 +1,8 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS } from "../../theme/theme";
 import { ChatConversationItem, ChatMessageItem, ChatShopSummary } from "../../types/api.types";
 import { formatMessageTime } from "../../utils/formatters";
@@ -70,14 +70,10 @@ export const ConversationSelector: React.FC<{
             style={[styles.convChip, isCurrent && styles.convChipActive]}
             onPress={() => onSelect(conv.shop.slug)}
           >
-            <Image
-              source={{
-                uri: getShopCoverImage(
-                  conv.shop.slug,
-                  conv.shop.coverImageUrl,
-                  conv.shop.primaryStyleCode
-                ),
-              }}
+            <ShopPhoto
+              uri={conv.shop.coverImageUrl}
+              styleCode={conv.shop.primaryStyleCode}
+              variant="thumb"
               style={styles.convAvatar}
             />
             <View style={{ maxWidth: 115 }}>
@@ -103,8 +99,10 @@ export const ActiveShopBanner: React.FC<{
   onOpenShop: () => void;
 }> = ({ shop, onOpenShop }) => (
   <View style={styles.banner}>
-    <Image
-      source={{ uri: getShopCoverImage(shop.slug, shop.coverImageUrl, shop.primaryStyleCode) }}
+    <ShopPhoto
+      uri={shop.coverImageUrl}
+      styleCode={shop.primaryStyleCode}
+      variant="thumb"
       style={styles.bannerImg}
     />
     <View style={{ flex: 1 }}>

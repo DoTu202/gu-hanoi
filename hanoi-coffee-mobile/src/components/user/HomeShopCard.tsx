@@ -1,12 +1,12 @@
 import React from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../ui/Text";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
-import { getShopCoverImage } from "../../theme/shopImages";
 import { COLORS, RADIUS, SHADOW, SPACING, getStyleMeta } from "../../theme/theme";
 import { NearbyShopItem } from "../../types/api.types";
 import { BookmarkButton } from "../ui/BookmarkButton";
+import { ShopPhoto } from "../ui/ShopPhoto";
 
 export interface HomeShopCardProps {
   shop: NearbyShopItem;
@@ -17,17 +17,17 @@ export interface HomeShopCardProps {
 /** "Đang mở" / "Tạm nghỉ" / "Đã đóng" theo dữ liệu nearby. */
 function openStatus(shop: NearbyShopItem) {
   if (shop.isOpenNow) {
-    return { label: "Đang mở", icon: "time-outline" as const, fg: COLORS.success, bg: COLORS.successSoft };
+    return { label: "Đang mở", dot: COLORS.success };
   }
   if (shop.temporarilyClosedUntil) {
-    return { label: "Tạm nghỉ", icon: "pause-circle-outline" as const, fg: COLORS.warning, bg: COLORS.warningSoft };
+    return { label: "Tạm nghỉ", dot: COLORS.warning };
   }
-  return { label: "Đã đóng", icon: "moon-outline" as const, fg: COLORS.danger, bg: COLORS.dangerSoft };
+  return { label: "Đã đóng", dot: COLORS.danger };
 }
 
 /**
- * Thẻ quán trên feed Trang chủ. Chạm cả thẻ để mở chi tiết; nút nhỏ bên phải để định vị
- * trên bản đồ; tim để lưu quán.
+ * Thẻ quán trên feed Trang chủ (photo-first): ảnh lớn bo góc, thông tin gọn bên dưới.
+ * Chạm cả thẻ để mở chi tiết; nút định vị trên ảnh để xem trên bản đồ; tim để lưu quán.
  */
 export const HomeShopCard: React.FC<HomeShopCardProps> = React.memo(
   ({ shop, onOpenDetail, onLocateOnMap }) => {
@@ -37,7 +37,6 @@ export const HomeShopCard: React.FC<HomeShopCardProps> = React.memo(
       shop.distanceMeters >= 1000
         ? `${(shop.distanceMeters / 1000).toFixed(1)} km`
         : `${shop.distanceMeters} m`;
-    const coverUri = getShopCoverImage(shop.slug, shop.coverImageUrl, shop.primaryStyleCode);
     const status = openStatus(shop);
 
     return (
@@ -48,87 +47,59 @@ export const HomeShopCard: React.FC<HomeShopCardProps> = React.memo(
         accessibilityRole="button"
         accessibilityLabel={`${shop.name}, ${status.label}, cách ${distance}`}
       >
-        <View style={styles.coverWrapper}>
-          <Image source={{ uri: coverUri }} style={styles.coverImg} resizeMode="cover" />
-          <View style={styles.coverTop}>
-            <View style={styles.scoreBadge}>
-              <Ionicons name="star" size={rf(11)} color={COLORS.star} />
-              <Text style={styles.scoreText}>{shop.experienceScore.toFixed(1)}</Text>
+        <ShopPhoto
+          uri={shop.coverImageUrl}
+          styleCode={shop.primaryStyleCode}
+          style={[styles.photo, { height: rf(212) }]}
+        >
+          <View style={styles.photoTop}>
+            <View style={styles.glassPill}>
+              <View style={[styles.statusDot, { backgroundColor: status.dot }]} />
+              <Text style={styles.glassPillText}>{status.label}</Text>
             </View>
-            <BookmarkButton shopId={shop.id} size={rf(19)} style={styles.heartBtn} />
+            <BookmarkButton shopId={shop.id} size={rf(19)} style={styles.roundBtn} />
           </View>
-        </View>
+          <TouchableOpacity
+            style={[styles.roundBtn, styles.mapBtn]}
+            onPress={() => onLocateOnMap(shop)}
+            hitSlop={6}
+            accessibilityLabel={`Xem ${shop.name} trên bản đồ`}
+          >
+            <Ionicons name="navigate" size={rf(16)} color={COLORS.accent} />
+          </TouchableOpacity>
+        </ShopPhoto>
 
         <View style={styles.body}>
-          <View style={styles.metaRow}>
-            <View style={[styles.pill, { backgroundColor: status.bg }]}>
-              <Ionicons name={status.icon} size={rf(12)} color={status.fg} />
-              <Text style={[styles.pillText, { color: status.fg }]}>{status.label}</Text>
-            </View>
-            <View style={[styles.pill, { backgroundColor: COLORS.subtle }]}>
-              <MaterialCommunityIcons name={styleMeta.iconName} size={rf(12)} color={styleMeta.color} />
-              <Text style={[styles.pillText, { color: COLORS.textMain }]} numberOfLines={1}>
-                {styleMeta.nameVi}
-              </Text>
-            </View>
-          </View>
-
           <View style={styles.titleRow}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.shopName, { fontSize: rf(16) }]} numberOfLines={1}>
-                {shop.name}
-              </Text>
-              <Text style={[styles.shopAddress, { fontSize: rf(12.5) }]} numberOfLines={1}>
-                {shop.district} · {distance} · {shop.addressLine}
+            <Text style={[styles.shopName, { fontSize: rf(17) }]} numberOfLines={1}>
+              {shop.name}
+            </Text>
+            <View style={styles.score}>
+              <Ionicons name="star" size={rf(13)} color={COLORS.star} />
+              <Text style={[styles.scoreText, { fontSize: rf(14) }]}>
+                {shop.experienceScore.toFixed(1)}
               </Text>
             </View>
-            <TouchableOpacity
-              style={styles.mapBtn}
-              onPress={() => onLocateOnMap(shop)}
-              hitSlop={6}
-              accessibilityLabel={`Xem ${shop.name} trên bản đồ`}
-            >
-              <Ionicons name="navigate" size={rf(16)} color={COLORS.accent} />
-            </TouchableOpacity>
           </View>
-
-          <Text style={[styles.summaryText, { fontSize: rf(13) }]} numberOfLines={2}>
-            {shop.shortSummary}
+          <Text style={[styles.meta, { fontSize: rf(13) }]} numberOfLines={1}>
+            <Text style={styles.metaStyle}>{styleMeta.nameVi}</Text>
+            {`  ·  ${shop.district}  ·  ${distance}`}
           </Text>
-
-          <View style={styles.pillarRow}>
-            <Pillar label="Đồ uống" value={shop.drinkScore} />
-            <View style={styles.pillarDivider} />
-            <Pillar label="Phục vụ" value={shop.serviceScore} />
-            <View style={styles.pillarDivider} />
-            <Pillar label="Không gian" value={shop.spaceScore} />
-          </View>
+          {shop.shortSummary ? (
+            <Text style={[styles.summary, { fontSize: rf(13) }]} numberOfLines={2}>
+              {shop.shortSummary}
+            </Text>
+          ) : null}
         </View>
       </TouchableOpacity>
     );
   }
 );
 
-const Pillar: React.FC<{ label: string; value: number }> = ({ label, value }) => (
-  <View style={styles.pillar}>
-    <Text style={styles.pillarValue}>{value.toFixed(1)}</Text>
-    <Text style={styles.pillarLabel}>{label}</Text>
-  </View>
-);
-
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: RADIUS.xl,
-    overflow: "hidden",
-    ...SHADOW.card,
-  },
-  coverWrapper: {
-    height: 176,
-    backgroundColor: COLORS.subtle,
-  },
-  coverImg: { width: "100%", height: "100%" },
-  coverTop: {
+  card: { marginBottom: SPACING.xs },
+  photo: { borderRadius: RADIUS.xl },
+  photoTop: {
     position: "absolute",
     top: SPACING.sm,
     left: SPACING.sm,
@@ -137,58 +108,33 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  scoreBadge: {
+  glassPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(43, 29, 20, 0.72)",
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    gap: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: RADIUS.pill,
   },
-  scoreText: { color: COLORS.white, fontWeight: "700", fontSize: 12.5 },
-  heartBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(255, 255, 255, 0.92)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  body: { padding: SPACING.md, gap: SPACING.xs },
-  metaRow: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-    maxWidth: "62%",
-  },
-  pillText: { fontSize: 11.5, fontWeight: "600" },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  shopName: { fontWeight: "700", color: COLORS.textMain },
-  shopAddress: { color: COLORS.textMuted, marginTop: 2 },
-  mapBtn: {
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  glassPillText: { fontSize: 12, fontWeight: "700", color: COLORS.textMain },
+  roundBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: COLORS.brandSoft,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
     alignItems: "center",
     justifyContent: "center",
+    ...SHADOW.card,
   },
-  summaryText: { color: COLORS.textMain, lineHeight: 19 },
-  pillarRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.background,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.xs,
-    marginTop: 4,
-  },
-  pillar: { flex: 1, alignItems: "center" },
-  pillarValue: { fontSize: 14, fontWeight: "700", color: COLORS.textMain },
-  pillarLabel: { fontSize: 11, color: COLORS.textMuted },
-  pillarDivider: { width: 1, height: 22, backgroundColor: COLORS.border },
+  mapBtn: { position: "absolute", right: SPACING.sm, bottom: SPACING.sm },
+  body: { paddingTop: SPACING.sm, paddingHorizontal: 2, gap: 3 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  shopName: { flex: 1, fontWeight: "800", color: COLORS.textMain },
+  score: { flexDirection: "row", alignItems: "center", gap: 3 },
+  scoreText: { fontWeight: "700", color: COLORS.textMain },
+  meta: { color: COLORS.textMuted },
+  metaStyle: { fontWeight: "700", color: COLORS.textMain },
+  summary: { color: COLORS.textMain, lineHeight: 19, marginTop: 2 },
 });

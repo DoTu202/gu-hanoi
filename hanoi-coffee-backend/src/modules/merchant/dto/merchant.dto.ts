@@ -1,9 +1,12 @@
 import { PartialType } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsDateString,
+  IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -16,7 +19,19 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import {
+  NoiseLevel,
+  PowerOutletLevel,
+  SeatingComfort,
+  WifiQuality,
+} from '@prisma/client';
 import { IsCloudinaryImageUrl } from '../../../common/validators/is-cloudinary-image-url.js';
+import {
+  BREW_METHODS,
+  MAX_SHOP_STRENGTHS,
+  MAX_STYLE_TAGS,
+  SHOP_STRENGTHS,
+} from '../../shops/shop-profile.js';
 import { CursorPaginationQueryDto } from '../../../common/pagination/cursor-pagination.dto.js';
 import {
   MAX_GALLERY_IMAGES,
@@ -38,8 +53,8 @@ export type MenuCategory = (typeof MENU_CATEGORIES)[number];
 export const MAX_MENU_ITEMS = 60;
 export const MAX_CLOSURE_DAYS = 90;
 
-// Operational fields an owner can change without admin review. Identity
-// fields (name, address, location, tags, summary) still go through
+// Operational and profile fields an owner can change without admin review.
+// Identity fields (name, address, location, summary) still go through
 // `PATCH merchant/shops/:shopId/update-request`. Send null to clear the
 // nullable text fields or the cover image.
 export class OwnerQuickUpdateShopDto {
@@ -107,6 +122,93 @@ export class OwnerQuickUpdateShopDto {
   @ArrayMaxSize(MAX_GALLERY_IMAGES)
   @IsCloudinaryImageUrl({ each: true })
   galleryImages?: string[];
+
+  // Workspace amenities.
+  @IsOptional()
+  @IsEnum(WifiQuality, {
+    message: `wifiQuality chỉ chấp nhận: ${Object.values(WifiQuality).join(', ')}`,
+  })
+  wifiQuality?: WifiQuality;
+
+  @IsOptional()
+  @IsEnum(PowerOutletLevel, {
+    message: `powerOutlets chỉ chấp nhận: ${Object.values(PowerOutletLevel).join(', ')}`,
+  })
+  powerOutlets?: PowerOutletLevel;
+
+  @IsOptional()
+  @IsEnum(SeatingComfort, {
+    message: `seatingComfort chỉ chấp nhận: ${Object.values(SeatingComfort).join(', ')}`,
+  })
+  seatingComfort?: SeatingComfort;
+
+  @IsOptional()
+  @IsEnum(NoiseLevel, {
+    message: `noiseLevel chỉ chấp nhận: ${Object.values(NoiseLevel).join(', ')}`,
+  })
+  noiseLevel?: NoiseLevel;
+
+  @IsOptional()
+  @IsBoolean()
+  hasAc?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  hasPastryOrFood?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  allowOutdoorSmoking?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isOpen247?: boolean;
+
+  // Coffee profile.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(BREW_METHODS.length)
+  @ArrayUnique()
+  @IsIn(BREW_METHODS, {
+    each: true,
+    message: `brewMethods chỉ chấp nhận: ${BREW_METHODS.join(', ')}`,
+  })
+  brewMethods?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  roastsInHouse?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(200)
+  beanOriginNote?: string | null;
+
+  // Top strengths, in the order shown on the shop page.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_SHOP_STRENGTHS, {
+    message: `Chọn tối đa ${MAX_SHOP_STRENGTHS} điểm mạnh`,
+  })
+  @ArrayUnique()
+  @IsIn(SHOP_STRENGTHS, {
+    each: true,
+    message: `strengths chỉ chấp nhận: ${SHOP_STRENGTHS.join(', ')}`,
+  })
+  strengths?: string[];
+
+  // Style tags; the first one is the primary style (map marker colour).
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Chọn ít nhất 1 phong cách cho quán' })
+  @ArrayMaxSize(MAX_STYLE_TAGS, {
+    message: `Chọn tối đa ${MAX_STYLE_TAGS} phong cách`,
+  })
+  @ArrayUnique()
+  @IsString({ each: true })
+  tagCodes?: string[];
 }
 
 export class CreateMenuItemDto {

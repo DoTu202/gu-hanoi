@@ -40,6 +40,11 @@ export interface NearbyShopRow {
   seatingComfort: string;
   powerOutlets: string;
   noiseLevel: string;
+  hasAc: boolean;
+  hasPastryOrFood: boolean;
+  strengths: string[];
+  brewMethods: string[];
+  roastsInHouse: boolean;
   drinkScore: number;
   serviceScore: number;
   spaceScore: number;
@@ -203,6 +208,15 @@ export class ShopsService {
     if (query.openNow === true) {
       conditions.push(isOpenNowSqlExpr);
     }
+    if (query.brewMethod) {
+      conditions.push(Prisma.sql`${query.brewMethod} = ANY(cs.brew_methods)`);
+    }
+    if (query.quiet === true) {
+      conditions.push(Prisma.sql`cs.noise_level = 'QUIET'`);
+    }
+    if (query.roastsInHouse === true) {
+      conditions.push(Prisma.sql`cs.roasts_in_house = TRUE`);
+    }
     if (query.styleCode) {
       conditions.push(Prisma.sql`EXISTS (
         SELECT 1 FROM coffee_shop_tags cst
@@ -237,6 +251,11 @@ export class ShopsService {
         cs.seating_comfort::text AS "seatingComfort",
         cs.power_outlets::text AS "powerOutlets",
         cs.noise_level::text AS "noiseLevel",
+        cs.has_ac AS "hasAc",
+        cs.has_pastry_or_food AS "hasPastryOrFood",
+        cs.strengths,
+        cs.brew_methods AS "brewMethods",
+        cs.roasts_in_house AS "roastsInHouse",
         cs.editorial_drink_score::float8 AS "drinkScore",
         cs.editorial_service_score::float8 AS "serviceScore",
         cs.editorial_space_score::float8 AS "spaceScore",

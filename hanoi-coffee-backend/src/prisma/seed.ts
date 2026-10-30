@@ -21,39 +21,61 @@ const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
 
 /**
- * Two kinds of data:
+ * Three kinds of data:
  * - Reference data (style tags): the app needs it everywhere, production included.
- * - Demo data (3 accounts sharing the password Password@123, 75 shops): local dev and
- *   e2e only. It is skipped when NODE_ENV=production and can never be forced there,
- *   since a known ADMIN password would be a backdoor. `SEED_DEMO=false` skips it locally.
- *   The first production admin is created with `create-admin.ts` instead.
+ * - The shop catalog (95 shops from seed_cfShops.json): loaded with the demo data, or
+ *   alone with `SEED_CATALOG=true`, which is allowed in production. It is then
+ *   approved by the existing real ADMIN, so run `create-admin.ts` first.
+ * - Demo accounts (3 accounts sharing the password Password@123): local dev and
+ *   e2e only. They are skipped when NODE_ENV=production and can never be forced there,
+ *   since a known ADMIN password would be a backdoor. `SEED_DEMO=false` skips them locally.
  *
  * The seed only inserts or updates. It never deletes shops, and it leaves shops that
  * already have an owner untouched, so re-running it can't wipe real data.
  */
-function shouldSeedDemo(): boolean {
+function seedPlan(): { demo: boolean; catalog: boolean } {
   const isProduction = process.env.NODE_ENV === 'production';
   if (isProduction && process.env.SEED_DEMO === 'true') {
     throw new Error(
       'Không nạp dữ liệu demo trên production (tài khoản mật khẩu chung Password@123). Tạo Admin bằng create-admin.',
     );
   }
-  if (isProduction) return false;
-  return process.env.SEED_DEMO !== 'false';
+  const demo = !isProduction && process.env.SEED_DEMO !== 'false';
+  return { demo, catalog: demo || process.env.SEED_CATALOG === 'true' };
 }
 
 async function main() {
-  const withDemo = shouldSeedDemo();
+  const plan = seedPlan();
   const tagMap = await seedStyleTags();
   console.log(`Đã nạp ${tagMap.size} phong cách quán (style tags).`);
 
-  if (!withDemo) {
-    console.log('Bỏ qua dữ liệu demo (production hoặc SEED_DEMO=false).');
+  if (!plan.catalog) {
+    console.log(
+      'Bỏ qua tài khoản demo và danh mục quán (production hoặc SEED_DEMO=false). Nạp quán bằng SEED_CATALOG=true.',
+    );
     return;
   }
 
-  const adminId = await seedDemoAccounts();
-  await seedDemoShops(adminId, tagMap);
+  const adminId = plan.demo
+    ? await seedDemoAccounts()
+    : await findRealAdminId();
+  await seedShops(adminId, tagMap);
+}
+
+/** The catalog without demo accounts is approved by an existing (real) admin. */
+async function findRealAdminId(): Promise<string> {
+  const admin = await prisma.user.findFirst({
+    where: { role: UserRole.ADMIN, deletedAt: null },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, email: true },
+  });
+  if (!admin) {
+    throw new Error(
+      'Chưa có tài khoản Admin. Chạy `npm run admin:create` trước khi nạp danh mục quán.',
+    );
+  }
+  console.log(`Danh mục quán được duyệt bởi Admin ${admin.email}.`);
+  return admin.id;
 }
 
 async function seedDemoAccounts(): Promise<string> {
@@ -69,6 +91,7 @@ async function seedDemoAccounts(): Promise<string> {
       fullName: 'BeMyCoffee Curator Admin',
       role: UserRole.ADMIN,
       isVerifiedOwner: true,
+      emailVerifiedAt: new Date(),
     },
   });
 
@@ -80,6 +103,7 @@ async function seedDemoAccounts(): Promise<string> {
       passwordHash: defaultPasswordHash,
       fullName: 'Chủ Quán Nomi & Specialty',
       role: UserRole.SHOP_OWNER,
+      emailVerifiedAt: new Date(),
       businessName: 'Nomi Coffee Roastery Co.',
       socialOrLicenseUrl: 'https://www.instagram.com/mhtu202/',
       isVerifiedOwner: true,
@@ -94,6 +118,7 @@ async function seedDemoAccounts(): Promise<string> {
       passwordHash: defaultPasswordHash,
       fullName: 'Tú Đỗ Minh (Coffee Lover)',
       role: UserRole.USER,
+      emailVerifiedAt: new Date(),
       tasteProfile: {
         create: {
           preferredDistricts: ['Ba Đình', 'Hoàn Kiếm', 'Tây Hồ', 'Đống Đa'],
@@ -175,7 +200,7 @@ async function seedStyleTags(): Promise<Map<string, number>> {
   return tagMap;
 }
 
-async function seedDemoShops(adminId: string, tagMap: Map<string, number>) {
+async function seedShops(adminId: string, tagMap: Map<string, number>) {
   // Load shops, PostGIS coordinates, and images from the seed file.
   const candidatePaths = [
     path.join(process.cwd(), 'src', 'prisma', 'seed_cfShops.json'),

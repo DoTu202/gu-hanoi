@@ -1,9 +1,9 @@
 import React, { ReactNode } from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "./Text";
 import { Ionicons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "./ShopPhoto";
 import { COLORS } from "../../theme/theme";
 
 export interface ShopListRowShop {
@@ -31,16 +31,16 @@ export interface ShopListRowProps {
 export const ShopListRow: React.FC<ShopListRowProps> = React.memo(
   ({ shop, onPress, rightSlot }) => {
     const { rf } = useResponsive();
-    const coverUri = getShopCoverImage(
-      shop.slug,
-      shop.coverImageUrl,
-      shop.primaryStyleCode
-    );
     const hasScore = shop.score !== undefined && shop.score !== null;
 
     const body = (
       <>
-        <Image source={{ uri: coverUri }} style={styles.thumb} resizeMode="cover" />
+        <ShopPhoto
+          uri={shop.coverImageUrl}
+          styleCode={shop.primaryStyleCode}
+          variant="thumb"
+          style={styles.thumb}
+        />
         <View style={{ flex: 1 }}>
           <View style={styles.titleRow}>
             <Text style={[styles.name, { fontSize: rf(15) }]} numberOfLines={1}>

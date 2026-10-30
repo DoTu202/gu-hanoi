@@ -12,11 +12,16 @@ import { Text } from "../../components/ui/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../../context/AuthContext";
+import { isEmailNotVerifiedError } from "../../api/authErrors";
+import type { RootStackNavigation } from "../../navigation/types";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS, RADIUS, SHADOW, SPACING } from "../../theme/theme";
 import { API_BASE_URL } from "../../api/client";
 import { UserRole } from "../../types/api.types";
+import { getPasswordProblem, PASSWORD_HINT } from "../../utils/password";
+import { isGoogleSignInAvailable, signInWithGoogle } from "../../auth/googleSignIn";
 import { GuLogo } from "../../components/brand/GuLogo";
 import { PrimaryButton, SegmentedControl, SegmentOption } from "../../components/ui";
 import {
@@ -44,7 +49,8 @@ function connectionErrorMessage(): string {
 }
 
 export const AuthScreen: React.FC = () => {
-  const { login, register } = useAuth();
+  const navigation = useNavigation<RootStackNavigation>();
+  const { login, register, loginWithGoogle } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
 
   const [step, setStep] = useState<AuthStep>("welcome");
@@ -79,8 +85,9 @@ export const AuthScreen: React.FC = () => {
         Alert.alert("Thiếu thông tin", "Vui lòng nhập Tên quán của bạn.");
         return;
       }
-      if (password.trim().length < 6) {
-        Alert.alert("Mật khẩu chưa hợp lệ", "Mật khẩu cần có tối thiểu 6 ký tự.");
+      const passwordProblem = getPasswordProblem(password);
+      if (passwordProblem) {
+        Alert.alert("Mật khẩu chưa hợp lệ", passwordProblem);
         return;
       }
     }
@@ -90,20 +97,45 @@ export const AuthScreen: React.FC = () => {
       if (mode === "LOGIN") {
         await login(email.trim(), password);
       } else {
-        await register({
+        const pending = await register({
           email: email.trim(),
           password,
           fullName: fullName.trim(),
           role: selectedRole,
           businessName: selectedRole === "SHOP_OWNER" ? businessName.trim() : undefined,
         });
+        navigation.navigate("VerifyEmail", { email: pending.email });
       }
     } catch (err: any) {
+      // Đúng mật khẩu nhưng chưa xác minh: server vừa gửi mã, chuyển sang màn nhập mã.
+      if (isEmailNotVerifiedError(err)) {
+        navigation.navigate("VerifyEmail", { email: err.response.data.email ?? email.trim() });
+        return;
+      }
       const msg = err?.response?.data?.message || connectionErrorMessage();
       Alert.alert(
         mode === "LOGIN" ? "Đăng nhập chưa thành công" : "Đăng ký chưa thành công",
         Array.isArray(msg) ? msg.join("\n") : String(msg),
       );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    // Vai trò và tên quán chỉ dùng khi tài khoản Google này chưa có ở Gu Hà Nội.
+    const role = mode === "REGISTER" ? selectedRole : undefined;
+    if (role === "SHOP_OWNER" && !businessName.trim()) {
+      Alert.alert("Thiếu thông tin", "Vui lòng nhập Tên quán của bạn.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const idToken = await signInWithGoogle();
+      if (idToken) await loginWithGoogle(idToken, role, businessName);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || (err?.response ? null : err?.message) || connectionErrorMessage();
+      Alert.alert("Chưa đăng nhập được bằng Google", Array.isArray(msg) ? msg.join("\n") : String(msg));
     } finally {
       setSubmitting(false);
     }
@@ -174,7 +206,7 @@ export const AuthScreen: React.FC = () => {
                   <AuthInputField
                     label="Họ và tên"
                     icon="person-outline"
-                    placeholder="Nguyễn Minh Hoàng"
+                    placeholder="Tú Đỗ Minh"
                     value={fullName}
                     onChangeText={setFullName}
                     autoComplete="name"
@@ -205,7 +237,7 @@ export const AuthScreen: React.FC = () => {
                     <AuthInputField
                       label="Tên quán của bạn"
                       icon="storefront-outline"
-                      placeholder="VD: Nomi Specialty Coffee"
+                      placeholder="VD: Specialty Coffee"
                       value={businessName}
                       onChangeText={setBusinessName}
                     />
@@ -216,7 +248,7 @@ export const AuthScreen: React.FC = () => {
               <AuthInputField
                 label="Email"
                 icon="mail-outline"
-                placeholder="ban@email.com"
+                placeholder="tudm202@email.com"
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
@@ -228,14 +260,24 @@ export const AuthScreen: React.FC = () => {
               <AuthInputField
                 label="Mật khẩu"
                 icon="lock-closed-outline"
-                placeholder="••••••••"
+                placeholder="••••••••••••••"
                 secure
                 autoComplete={isLogin ? "current-password" : "new-password"}
                 textContentType={isLogin ? "password" : "newPassword"}
-                hint={isLogin ? undefined : "Tối thiểu 6 ký tự"}
+                hint={isLogin ? undefined : PASSWORD_HINT}
                 value={password}
                 onChangeText={setPassword}
               />
+
+              {isLogin ? (
+                <TouchableOpacity
+                  style={styles.forgotRow}
+                  onPress={() => navigation.navigate("ForgotPassword", { email: email.trim() })}
+                  hitSlop={6}
+                >
+                  <Text style={styles.switchLink}>Quên mật khẩu?</Text>
+                </TouchableOpacity>
+              ) : null}
 
               <PrimaryButton
                 label={isLogin ? "Đăng nhập" : "Hoàn tất đăng ký"}
@@ -244,6 +286,23 @@ export const AuthScreen: React.FC = () => {
                 onPress={handleSubmit}
                 style={{ marginTop: SPACING.xs }}
               />
+
+              {isGoogleSignInAvailable() ? (
+                <>
+                  <View style={styles.dividerRow}>
+                    <View style={styles.dividerLine} />
+                    <Text style={styles.dividerText}>hoặc</Text>
+                    <View style={styles.dividerLine} />
+                  </View>
+                  <PrimaryButton
+                    label="Tiếp tục với Google"
+                    icon="logo-google"
+                    variant="ghost"
+                    disabled={submitting}
+                    onPress={handleGoogle}
+                  />
+                </>
+              ) : null}
 
               <View style={styles.switchRow}>
                 <Text style={styles.switchText}>
@@ -304,4 +363,8 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   switchText: { fontSize: 13, color: COLORS.textMuted },
   switchLink: { fontSize: 13, fontWeight: "700", color: COLORS.accent },
+  forgotRow: { alignSelf: "flex-end", marginTop: -SPACING.xs },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.border },
+  dividerText: { fontSize: 12, color: COLORS.textMuted },
 });

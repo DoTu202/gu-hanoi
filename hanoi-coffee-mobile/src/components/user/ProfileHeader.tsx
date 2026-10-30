@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import { Text } from "../ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS } from "../../theme/theme";
 
@@ -11,6 +11,12 @@ export interface ProfileHeaderProps {
   fullName?: string | null;
   email?: string | null;
   avatarUrl?: string | null;
+}
+
+/** Chữ cái đầu của tên gọi (chữ cuối họ tên), "?" khi chưa có tên. */
+function initialOf(fullName?: string | null): string {
+  const parts = fullName?.trim().split(/\s+/) ?? [];
+  return parts.length > 0 && parts[parts.length - 1] ? parts[parts.length - 1][0].toUpperCase() : "?";
 }
 
 /** Đầu màn Hồ sơ (nền sáng): avatar + tên + email thành viên. */
@@ -35,7 +41,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           {avatarUrl ? (
             <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
           ) : (
-            <Ionicons name="person" size={26} color={COLORS.textMain} />
+            <Text style={[styles.initial, { fontSize: rf(26) }]}>{initialOf(fullName)}</Text>
           )}
         </View>
         <View style={{ flex: 1 }}>
@@ -43,7 +49,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <MaterialCommunityIcons name="shield-check" size={13} color={COLORS.accent} />
             <Text style={styles.kickerText}>Thành viên Gu Hà Nội</Text>
           </View>
-          <Text style={[styles.title, { fontSize: rf(19) }]}>
+          <Text style={[styles.title, { fontSize: rf(22) }]}>
             {fullName || "Bạn"}
           </Text>
           <Text style={styles.subtitle}>{email}</Text>
@@ -65,17 +71,18 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   avatarBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 18,
-    backgroundColor: COLORS.brand,
-    borderWidth: 2,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: COLORS.brandSoft,
+    borderWidth: 3,
     borderColor: COLORS.card,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   avatarImage: { width: "100%", height: "100%" },
+  initial: { fontWeight: "800", color: COLORS.primaryDark },
   kickerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -88,7 +95,7 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
   },
   title: {
-    fontWeight: "700",
+    fontWeight: "800",
     color: COLORS.textMain,
   },
   subtitle: {

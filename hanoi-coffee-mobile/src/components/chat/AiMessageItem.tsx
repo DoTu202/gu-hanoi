@@ -1,9 +1,9 @@
 import React from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { AiChatMessage } from "../../hooks/useAiChat";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS } from "../../theme/theme";
 import { NearbyShopItem } from "../../types/api.types";
 import { ChatBubble } from "./ChatBubble";
@@ -61,10 +61,11 @@ const AiShopSuggestionCard: React.FC<{
 }> = ({ shop, onOpen, onChat }) => (
   <View style={styles.shopCard}>
     <TouchableOpacity style={styles.shopTop} activeOpacity={0.85} onPress={() => onOpen(shop)}>
-      <Image
-        source={{ uri: getShopCoverImage(shop.slug, shop.coverImageUrl, shop.primaryStyleCode) }}
+      <ShopPhoto
+        uri={shop.coverImageUrl}
+        styleCode={shop.primaryStyleCode}
+        variant="thumb"
         style={styles.shopThumb}
-        resizeMode="cover"
       />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={styles.shopTitleRow}>

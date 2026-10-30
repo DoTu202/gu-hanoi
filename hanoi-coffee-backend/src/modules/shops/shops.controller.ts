@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ShopsService } from './shops.service.js';
+import { hideWifiPassword } from './hide-wifi-password.js';
 import {
   NearbyShopsQueryDto,
   RecordInteractionDto,
@@ -27,7 +28,8 @@ export class ShopsController {
     return this.shopsService.getAllStyleTags();
   }
 
-  // Public; with ?personalized=true and a Bearer token, ranking uses the user's taste profile.
+  // Public. With a Bearer token: Wi-Fi passwords are included, and with
+  // ?personalized=true the ranking uses the user's taste profile.
   @Get('nearby')
   @UseGuards(OptionalJwtAuthGuard)
   async findNearby(
@@ -50,7 +52,7 @@ export class ShopsController {
       // Only when requested: false for guests and for users without a taste
       // profile, who get the regular ranking.
       ...(query.personalized && { personalized }),
-      items,
+      items: user ? items : items.map(hideWifiPassword),
     };
   }
 
@@ -86,8 +88,15 @@ export class ShopsController {
     return this.shopsService.recordUserInteraction(user.id, shopId, dto);
   }
 
+  // Public; the Wi-Fi password is only included for signed-in users.
   @Get(':slug')
-  async getBySlug(@Param('slug') slug: string) {
-    return this.shopsService.getShopDetailBySlug(slug);
+  @UseGuards(OptionalJwtAuthGuard)
+  async getBySlug(
+    @Param('slug') slug: string,
+    @currentUserDecorator.CurrentUser()
+    user: currentUserDecorator.ActiveUserData | undefined,
+  ) {
+    const shop = await this.shopsService.getShopDetailBySlug(slug);
+    return user ? shop : hideWifiPassword(shop);
   }
 }

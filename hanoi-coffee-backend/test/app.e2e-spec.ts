@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { latestEmailCode, registerVerified } from './register.js';
 
 /**
  * End-to-end tests require a running server and database.
@@ -13,18 +15,15 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
  *   npm run test:e2e
  */
 describe('Auth API (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
   });
 
@@ -32,7 +31,7 @@ describe('Auth API (e2e)', () => {
     await app.close();
   });
 
-  it('POST /api/v1/auth/register → 201 tạo tài khoản USER', async () => {
+  it('POST /api/v1/auth/register → 201, chưa có token cho tới khi nhập mã xác minh gửi qua email', async () => {
     const uniqueEmail = `test_${Date.now()}@gmail.com`;
 
     const res = await request(app.getHttpServer())
@@ -44,23 +43,65 @@ describe('Auth API (e2e)', () => {
         role: 'USER',
       })
       .expect(201);
+    expect(res.body).toMatchObject({
+      verificationRequired: true,
+      email: uniqueEmail,
+    });
+    expect(res.body.accessToken).toBeUndefined();
 
-    expect(res.body.user.email).toBe(uniqueEmail);
-    expect(res.body.user.role).toBe('USER');
-    expect(res.body.accessToken).toBeDefined();
+    // Logging in before verifying sends a code instead of a session.
+    const early = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: uniqueEmail, password: 'Test1234!' })
+      .expect(403);
+    expect(early.body.error).toBe('EMAIL_NOT_VERIFIED');
+
+    const verified = await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email')
+      .send({ email: uniqueEmail, code: latestEmailCode(app, uniqueEmail) })
+      .expect(200);
+    expect(verified.body.user).toMatchObject({
+      email: uniqueEmail,
+      role: 'USER',
+    });
+    expect(verified.body.accessToken).toBeDefined();
   });
 
-  it('POST /api/v1/auth/register → 409 khi email trùng', async () => {
+  it('POST /api/v1/auth/register → 409 khi email trùng tài khoản đã xác minh', async () => {
     const email = `dup_${Date.now()}@gmail.com`;
-
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Test1234!', fullName: 'User A', role: 'USER' });
+    await registerVerified(app, {
+      email,
+      password: 'Test1234!',
+      fullName: 'User A',
+    });
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({ email, password: 'Other123!', fullName: 'User B', role: 'USER' })
       .expect(409);
+  });
+
+  it('POST /api/v1/auth/register lại email chưa xác minh → thay thế lần đăng ký cũ', async () => {
+    const email = `pending_${Date.now()}@gmail.com`;
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'Test1234!', fullName: 'Người lạ' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'ChuThat123', fullName: 'Chủ thật' })
+      .expect(201);
+    // The code mailed to the first signup is still the live one (cooldown);
+    // entering it signs in with the latest details.
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email')
+      .send({ email, code: latestEmailCode(app, email) })
+      .expect(200);
+    expect(res.body.user.fullName).toBe('Chủ thật');
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'ChuThat123' })
+      .expect(200);
   });
 
   it('POST /api/v1/auth/register → 400 khi thiếu field bắt buộc', async () => {
@@ -72,10 +113,12 @@ describe('Auth API (e2e)', () => {
 
   it('POST /api/v1/auth/login → 200 trả về token', async () => {
     const email = `login_${Date.now()}@gmail.com`;
-
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Test1234!', fullName: 'Login User', role: 'USER' });
+    await registerVerified(app, {
+      email,
+      password: 'Test1234!',
+      fullName: 'Login User',
+      role: 'USER',
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -89,9 +132,12 @@ describe('Auth API (e2e)', () => {
   it('POST /api/v1/auth/login → 401 sai mật khẩu', async () => {
     const email = `wrongpw_${Date.now()}@gmail.com`;
 
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Correct123!', fullName: 'User C', role: 'USER' });
+    await request(app.getHttpServer()).post('/api/v1/auth/register').send({
+      email,
+      password: 'Correct123!',
+      fullName: 'User C',
+      role: 'USER',
+    });
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -101,18 +147,15 @@ describe('Auth API (e2e)', () => {
 });
 
 describe('Shops API (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
   });
 
@@ -140,9 +183,7 @@ describe('Shops API (e2e)', () => {
   });
 
   it('GET /api/v1/shops/nearby → 400 khi thiếu lat/lng', async () => {
-    await request(app.getHttpServer())
-      .get('/api/v1/shops/nearby')
-      .expect(400);
+    await request(app.getHttpServer()).get('/api/v1/shops/nearby').expect(400);
   });
 
   it('GET /api/v1/shops/nearby → 400 khi lat ngoài range (-90 đến 90)', async () => {
@@ -160,7 +201,7 @@ describe('Shops API (e2e)', () => {
 });
 
 describe('Reviews API (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
   let accessToken: string;
 
   beforeAll(async () => {
@@ -168,19 +209,18 @@ describe('Reviews API (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
 
     // Register a user and obtain a token for authenticated endpoints.
     const email = `reviewer_${Date.now()}@gmail.com`;
-    const reg = await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Test1234!', fullName: 'Reviewer', role: 'USER' });
-    accessToken = reg.body.accessToken;
+    ({ accessToken } = await registerVerified(app, {
+      email,
+      password: 'Test1234!',
+      fullName: 'Reviewer',
+      role: 'USER',
+    }));
   });
 
   afterAll(async () => {
@@ -227,7 +267,7 @@ describe('Reviews API (e2e)', () => {
 });
 
 describe('Health & Moderation lifecycle (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
   let ownerToken: string;
   let adminToken: string;
 
@@ -244,11 +284,8 @@ describe('Health & Moderation lifecycle (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
 
     // Seeded accounts from src/prisma/seed.ts.
@@ -261,7 +298,9 @@ describe('Health & Moderation lifecycle (e2e)', () => {
   });
 
   it('GET /api/v1/health → 200 khi database hoạt động', async () => {
-    const res = await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/health')
+      .expect(200);
     expect(res.body).toMatchObject({ status: 'ok', database: 'up' });
   });
 
@@ -315,7 +354,9 @@ describe('Health & Moderation lifecycle (e2e)', () => {
       .send({ ...submission, shortSummary: 'Đã bổ sung ảnh' })
       .expect(200);
     expect(resubmitted.body.status).toBe('PENDING');
-    expect(resubmitted.body.submittedPayload.shortSummary).toBe('Đã bổ sung ảnh');
+    expect(resubmitted.body.submittedPayload.shortSummary).toBe(
+      'Đã bổ sung ảnh',
+    );
 
     const cancelled = await request(app.getHttpServer())
       .post(`/api/v1/merchant/requests/${requestId}/cancel`)
@@ -336,31 +377,28 @@ describe('Health & Moderation lifecycle (e2e)', () => {
 
   it('owner không xem được audit log của Admin', async () => {
     await request(app.getHttpServer())
-      .get('/api/v1/admin/moderation-requests/00000000-0000-0000-0000-000000000000/audit-logs')
+      .get(
+        '/api/v1/admin/moderation-requests/00000000-0000-0000-0000-000000000000/audit-logs',
+      )
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(403);
   });
 });
 
 describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
   let adminToken: string;
   let shopId: string;
   const runId = Date.now();
   const http = () => request(app.getHttpServer());
 
   const register = async (label: string) => {
-    const email = `p2_${label}_${runId}@gmail.com`;
-    const res = await http()
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Test1234!', fullName: `P2 ${label}`, role: 'USER' })
-      .expect(201);
-    return {
-      email,
-      id: res.body.user.id as string,
-      accessToken: res.body.accessToken as string,
-      refreshToken: res.body.refreshToken as string,
-    };
+    return registerVerified(app, {
+      email: `p2_${label}_${runId}@gmail.com`,
+      password: 'Test1234!',
+      fullName: `P2 ${label}`,
+      role: 'USER',
+    });
   };
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -369,11 +407,8 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
 
     const login = await http()
@@ -409,7 +444,9 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
   });
 
   afterAll(async () => {
-    await app.get(PrismaService).coffeeShop.deleteMany({ where: { id: shopId } });
+    await app
+      .get(PrismaService)
+      .coffeeShop.deleteMany({ where: { id: shopId } });
     await app.close();
   });
 
@@ -420,13 +457,20 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
     const created = await http()
       .post(`/api/v1/shops/${shopId}/reviews`)
       .set(bearer(author.accessToken))
-      .send({ drinkRating: 10, serviceRating: 10, spaceRating: 10, reviewMarkdown: 'Tuyệt' })
+      .send({
+        drinkRating: 10,
+        serviceRating: 10,
+        spaceRating: 10,
+        reviewMarkdown: 'Tuyệt',
+      })
       .expect(201);
     const reviewId = created.body.review.id as string;
     // 8 editorial blended 60/40 with 10 community = 8.8 on every pillar.
     expect(created.body.updatedShopMetrics.overallExperienceScore).toBe(8.8);
 
-    const list = await http().get(`/api/v1/shops/${shopId}/reviews?limit=1`).expect(200);
+    const list = await http()
+      .get(`/api/v1/shops/${shopId}/reviews?limit=1`)
+      .expect(200);
     expect(list.body.items).toHaveLength(1);
     expect(list.body.items[0].user.fullName).toBe('P2 author');
     expect(list.body.nextCursor).toBeNull();
@@ -459,9 +503,14 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       .get('/api/v1/admin/reviews/reported')
       .set(bearer(adminToken))
       .expect(200);
-    expect(reported.body.items.some((r: { id: string }) => r.id === reviewId)).toBe(true);
+    expect(
+      reported.body.items.some((r: { id: string }) => r.id === reviewId),
+    ).toBe(true);
 
-    const mine = await http().get('/api/v1/reviews/me').set(bearer(author.accessToken)).expect(200);
+    const mine = await http()
+      .get('/api/v1/reviews/me')
+      .set(bearer(author.accessToken))
+      .expect(200);
     expect(mine.body.items[0].id).toBe(reviewId);
 
     const deleted = await http()
@@ -499,8 +548,14 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       .send({ currentPassword: 'Test1234!', newPassword: 'NewPass123!' })
       .expect(200);
 
-    await http().get('/api/v1/auth/me').set(bearer(user.accessToken)).expect(401);
-    await http().get('/api/v1/auth/me').set(bearer(changed.body.accessToken)).expect(200);
+    await http()
+      .get('/api/v1/auth/me')
+      .set(bearer(user.accessToken))
+      .expect(401);
+    await http()
+      .get('/api/v1/auth/me')
+      .set(bearer(changed.body.accessToken))
+      .expect(200);
     await http()
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: user.refreshToken })
@@ -539,14 +594,20 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       .set(bearer(adminToken))
       .send({ isActive: false })
       .expect(200);
-    await http().get('/api/v1/auth/me').set(bearer(user.accessToken)).expect(401);
+    await http()
+      .get('/api/v1/auth/me')
+      .set(bearer(user.accessToken))
+      .expect(401);
     await http()
       .patch(`/api/v1/admin/users/${user.id}/status`)
       .set(bearer(adminToken))
       .send({ isActive: true })
       .expect(200);
 
-    const me = await http().get('/api/v1/auth/me').set(bearer(adminToken)).expect(200);
+    const me = await http()
+      .get('/api/v1/auth/me')
+      .set(bearer(adminToken))
+      .expect(200);
     await http()
       .patch(`/api/v1/admin/users/${me.body.id}/role`)
       .set(bearer(adminToken))
@@ -575,7 +636,9 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       .set(bearer(user.accessToken))
       .expect(200);
     expect(personalized.body.personalized).toBe(true);
-    const testShop = personalized.body.items.find((s: { id: string }) => s.id === shopId);
+    const testShop = personalized.body.items.find(
+      (s: { id: string }) => s.id === shopId,
+    );
     // Tây Hồ (+0.6), SPECIALTY (+0.6), price under the default cap (+0.3).
     expect(testShop.personalizationBoost).toBe(1.5);
 
@@ -594,23 +657,29 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
       .set(bearer(noTaste.accessToken))
       .expect(200);
     expect(withoutProfile.body.personalized).toBe(false);
-    expect(withoutProfile.body.items[0]).not.toHaveProperty('personalizationBoost');
+    expect(withoutProfile.body.items[0]).not.toHaveProperty(
+      'personalizationBoost',
+    );
 
     await http()
       .patch('/api/v1/auth/me/taste-profile')
       .set(bearer(user.accessToken))
-      .send({ favoriteDrinks: Array.from({ length: 11 }, (_, i) => `Món ${i}`) })
+      .send({
+        favoriteDrinks: Array.from({ length: 11 }, (_, i) => `Món ${i}`),
+      })
       .expect(400);
 
-    const regular = await http().get('/api/v1/shops/nearby').query(query).expect(200);
+    const regular = await http()
+      .get('/api/v1/shops/nearby')
+      .query(query)
+      .expect(200);
     expect(regular.body).not.toHaveProperty('personalized');
     expect(regular.body.items[0]).not.toHaveProperty('personalizationBoost');
   });
 });
 
-
 describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
-  let app: INestApplication<any>;
+  let app: NestExpressApplication;
   let adminToken: string;
   let ownerToken: string;
   let shopId: string;
@@ -629,11 +698,8 @@ describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-    );
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
 
     adminToken = await login('admin@hanoicoffee.vn');
@@ -667,7 +733,12 @@ describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
     const prisma = app.get(PrismaService);
     await prisma.coffeeShop.deleteMany({ where: { id: shopId } });
     await prisma.shopModerationRequest.deleteMany({
-      where: { submittedPayload: { path: ['slug'], string_starts_with: `e2e-p3-req-${runId}` } },
+      where: {
+        submittedPayload: {
+          path: ['slug'],
+          string_starts_with: `e2e-p3-req-${runId}`,
+        },
+      },
     });
     // Inbox entries created for the seeded admin/owner accounts by this suite.
     await prisma.notification.deleteMany({
@@ -721,7 +792,8 @@ describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
       .set(bearer(adminToken))
       .expect(200);
     const mine = inbox.body.items.find(
-      (n: { data: { requestId?: string } }) => n.data.requestId === created.body.id,
+      (n: { data: { requestId?: string } }) =>
+        n.data.requestId === created.body.id,
     );
     expect(mine).toMatchObject({
       type: 'MODERATION_NEW_REQUEST',
@@ -776,18 +848,15 @@ describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
   });
 
   it('thống kê: Admin xem được, chủ quán khác bị chặn, lượt xem được đếm', async () => {
-    const user = await http()
-      .post('/api/v1/auth/register')
-      .send({
-        email: `p3_viewer_${runId}@gmail.com`,
-        password: 'Test1234!',
-        fullName: 'Viewer',
-        role: 'USER',
-      })
-      .expect(201);
+    const user = await registerVerified(app, {
+      email: `p3_viewer_${runId}@gmail.com`,
+      password: 'Test1234!',
+      fullName: 'Viewer',
+      role: 'USER',
+    });
     await http()
       .post(`/api/v1/shops/${shopId}/interactions`)
-      .set(bearer(user.body.accessToken))
+      .set(bearer(user.accessToken))
       .send({ interactionType: 'VIEW_MARKER' })
       .expect(201);
 
@@ -808,9 +877,9 @@ describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
   it('cache: quán bị lưu trữ biến mất khỏi danh sách gần đây ngay lập tức', async () => {
     const query = { lat: 21.04, lng: 105.84, radiusMeters: 500 };
     const ids = async () =>
-      (await http().get('/api/v1/shops/nearby').query(query).expect(200)).body.items.map(
-        (s: { id: string }) => s.id,
-      );
+      (
+        await http().get('/api/v1/shops/nearby').query(query).expect(200)
+      ).body.items.map((s: { id: string }) => s.id);
 
     expect(await ids()).toContain(shopId);
     expect(await ids()).toContain(shopId); // served from cache

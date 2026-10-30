@@ -18,6 +18,12 @@ export default defineConfig({
       REDIS_URL: testEnv.redisUrl,
       // No real Expo push calls from tests; inbox rows are still written.
       EXPO_PUSH_DISABLED: 'true',
+      // No real email either: MailService keeps messages in its outbox, where
+      // tests read the verification and password reset codes.
+      MAIL_TRANSPORT: 'memory',
+      GMAIL_REFRESH_TOKEN: '',
+      // Real Google client IDs would make auth/google accept real tokens.
+      GOOGLE_CLIENT_IDS: 'e2e-test-client-id',
     },
   },
 });

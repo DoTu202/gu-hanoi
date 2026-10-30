@@ -34,6 +34,8 @@ import {
   lockShopForScoring,
   recalculateShopScores,
 } from '../reviews/review-scoring.js';
+import { replaceShopTags, resolveTagIdsOrThrow } from '../shops/shop-tags.js';
+import { withProfileCompleteness } from '../shops/shop-profile.js';
 
 // The DTO a request's submittedPayload must satisfy, by request type.
 const PAYLOAD_DTO_BY_TYPE = {
@@ -207,17 +209,19 @@ export class ModerationService {
 
   // List shops owned by the merchant.
   async getMyOwnedShops(ownerId: string) {
-    return this.prisma.coffeeShop.findMany({
+    const shops = await this.prisma.coffeeShop.findMany({
       where: { ownerId },
       include: {
         menuItems: true,
-        tags: { include: { tag: true } },
+        // Primary style first, as the owner picked them.
+        tags: { include: { tag: true }, orderBy: { isPrimaryStyle: 'desc' } },
         _count: {
           select: { reviews: true, interactions: true },
         },
       },
       orderBy: { updatedAt: 'desc' },
     });
+    return shops.map(withProfileCompleteness);
   }
 
   // Submit an operational update for moderation.
@@ -833,7 +837,7 @@ export class ModerationService {
       );
     }
 
-    const tagIds = await this.resolveTagIdsOrThrow(dto.tagCodes);
+    const tagIds = await resolveTagIdsOrThrow(this.prisma, dto.tagCodes);
     // A new shop has no reviews yet, so its overall score is the editorial score.
     const { overallExperienceScore } = computeShopScores(
       {
@@ -887,7 +891,7 @@ export class ModerationService {
         );
       }
       if (tagIds.length > 0) {
-        await this.replaceShopTags(tx, createdShop.id, tagIds);
+        await replaceShopTags(tx, createdShop.id, tagIds);
       }
 
       return createdShop;
@@ -930,7 +934,7 @@ export class ModerationService {
     }
     const tagIds =
       dto.tagCodes !== undefined
-        ? await this.resolveTagIdsOrThrow(dto.tagCodes)
+        ? await resolveTagIdsOrThrow(this.prisma, dto.tagCodes)
         : undefined;
     const openTime = dto.openTime ?? shop.openTime;
     const closeTime = dto.closeTime ?? shop.closeTime;
@@ -975,7 +979,7 @@ export class ModerationService {
         await this.setShopLocation(tx, shopId, dto.lat, dto.lng);
       }
       if (tagIds !== undefined) {
-        await this.replaceShopTags(tx, shopId, tagIds);
+        await replaceShopTags(tx, shopId, tagIds);
       }
       if (dto.signatureDrinks !== undefined) {
         await this.replaceSignatureMenu(
@@ -1002,40 +1006,6 @@ export class ModerationService {
     });
     await this.cache.invalidateShops();
     return updated;
-  }
-
-  // Style tag ids in the order given (the first one becomes the primary style).
-  private async resolveTagIdsOrThrow(codes?: string[]): Promise<number[]> {
-    if (!codes || codes.length === 0) return [];
-    const unique = [...new Set(codes)];
-    const tags = await this.prisma.styleTag.findMany({
-      where: { code: { in: unique } },
-      select: { id: true, code: true },
-    });
-    const idByCode = new Map(tags.map((t) => [t.code, t.id]));
-    const unknown = unique.filter((code) => !idByCode.has(code));
-    if (unknown.length > 0) {
-      throw new BadRequestException(
-        `Mã phong cách không hợp lệ: ${unknown.join(', ')}`,
-      );
-    }
-    return unique.map((code) => idByCode.get(code)!);
-  }
-
-  private async replaceShopTags(
-    tx: Prisma.TransactionClient,
-    shopId: string,
-    tagIds: number[],
-  ) {
-    await tx.coffeeShopTag.deleteMany({ where: { shopId } });
-    if (tagIds.length === 0) return;
-    await tx.coffeeShopTag.createMany({
-      data: tagIds.map((tagId, idx) => ({
-        shopId,
-        tagId,
-        isPrimaryStyle: idx === 0,
-      })),
-    });
   }
 
   // Replaces only SIGNATURE items; the rest of the menu is kept.

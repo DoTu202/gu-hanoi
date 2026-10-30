@@ -1,8 +1,8 @@
 import React from "react";
-import { Image, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity } from "react-native";
 import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
-import { getShopCoverImage } from "../../theme/shopImages";
+import { ShopPhoto } from "../ui/ShopPhoto";
 import { COLORS } from "../../theme/theme";
 import { OwnedShopItem } from "../../types/api.types";
 
@@ -25,11 +25,6 @@ export const OwnedShopSelector: React.FC<OwnedShopSelectorProps> = ({
   >
     {shops.map((shop, idx) => {
       const isSelected = idx === selectedIndex;
-      const thumbUri = getShopCoverImage(
-        shop.slug,
-        shop.coverImageUrl,
-        shop.tags?.[0]?.tag?.code || "SPECIALTY"
-      );
       return (
         <TouchableOpacity
           key={shop.id}
@@ -37,7 +32,12 @@ export const OwnedShopSelector: React.FC<OwnedShopSelectorProps> = ({
           onPress={() => onSelect(idx)}
           activeOpacity={0.85}
         >
-          <Image source={{ uri: thumbUri }} style={styles.thumb} />
+          <ShopPhoto
+            uri={shop.coverImageUrl}
+            styleCode={shop.tags?.[0]?.tag?.code}
+            variant="thumb"
+            style={styles.thumb}
+          />
           <Text
             style={[styles.chipText, isSelected && styles.chipTextActive]}
             numberOfLines={1}

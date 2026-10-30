@@ -9,6 +9,8 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 const mockNotifications = { notify: vi.fn(), notifyAdmins: vi.fn() };
 import { ShopsService } from '../shops/shops.service.js';
 
+const mockShops = { findRecommendedNearbyShops: vi.fn() };
+
 const mockTx = {
   chatMessage: { create: vi.fn() },
   chatConversation: { update: vi.fn() },
@@ -21,7 +23,9 @@ const mockPrisma = {
     create: vi.fn(),
     update: vi.fn(),
   },
-  $transaction: vi.fn((cb: (tx: typeof mockTx) => Promise<unknown>) => cb(mockTx)),
+  $transaction: vi.fn((cb: (tx: typeof mockTx) => Promise<unknown>) =>
+    cb(mockTx),
+  ),
 };
 
 const baseShop = {
@@ -61,7 +65,7 @@ describe('ChatService', () => {
         ChatService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationsService, useValue: mockNotifications },
-        { provide: ShopsService, useValue: {} },
+        { provide: ShopsService, useValue: mockShops },
       ],
     }).compile();
 
@@ -110,7 +114,9 @@ describe('ChatService', () => {
 
       expect(result.ownerReply?.senderRole).toBe('AUTO_ASSISTANT');
       expect(mockNotifications.notify).not.toHaveBeenCalled();
-      expect(result.ownerReply?.authorLabel).toBe('Nomi Coffee (Trợ lý tự động)');
+      expect(result.ownerReply?.authorLabel).toBe(
+        'Nomi Coffee (Trợ lý tự động)',
+      );
       const updateData = mockTx.chatConversation.update.mock.calls[0][0].data;
       expect(updateData.unreadByOwner).toBeUndefined();
     });
@@ -178,6 +184,49 @@ describe('ChatService', () => {
         where: { id: 'conv-1' },
         data: { unreadByOwner: 0 },
       });
+    });
+  });
+  describe('askAiAssistant()', () => {
+    const shopRow = { id: 'shop-1', name: 'Nomi', wifiPassword: 'secret' };
+
+    it('nhận ra cách pha, "yên tĩnh" và "rang tại quán" từ câu hỏi', async () => {
+      mockShops.findRecommendedNearbyShops.mockResolvedValue([shopRow]);
+
+      const res = await service.askAiAssistant({
+        prompt: 'Tìm quán pour over yên tĩnh, rang tại quán',
+      });
+
+      expect(mockShops.findRecommendedNearbyShops).toHaveBeenCalledWith(
+        expect.objectContaining({
+          brewMethod: 'POUR_OVER',
+          quiet: true,
+          roastsInHouse: true,
+        }),
+      );
+      expect(res.detectedCriteria).toEqual(
+        expect.arrayContaining(['Pha Pour over', 'Yên tĩnh', 'Rang tại quán']),
+      );
+      expect(res.shops[0].wifiPassword).toBeNull();
+    });
+
+    it('chưa quán nào điền hồ sơ thì bỏ các tiêu chí đó, và các bước nới lỏng sau không thêm lại', async () => {
+      // Copy each query: the service keeps editing the same object.
+      const calls: Record<string, unknown>[] = [];
+      mockShops.findRecommendedNearbyShops.mockImplementation((q) => {
+        calls.push({ ...q });
+        return Promise.resolve([]);
+      });
+
+      await service.askAiAssistant({ prompt: 'quán cold brew ở Tây Hồ' });
+
+      expect(calls[0]).toMatchObject({
+        brewMethod: 'COLD_BREW',
+        district: 'Tây Hồ',
+      });
+      expect(calls[1].brewMethod).toBeUndefined();
+      // The district relaxation that follows keeps the brew method dropped.
+      expect(calls.at(-1)).toMatchObject({ district: undefined });
+      expect(calls.at(-1)!.brewMethod).toBeUndefined();
     });
   });
 });

@@ -1,14 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { emitSessionExpired } from "./sessionEvents";
-
-export const STORAGE_KEYS = {
-  ACCESS_TOKEN: "@hanoi_coffee_access_token",
-  REFRESH_TOKEN: "@hanoi_coffee_refresh_token",
-  USER_DATA: "@hanoi_coffee_user_data",
-};
+import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from "./tokenStorage";
 
 const IPV4_REGEX = /^\d{1,3}(\.\d{1,3}){3}$/;
 
@@ -102,12 +96,12 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
-      const token = await AsyncStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+      const token = await getAccessToken();
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
     } catch {
-      // Continue without authentication if local storage is unavailable.
+      // Continue without authentication if secure storage is unavailable.
     }
     return config;
   },
@@ -141,16 +135,13 @@ function refreshAccessToken(): Promise<string | null> {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
-        const refreshToken = await AsyncStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+        const refreshToken = await getRefreshToken();
         if (!refreshToken) throw new Error("Missing refresh token");
         const refreshRes = await axios.post(`${API_BASE_URL}/auth/refresh`, {
           refreshToken,
         });
         const { accessToken, refreshToken: nextRefresh } = refreshRes.data;
-        await AsyncStorage.multiSet([
-          [STORAGE_KEYS.ACCESS_TOKEN, accessToken],
-          [STORAGE_KEYS.REFRESH_TOKEN, nextRefresh],
-        ]);
+        await saveTokens(accessToken, nextRefresh);
         return accessToken as string;
       } catch (error) {
         // Mất mạng / timeout: chưa biết refresh token còn hợp lệ không, nên giữ phiên để thử lại sau.
@@ -158,11 +149,7 @@ function refreshAccessToken(): Promise<string | null> {
         if (axios.isAxiosError(error) && !error.response) {
           return null;
         }
-        await AsyncStorage.multiRemove([
-          STORAGE_KEYS.ACCESS_TOKEN,
-          STORAGE_KEYS.REFRESH_TOKEN,
-          STORAGE_KEYS.USER_DATA,
-        ]);
+        await clearTokens();
         emitSessionExpired();
         return null;
       } finally {

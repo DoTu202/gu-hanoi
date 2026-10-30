@@ -7,7 +7,7 @@ import { COLORS, RADIUS } from "../../theme/theme";
 type IoniconsName = ComponentProps<typeof Ionicons>["name"];
 
 export interface AuthInputFieldProps
-  extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "keyboardType" | "autoCapitalize" | "autoComplete" | "textContentType"> {
+  extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "keyboardType" | "autoCapitalize" | "autoComplete" | "textContentType" | "maxLength"> {
   label: string;
   icon: IoniconsName;
   /** Ô mật khẩu: ẩn ký tự, có nút hiện/ẩn. */

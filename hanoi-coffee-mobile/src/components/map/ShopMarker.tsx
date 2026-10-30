@@ -71,7 +71,20 @@ export const ShopMarker: React.FC<ShopMarkerProps> = React.memo(
         </View>
       </Marker>
     );
-  }
+  },
+  // Mỗi lần tải lại danh sách, `shop` là object mới dù nội dung y hệt: chỉ so các trường
+  // marker thật sự hiển thị, để 95 marker không render lại sau mỗi lần đổi tâm tìm kiếm.
+  (prev, next) =>
+    prev.isSelected === next.isSelected &&
+    prev.showLabel === next.showLabel &&
+    prev.onPress === next.onPress &&
+    prev.shop.id === next.shop.id &&
+    prev.shop.latitude === next.shop.latitude &&
+    prev.shop.longitude === next.shop.longitude &&
+    prev.shop.name === next.shop.name &&
+    prev.shop.experienceScore === next.shop.experienceScore &&
+    prev.shop.markerColor === next.shop.markerColor &&
+    prev.shop.primaryStyleCode === next.shop.primaryStyleCode
 );
 
 const styles = StyleSheet.create({

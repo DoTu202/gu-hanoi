@@ -1,5 +1,16 @@
-import { IsBoolean, IsNumber, IsOptional, IsString, Max, Min, IsEnum, IsInt } from 'class-validator';
+import {
+  IsBoolean,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  IsEnum,
+  IsIn,
+  IsInt,
+} from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { BREW_METHODS } from '../shop-profile.js';
 
 export class NearbyShopsQueryDto {
   @Type(() => Number)
@@ -43,6 +54,24 @@ export class NearbyShopsQueryDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   needsWorkTable?: boolean;
+
+  // Shops serving this brew method (BREW_METHODS in shops/shop-profile.ts).
+  @IsOptional()
+  @IsIn(BREW_METHODS, {
+    message: `brewMethod chỉ chấp nhận: ${BREW_METHODS.join(', ')}`,
+  })
+  brewMethod?: string;
+
+  // Only quiet shops (noise level QUIET).
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  quiet?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  roastsInHouse?: boolean;
 
   @IsOptional()
   @IsString()

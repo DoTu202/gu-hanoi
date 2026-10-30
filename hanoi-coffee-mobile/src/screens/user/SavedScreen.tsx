@@ -14,14 +14,16 @@ import {
   useShopNavigation,
   useToggleBookmark,
 } from "../../hooks";
-import { AppScreenHeader, EmptyStateCard, ShopListRow } from "../../components/ui";
-import { COLORS } from "../../theme/theme";
+import { AppScreenHeader, EmptyStateCard, ShopPhoto } from "../../components/ui";
+import { COLORS, RADIUS, SHADOW } from "../../theme/theme";
+import { formatShortPriceRange } from "../../utils/formatters";
 
 export const SavedScreen: React.FC = () => {
   const { openShop } = useShopNavigation();
   const bookmarks = useBookmarks();
   const toggleBookmark = useToggleBookmark();
-  const { contentMaxWidth, horizontalPadding } = useResponsive();
+  const { rf, isTablet, contentMaxWidth, horizontalPadding } = useResponsive();
+  const columns = isTablet ? 3 : 2;
   const bookmarkedEntries = bookmarks.data ?? [];
 
   return (
@@ -48,8 +50,11 @@ export const SavedScreen: React.FC = () => {
       >
         <FlatList
           data={bookmarkedEntries}
+          key={`saved-grid-${columns}`}
           keyExtractor={(item) => item.bookmarkId}
-          contentContainerStyle={{ gap: 10, paddingVertical: 12 }}
+          numColumns={columns}
+          columnWrapperStyle={{ gap: 12 }}
+          contentContainerStyle={{ gap: 18, paddingVertical: 12 }}
           refreshControl={
             <RefreshControl
               refreshing={bookmarks.isRefetching}
@@ -69,37 +74,39 @@ export const SavedScreen: React.FC = () => {
             />
           }
           renderItem={({ item }) => (
-            <ShopListRow
-              shop={{
-                slug: item.shop.slug,
-                name: item.shop.name,
-                coverImageUrl: item.shop.coverImageUrl,
-                addressLine: item.shop.addressLine,
-                district: item.shop.district,
-                score: item.shop.overallExperienceScore,
-                summary: item.shop.shortSummary,
-              }}
-              rightSlot={
-                <>
-                  <TouchableOpacity
-                    style={styles.viewBtn}
-                    onPress={() => openShop(item.shop.slug, item.shop.id)}
-                  >
-                    <Ionicons name="eye-outline" size={14} color={COLORS.white} />
-                    <Text style={styles.viewBtnText}>Xem</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.removeBtn}
-                    onPress={() =>
-                      toggleBookmark.mutate({ shopId: item.shop.id, currentlySaved: true })
-                    }
-                  >
-                    <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
-                    <Text style={styles.removeBtnText}>Bỏ lưu</Text>
-                  </TouchableOpacity>
-                </>
-              }
-            />
+            <TouchableOpacity
+              style={[styles.tile, { flex: 1 / columns }]}
+              activeOpacity={0.9}
+              onPress={() => openShop(item.shop.slug, item.shop.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.shop.name}, Quận ${item.shop.district}`}
+            >
+              <ShopPhoto uri={item.shop.coverImageUrl} style={styles.tilePhoto}>
+                <TouchableOpacity
+                  style={styles.unsaveBtn}
+                  disabled={toggleBookmark.isPending}
+                  onPress={() =>
+                    toggleBookmark.mutate({ shopId: item.shop.id, currentlySaved: true })
+                  }
+                  hitSlop={6}
+                  accessibilityLabel={`Bỏ lưu ${item.shop.name}`}
+                >
+                  <Ionicons name="heart" size={17} color={COLORS.danger} />
+                </TouchableOpacity>
+                <View style={styles.scorePill}>
+                  <Ionicons name="star" size={11} color={COLORS.star} />
+                  <Text style={styles.scoreText}>
+                    {Number(item.shop.overallExperienceScore).toFixed(1)}
+                  </Text>
+                </View>
+              </ShopPhoto>
+              <Text style={[styles.tileName, { fontSize: rf(14.5) }]} numberOfLines={1}>
+                {item.shop.name}
+              </Text>
+              <Text style={styles.tileMeta} numberOfLines={1}>
+                Quận {item.shop.district} · {formatShortPriceRange(item.shop.priceMin, item.shop.priceMax)}
+              </Text>
+            </TouchableOpacity>
           )}
         />
       </View>
@@ -125,26 +132,33 @@ backgroundColor: COLORS.card,
     borderRadius: 999,
   },
   countText: { fontWeight: "600", color: COLORS.textMain, fontSize: 12 },
-  viewBtn: {
-    flexDirection: "row",
+  tile: { gap: 3 },
+  tilePhoto: { width: "100%", aspectRatio: 1, borderRadius: RADIUS.lg, marginBottom: 5 },
+  unsaveBtn: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    ...SHADOW.card,
   },
-  viewBtnText: { color: COLORS.white, fontWeight: "700", fontSize: 12 },
-  removeBtn: {
+  scorePill: {
+    position: "absolute",
+    left: 8,
+    bottom: 8,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    backgroundColor: COLORS.subtle,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
+    gap: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
   },
-  removeBtnText: { color: COLORS.danger, fontWeight: "700", fontSize: 11 },
+  scoreText: { fontSize: 12, fontWeight: "700", color: COLORS.textMain },
+  tileName: { fontWeight: "800", color: COLORS.textMain },
+  tileMeta: { fontSize: 12, color: COLORS.textMuted },
 });

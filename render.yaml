@@ -1,0 +1,54 @@
+# Render Blueprint for the backend (free plan, for the survey).
+# Dashboard → New → Blueprint → this repo.
+#
+# Migrations are not run here: run `npx prisma migrate deploy` against the Neon
+# direct URL from your machine before merging a change that adds one.
+services:
+  - type: web
+    name: hanoi-coffee-api
+    runtime: node
+    region: singapore
+    plan: free
+    rootDir: hanoi-coffee-backend
+    # --include=dev: @nestjs/cli and prisma are devDependencies, and NODE_ENV=production
+    # would skip them. There is no postinstall, so the Prisma client is generated here.
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: node dist/main.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Neon pooled URL (host with -pooler), ending in ?sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      # Random 256-bit values, different from the dev .env.
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: CLOUDINARY_UPLOAD_FOLDER
+        value: hanoi-coffee
+      # Forgot-password emails go through the Gmail API (HTTPS; the free plan
+      # blocks SMTP ports). Without these, forgot-password answers 503.
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Google sign-in: OAuth client IDs whose ID tokens are accepted (the Web
+      # client the app passes as webClientId; add the iOS one later), comma separated.
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+      # Optional, add in the dashboard when needed: REDIS_URL (Upstash, rediss://…),
+      # EXPO_ACCESS_TOKEN. PORT is set by Render.
