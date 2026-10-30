@@ -16,6 +16,8 @@ import {
   toCursorPage,
 } from '../../common/pagination/cursor-pagination.js';
 import { REVIEW_STATUS } from '../reviews/review-scoring.js';
+import { replaceShopTags, resolveTagIdsOrThrow } from '../shops/shop-tags.js';
+import { withProfileCompleteness } from '../shops/shop-profile.js';
 import {
   CreateMenuItemDto,
   MAX_CLOSURE_DAYS,
@@ -42,6 +44,7 @@ const CLEARABLE_FIELDS = new Set([
   'parkingInfo',
   'ownerAnnouncementMarkdown',
   'coverImageUrl',
+  'beanOriginNote',
 ]);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,7 +52,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Same shape as GET merchant/my-shops, so the app can replace the item in place.
 const OWNED_SHOP_INCLUDE = {
   menuItems: { orderBy: [{ isMustTry: 'desc' }, { createdAt: 'asc' }] },
-  tags: { include: { tag: true } },
+  tags: { include: { tag: true }, orderBy: { isPrimaryStyle: 'desc' } },
   _count: { select: { reviews: true, interactions: true } },
 } satisfies Prisma.CoffeeShopInclude;
 
@@ -110,7 +113,11 @@ export class MerchantService {
     }
 
     // Only fields whose value actually changes are written and logged.
-    const current = shop as unknown as Record<string, unknown>;
+    // Tags live in coffee_shop_tags, so they are compared by code, in order.
+    const current: Record<string, unknown> = {
+      ...shop,
+      ...(dto.tagCodes && { tagCodes: await this.currentTagCodes(shopId) }),
+    };
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const [key, value] of defined) {
       if (JSON.stringify(current[key]) !== JSON.stringify(value)) {
@@ -118,22 +125,33 @@ export class MerchantService {
       }
     }
     if (Object.keys(changes).length === 0) {
-      return this.prisma.coffeeShop.findUniqueOrThrow({
-        where: { id: shopId },
-        include: OWNED_SHOP_INCLUDE,
-      });
+      return withProfileCompleteness(
+        await this.prisma.coffeeShop.findUniqueOrThrow({
+          where: { id: shopId },
+          include: OWNED_SHOP_INCLUDE,
+        }),
+      );
     }
+    const tagIds = changes.tagCodes
+      ? await resolveTagIdsOrThrow(this.prisma, dto.tagCodes)
+      : null;
 
     const openTime = dto.openTime ?? shop.openTime;
     const closeTime = dto.closeTime ?? shop.closeTime;
+    const isOpen247 = dto.isOpen247 ?? shop.isOpen247;
     const data = Object.fromEntries(
-      Object.entries(changes).map(([key, { to }]) => [key, to]),
+      Object.entries(changes)
+        .filter(([key]) => key !== 'tagCodes')
+        .map(([key, { to }]) => [key, to]),
     ) as Prisma.CoffeeShopUpdateInput;
-    if (changes.openTime || changes.closeTime) {
-      data.openingHours = `${openTime} - ${closeTime}`;
+    if (changes.openTime || changes.closeTime || changes.isOpen247) {
+      data.openingHours = isOpen247
+        ? 'Mở cửa 24/7'
+        : `${openTime} - ${closeTime}`;
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      if (tagIds) await replaceShopTags(tx, shopId, tagIds);
       const result = await tx.coffeeShop.update({
         where: { id: shopId },
         data,
@@ -149,7 +167,16 @@ export class MerchantService {
       return result;
     });
     await this.cache.invalidateShops();
-    return updated;
+    return withProfileCompleteness(updated);
+  }
+
+  private async currentTagCodes(shopId: string): Promise<string[]> {
+    const tags = await this.prisma.coffeeShopTag.findMany({
+      where: { shopId },
+      orderBy: [{ isPrimaryStyle: 'desc' }, { tagId: 'asc' }],
+      select: { tag: { select: { code: true } } },
+    });
+    return tags.map((t) => t.tag.code);
   }
 
   async createMenuItem(actor: Actor, shopId: string, dto: CreateMenuItemDto) {
@@ -325,16 +352,18 @@ export class MerchantService {
         shop.ownerId,
       );
     }
-    return updated;
+    return withProfileCompleteness(updated);
   }
 
   async clearTemporaryClosure(actor: Actor, shopId: string) {
     const shop = await this.findOwnedShopOrThrow(actor, shopId);
     if (shop.temporarilyClosedUntil === null) {
-      return this.prisma.coffeeShop.findUniqueOrThrow({
-        where: { id: shopId },
-        include: OWNED_SHOP_INCLUDE,
-      });
+      return withProfileCompleteness(
+        await this.prisma.coffeeShop.findUniqueOrThrow({
+          where: { id: shopId },
+          include: OWNED_SHOP_INCLUDE,
+        }),
+      );
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -347,7 +376,7 @@ export class MerchantService {
       return result;
     });
     await this.cache.invalidateShops();
-    return updated;
+    return withProfileCompleteness(updated);
   }
 
   private async notifyBookmarkersOfClosure(

@@ -18,6 +18,7 @@ const mockNotifications = { notify: vi.fn(), notifyAdmins: vi.fn() };
 
 const mockTx = {
   coffeeShop: { update: vi.fn() },
+  coffeeShopTag: { deleteMany: vi.fn(), createMany: vi.fn() },
   shopMenuItem: {
     count: vi.fn(),
     create: vi.fn(),
@@ -30,6 +31,8 @@ const mockTx = {
 
 const mockPrisma = {
   coffeeShop: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
+  coffeeShopTag: { findMany: vi.fn() },
+  styleTag: { findMany: vi.fn() },
   shopMenuItem: { findUnique: vi.fn() },
   experienceReview: {
     findUnique: vi.fn(),
@@ -64,9 +67,16 @@ const baseShop = {
   isPetFriendly: false,
   ownerAnnouncementMarkdown: null,
   coverImageUrl: null,
-  galleryImages: [],
+  galleryImages: [] as string[],
   temporarilyClosedUntil: null as Date | null,
   temporaryClosureNote: null as string | null,
+  isOpen247: false,
+  noiseLevel: 'MODERATE',
+  hasAc: true,
+  strengths: [] as string[],
+  brewMethods: [] as string[],
+  roastsInHouse: false,
+  beanOriginNote: null as string | null,
 };
 
 describe('MerchantService', () => {
@@ -75,6 +85,7 @@ describe('MerchantService', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mockPrisma.coffeeShop.findUnique.mockResolvedValue({ ...baseShop });
+    mockPrisma.coffeeShop.findUniqueOrThrow.mockResolvedValue({ ...baseShop });
     mockTx.coffeeShop.update.mockImplementation(({ data }) =>
       Promise.resolve({ ...baseShop, ...data }),
     );
@@ -172,6 +183,114 @@ describe('MerchantService', () => {
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
       expect(mockPrisma.coffeeShop.findUniqueOrThrow).toHaveBeenCalled();
       expect(mockCache.invalidateShops).not.toHaveBeenCalled();
+    });
+
+    it('hồ sơ quán: lưu tiện nghi, cà phê, điểm mạnh và trả % hoàn thiện', async () => {
+      const result = await service.quickUpdateShop(OWNER, 'shop-1', {
+        noiseLevel: 'QUIET',
+        hasAc: true, // unchanged
+        brewMethods: ['POUR_OVER', 'COLD_BREW'],
+        roastsInHouse: true,
+        beanOriginNote: 'Arabica Cầu Đất',
+        strengths: ['ROASTS_IN_HOUSE', 'QUIET_SPACE', 'FAST_WIFI'],
+      } as never);
+
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            noiseLevel: 'QUIET',
+            brewMethods: ['POUR_OVER', 'COLD_BREW'],
+            roastsInHouse: true,
+            beanOriginNote: 'Arabica Cầu Đất',
+            strengths: ['ROASTS_IN_HOUSE', 'QUIET_SPACE', 'FAST_WIFI'],
+          },
+        }),
+      );
+      expect(result.profileCompleteness.missing).toEqual([
+        'COVER_IMAGE',
+        'GALLERY',
+        'STYLE_TAGS',
+        'MENU',
+      ]);
+      expect(result.profileCompleteness.percent).toBe(43);
+    });
+
+    it('cho phép xoá trống nguồn hạt bằng null', async () => {
+      mockPrisma.coffeeShop.findUnique.mockResolvedValue({
+        ...baseShop,
+        beanOriginNote: 'Cầu Đất',
+      });
+      await service.quickUpdateShop(OWNER, 'shop-1', { beanOriginNote: null });
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { beanOriginNote: null } }),
+      );
+    });
+
+    it('mở 24/7 thì giờ mở cửa hiển thị "Mở cửa 24/7"', async () => {
+      await service.quickUpdateShop(OWNER, 'shop-1', { isOpen247: true });
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { isOpen247: true, openingHours: 'Mở cửa 24/7' },
+        }),
+      );
+    });
+
+    it('đổi phong cách: thay tag theo thứ tự (tag đầu là chính) và ghi log', async () => {
+      mockPrisma.coffeeShopTag.findMany.mockResolvedValue([
+        { tag: { code: 'SPECIALTY' } },
+      ]);
+      mockPrisma.styleTag.findMany.mockResolvedValue([
+        { id: 1, code: 'SPECIALTY' },
+        { id: 4, code: 'WORK_STUDY' },
+      ]);
+
+      await service.quickUpdateShop(OWNER, 'shop-1', {
+        tagCodes: ['WORK_STUDY', 'SPECIALTY'],
+      });
+
+      expect(mockTx.coffeeShopTag.deleteMany).toHaveBeenCalledWith({
+        where: { shopId: 'shop-1' },
+      });
+      expect(mockTx.coffeeShopTag.createMany).toHaveBeenCalledWith({
+        data: [
+          { shopId: 'shop-1', tagId: 4, isPrimaryStyle: true },
+          { shopId: 'shop-1', tagId: 1, isPrimaryStyle: false },
+        ],
+      });
+      // tagCodes is not a coffee_shops column.
+      expect(mockTx.coffeeShop.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: {} }),
+      );
+      expect(mockTx.shopChangeLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          changes: {
+            tagCodes: {
+              from: ['SPECIALTY'],
+              to: ['WORK_STUDY', 'SPECIALTY'],
+            },
+          },
+        }),
+      });
+    });
+
+    it('phong cách giữ nguyên thứ tự thì không ghi gì', async () => {
+      mockPrisma.coffeeShopTag.findMany.mockResolvedValue([
+        { tag: { code: 'SPECIALTY' } },
+        { tag: { code: 'WORK_STUDY' } },
+      ]);
+      await service.quickUpdateShop(OWNER, 'shop-1', {
+        tagCodes: ['SPECIALTY', 'WORK_STUDY'],
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('mã phong cách không tồn tại thì báo 400', async () => {
+      mockPrisma.coffeeShopTag.findMany.mockResolvedValue([]);
+      mockPrisma.styleTag.findMany.mockResolvedValue([]);
+      await expect(
+        service.quickUpdateShop(OWNER, 'shop-1', { tagCodes: ['KHONG_CO'] }),
+      ).rejects.toThrow(/không hợp lệ/);
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
   });
 

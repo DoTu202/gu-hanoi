@@ -107,6 +107,9 @@ model User {
   isActive            Boolean      @default(true) @map("is_active")
   // Access tokens issued before this instant are rejected (set on password change).
   passwordChangedAt   DateTime?    @map("password_changed_at") @db.Timestamptz()
+  // Set once the user proved they own the email (verification or reset code,
+  // Google sign-in). Password accounts can't sign in before that.
+  emailVerifiedAt     DateTime?    @map("email_verified_at") @db.Timestamptz()
   // Set when the user deletes their account; personal data is anonymized, the row is kept.
   deletedAt           DateTime?    @map("deleted_at") @db.Timestamptz()
   createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz()
@@ -127,8 +130,32 @@ model User {
   chatConversations   ChatConversation[]
   sentChatMessages    ChatMessage[]
   shopChangeLogs      ShopChangeLog[]
+  emailCodes          EmailCode[]
 
   @@map("users")
+}
+
+enum EmailCodePurpose {
+  PASSWORD_RESET
+  EMAIL_VERIFICATION
+}
+
+// One-time 6-digit codes sent by email (forgot password, email verification).
+// Only a SHA-256 of the code is stored; a code dies after it is used, expires,
+// or is guessed wrong too many times. One live code per user and purpose.
+model EmailCode {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose     EmailCodePurpose
+  codeHash    String           @map("code_hash") @db.VarChar(64)
+  expiresAt   DateTime         @map("expires_at") @db.Timestamptz()
+  attempts    Int              @default(0)
+  consumedAt  DateTime?        @map("consumed_at") @db.Timestamptz()
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([userId, purpose, createdAt])
+  @@map("email_codes")
 }
 
 model UserTasteProfile {
@@ -196,6 +223,13 @@ model CoffeeShop {
   seatingComfort            SeatingComfort                        @default(ERGONOMIC_MIXED) @map("seating_comfort")
   powerOutlets              PowerOutletLevel                      @default(MEDIUM) @map("power_outlets")
   noiseLevel                NoiseLevel                            @default(QUIET) @map("noise_level")
+
+  // Owner-chosen profile. Codes come from shops/shop-profile.ts and are checked
+  // by the DTO, so new options need no migration.
+  strengths                 String[]                              @default([]) // Top 3 strengths, shown first on the shop page.
+  brewMethods               String[]                              @default([]) @map("brew_methods")
+  roastsInHouse             Boolean                               @default(false) @map("roasts_in_house")
+  beanOriginNote            String?                               @map("bean_origin_note") @db.VarChar(200)
 
   // Experience scores, weighted toward drinks (45%), service (35%), and space (20%).
   editorialDrinkScore       Float                                 @default(8.5) @map("editorial_drink_score")

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { latestEmailCode, registerVerified } from './register.js';
 
 /**
  * End-to-end tests require a running server and database.
@@ -30,7 +31,7 @@ describe('Auth API (e2e)', () => {
     await app.close();
   });
 
-  it('POST /api/v1/auth/register → 201 tạo tài khoản USER', async () => {
+  it('POST /api/v1/auth/register → 201, chưa có token cho tới khi nhập mã xác minh gửi qua email', async () => {
     const uniqueEmail = `test_${Date.now()}@gmail.com`;
 
     const res = await request(app.getHttpServer())
@@ -42,23 +43,65 @@ describe('Auth API (e2e)', () => {
         role: 'USER',
       })
       .expect(201);
+    expect(res.body).toMatchObject({
+      verificationRequired: true,
+      email: uniqueEmail,
+    });
+    expect(res.body.accessToken).toBeUndefined();
 
-    expect(res.body.user.email).toBe(uniqueEmail);
-    expect(res.body.user.role).toBe('USER');
-    expect(res.body.accessToken).toBeDefined();
+    // Logging in before verifying sends a code instead of a session.
+    const early = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: uniqueEmail, password: 'Test1234!' })
+      .expect(403);
+    expect(early.body.error).toBe('EMAIL_NOT_VERIFIED');
+
+    const verified = await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email')
+      .send({ email: uniqueEmail, code: latestEmailCode(app, uniqueEmail) })
+      .expect(200);
+    expect(verified.body.user).toMatchObject({
+      email: uniqueEmail,
+      role: 'USER',
+    });
+    expect(verified.body.accessToken).toBeDefined();
   });
 
-  it('POST /api/v1/auth/register → 409 khi email trùng', async () => {
+  it('POST /api/v1/auth/register → 409 khi email trùng tài khoản đã xác minh', async () => {
     const email = `dup_${Date.now()}@gmail.com`;
-
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Test1234!', fullName: 'User A', role: 'USER' });
+    await registerVerified(app, {
+      email,
+      password: 'Test1234!',
+      fullName: 'User A',
+    });
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
       .send({ email, password: 'Other123!', fullName: 'User B', role: 'USER' })
       .expect(409);
+  });
+
+  it('POST /api/v1/auth/register lại email chưa xác minh → thay thế lần đăng ký cũ', async () => {
+    const email = `pending_${Date.now()}@gmail.com`;
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'Test1234!', fullName: 'Người lạ' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'ChuThat123', fullName: 'Chủ thật' })
+      .expect(201);
+    // The code mailed to the first signup is still the live one (cooldown);
+    // entering it signs in with the latest details.
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/auth/verify-email')
+      .send({ email, code: latestEmailCode(app, email) })
+      .expect(200);
+    expect(res.body.user.fullName).toBe('Chủ thật');
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password: 'ChuThat123' })
+      .expect(200);
   });
 
   it('POST /api/v1/auth/register → 400 khi thiếu field bắt buộc', async () => {
@@ -70,15 +113,12 @@ describe('Auth API (e2e)', () => {
 
   it('POST /api/v1/auth/login → 200 trả về token', async () => {
     const email = `login_${Date.now()}@gmail.com`;
-
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({
-        email,
-        password: 'Test1234!',
-        fullName: 'Login User',
-        role: 'USER',
-      });
+    await registerVerified(app, {
+      email,
+      password: 'Test1234!',
+      fullName: 'Login User',
+      role: 'USER',
+    });
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -92,14 +132,12 @@ describe('Auth API (e2e)', () => {
   it('POST /api/v1/auth/login → 401 sai mật khẩu', async () => {
     const email = `wrongpw_${Date.now()}@gmail.com`;
 
-    await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({
-        email,
-        password: 'Correct123!',
-        fullName: 'User C',
-        role: 'USER',
-      });
+    await request(app.getHttpServer()).post('/api/v1/auth/register').send({
+      email,
+      password: 'Correct123!',
+      fullName: 'User C',
+      role: 'USER',
+    });
 
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -177,15 +215,12 @@ describe('Reviews API (e2e)', () => {
 
     // Register a user and obtain a token for authenticated endpoints.
     const email = `reviewer_${Date.now()}@gmail.com`;
-    const reg = await request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({
-        email,
-        password: 'Test1234!',
-        fullName: 'Reviewer',
-        role: 'USER',
-      });
-    accessToken = reg.body.accessToken;
+    ({ accessToken } = await registerVerified(app, {
+      email,
+      password: 'Test1234!',
+      fullName: 'Reviewer',
+      role: 'USER',
+    }));
   });
 
   afterAll(async () => {
@@ -358,22 +393,12 @@ describe('Phase 2: reviews, account, admin users, personalization (e2e)', () => 
   const http = () => request(app.getHttpServer());
 
   const register = async (label: string) => {
-    const email = `p2_${label}_${runId}@gmail.com`;
-    const res = await http()
-      .post('/api/v1/auth/register')
-      .send({
-        email,
-        password: 'Test1234!',
-        fullName: `P2 ${label}`,
-        role: 'USER',
-      })
-      .expect(201);
-    return {
-      email,
-      id: res.body.user.id as string,
-      accessToken: res.body.accessToken as string,
-      refreshToken: res.body.refreshToken as string,
-    };
+    return registerVerified(app, {
+      email: `p2_${label}_${runId}@gmail.com`,
+      password: 'Test1234!',
+      fullName: `P2 ${label}`,
+      role: 'USER',
+    });
   };
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -823,18 +848,15 @@ describe('Phase 3: uploads, notifications, insights, cache (e2e)', () => {
   });
 
   it('thống kê: Admin xem được, chủ quán khác bị chặn, lượt xem được đếm', async () => {
-    const user = await http()
-      .post('/api/v1/auth/register')
-      .send({
-        email: `p3_viewer_${runId}@gmail.com`,
-        password: 'Test1234!',
-        fullName: 'Viewer',
-        role: 'USER',
-      })
-      .expect(201);
+    const user = await registerVerified(app, {
+      email: `p3_viewer_${runId}@gmail.com`,
+      password: 'Test1234!',
+      fullName: 'Viewer',
+      role: 'USER',
+    });
     await http()
       .post(`/api/v1/shops/${shopId}/interactions`)
-      .set(bearer(user.body.accessToken))
+      .set(bearer(user.accessToken))
       .send({ interactionType: 'VIEW_MARKER' })
       .expect(201);
 

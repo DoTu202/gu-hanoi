@@ -73,6 +73,35 @@ export class LoginDto {
   password: string;
 }
 
+export class ForgotPasswordDto {
+  @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
+  @MaxLength(255)
+  email: string;
+}
+
+export class ResendVerificationDto extends ForgotPasswordDto {}
+
+export class VerifyEmailDto {
+  @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
+  @MaxLength(255)
+  email: string;
+
+  @Matches(/^\d{6}$/, { message: 'Mã xác nhận gồm 6 chữ số' })
+  code: string;
+}
+
+export class ResetPasswordDto {
+  @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
+  @MaxLength(255)
+  email: string;
+
+  @Matches(/^\d{6}$/, { message: 'Mã xác nhận gồm 6 chữ số' })
+  code: string;
+
+  @StrongPassword()
+  newPassword: string;
+}
+
 export class UpdateTasteProfileDto {
   @IsOptional()
   @IsArray()
@@ -140,7 +169,27 @@ export class ChangePasswordDto {
 }
 
 export class DeleteAccountDto {
+  // Required for accounts that have a password; Google-only accounts have none.
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu để xác nhận xoá tài khoản' })
-  password: string;
+  password?: string;
+}
+
+export class GoogleLoginDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Thiếu mã đăng nhập Google' })
+  @MaxLength(4096)
+  idToken: string;
+
+  // Only used when the Google account is new here (the register tab's choice).
+  @IsOptional()
+  @IsEnum([UserRole.USER, UserRole.SHOP_OWNER], {
+    message: 'Vai trò đăng ký chỉ chấp nhận USER hoặc SHOP_OWNER',
+  })
+  role?: UserRole;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  businessName?: string;
 }

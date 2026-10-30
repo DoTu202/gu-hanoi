@@ -170,6 +170,40 @@ const STYLE_PATTERNS: Array<{
   },
 ];
 
+// Brew methods owners list in their shop profile (BREW_METHODS).
+const BREW_METHOD_PATTERNS: Array<{
+  code: string;
+  labelVi: string;
+  keywords: string[];
+}> = [
+  {
+    code: 'POUR_OVER',
+    labelVi: 'Pour over',
+    keywords: ['pour over', 'pour-over', 'v60', 'hand brew', 'drip'],
+  },
+  { code: 'COLD_BREW', labelVi: 'Cold brew', keywords: ['cold brew'] },
+  { code: 'PHIN', labelVi: 'Cà phê phin', keywords: ['phin'] },
+  { code: 'AEROPRESS', labelVi: 'Aeropress', keywords: ['aeropress'] },
+  { code: 'SIPHON', labelVi: 'Siphon', keywords: ['siphon', 'syphon'] },
+  { code: 'MOKA_POT', labelVi: 'Moka pot', keywords: ['moka'] },
+  { code: 'FRENCH_PRESS', labelVi: 'French press', keywords: ['french press'] },
+  { code: 'ESPRESSO', labelVi: 'Espresso', keywords: ['espresso'] },
+];
+
+const QUIET_KEYWORDS = [
+  'yên tĩnh',
+  'yen tinh',
+  'yên ắng',
+  'im lặng',
+  'không ồn',
+];
+const ROASTS_IN_HOUSE_KEYWORDS = [
+  'rang tại quán',
+  'rang tại chỗ',
+  'tự rang',
+  'roastery',
+];
+
 const DRINK_KEYWORD_CANDIDATES = [
   'cà phê muối',
   'cà phê trứng',
@@ -284,6 +318,23 @@ export class ChatService {
       }
     }
 
+    // Detect the coffee and quietness details from owner profiles.
+    for (const bm of BREW_METHOD_PATTERNS) {
+      if (bm.keywords.some((kw) => lower.includes(kw))) {
+        query.brewMethod = bm.code;
+        detectedCriteria.push(`Pha ${bm.labelVi}`);
+        break;
+      }
+    }
+    if (QUIET_KEYWORDS.some((kw) => lower.includes(kw))) {
+      query.quiet = true;
+      detectedCriteria.push('Yên tĩnh');
+    }
+    if (ROASTS_IN_HOUSE_KEYWORDS.some((kw) => lower.includes(kw))) {
+      query.roastsInHouse = true;
+      detectedCriteria.push('Rang tại quán');
+    }
+
     let matchedShops: NearbyShopRow[] =
       await this.shopsService.findRecommendedNearbyShops(query);
     let usedRelaxedFallback = false;
@@ -293,6 +344,21 @@ export class ChatService {
       const relaxed = { ...query, keyword: undefined };
       matchedShops =
         await this.shopsService.findRecommendedNearbyShops(relaxed);
+      usedRelaxedFallback = true;
+    }
+    // Few owners have filled in their profile yet, so drop those details next,
+    // for the later steps too (they start again from `query`).
+    if (
+      matchedShops.length === 0 &&
+      (query.brewMethod || query.quiet || query.roastsInHouse)
+    ) {
+      query.brewMethod = undefined;
+      query.quiet = undefined;
+      query.roastsInHouse = undefined;
+      matchedShops = await this.shopsService.findRecommendedNearbyShops({
+        ...query,
+        keyword: undefined,
+      });
       usedRelaxedFallback = true;
     }
     if (matchedShops.length === 0 && query.needsWorkTable && query.styleCode) {

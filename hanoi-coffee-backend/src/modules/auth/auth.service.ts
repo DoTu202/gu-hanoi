@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -15,10 +16,16 @@ import {
   UpdateProfileDto,
   ChangePasswordDto,
   DeleteAccountDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  GoogleLoginDto,
+  VerifyEmailDto,
+  ResendVerificationDto,
 } from './dto/auth.dto.js';
 import {
   UserRole,
   AuthProvider,
+  EmailCodePurpose,
   ModerationStatus,
   Prisma,
 } from '@prisma/client';
@@ -28,6 +35,15 @@ import {
   getJwtAccessSecret,
   getJwtRefreshSecret,
 } from '../../config/jwt.config.js';
+import { GoogleTokenVerifier } from './google-token.verifier.js';
+import {
+  EMAIL_CODE_TTL_MINUTES,
+  EmailCodeService,
+  invalidCodeError,
+} from './email-code.service.js';
+
+/** `error` of the 403 a correct login gets while the email is unverified. */
+export const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
 
 @Injectable()
 export class AuthService {
@@ -37,52 +53,53 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly emailCodes: EmailCodeService,
+    private readonly google: GoogleTokenVerifier,
   ) {}
 
+  // No tokens yet: the account works once the code emailed to it is entered
+  // (verifyEmail), so nobody can sign up with an address they don't own.
   async register(dto: RegisterDto) {
+    if (!this.emailCodes.isAvailable()) {
+      throw new ServiceUnavailableException(
+        'Đăng ký tạm thời chưa hoạt động. Vui lòng thử lại sau.',
+      );
+    }
     const normalizedEmail = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
-
-    if (existing) {
+    // An unverified signup never had access, so a new signup with the same
+    // email replaces it: whoever can read the inbox ends up with the account.
+    if (existing && (existing.emailVerifiedAt || existing.googleId)) {
       throw new ConflictException('Email này đã được đăng ký trong hệ thống.');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 10);
     const assignedRole =
       dto.role === UserRole.SHOP_OWNER ? UserRole.SHOP_OWNER : UserRole.USER;
+    const data = {
+      passwordHash: await bcrypt.hash(dto.password, 10),
+      fullName: dto.fullName.trim(),
+      role: assignedRole,
+      authProvider: AuthProvider.LOCAL,
+      businessName:
+        assignedRole === UserRole.SHOP_OWNER ? dto.businessName : null,
+      socialOrLicenseUrl:
+        assignedRole === UserRole.SHOP_OWNER ? dto.socialOrLicenseUrl : null,
+      // No taste profile until the user saves one (PATCH auth/me/taste-profile
+      // upserts it), so a ranking is only "personalized" by choices they made.
+    };
+    const user = existing
+      ? await this.prisma.user.update({ where: { id: existing.id }, data })
+      : await this.prisma.user.create({
+          data: { ...data, email: normalizedEmail },
+        });
 
-    const newUser = await this.prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        passwordHash,
-        fullName: dto.fullName.trim(),
-        role: assignedRole,
-        authProvider: AuthProvider.LOCAL,
-        businessName:
-          assignedRole === UserRole.SHOP_OWNER ? dto.businessName : null,
-        socialOrLicenseUrl:
-          assignedRole === UserRole.SHOP_OWNER ? dto.socialOrLicenseUrl : null,
-        // No taste profile until the user saves one (PATCH auth/me/taste-profile
-        // upserts it), so a ranking is only "personalized" by choices they made.
-      },
-    });
-
-    const tokens = await this.issueTokens(
-      newUser.id,
-      newUser.email,
-      newUser.role,
-    );
-
+    await this.emailCodes.send(user, EmailCodePurpose.EMAIL_VERIFICATION);
     return {
-      user: {
-        id: newUser.id,
-        email: newUser.email,
-        fullName: newUser.fullName,
-        role: newUser.role,
-      },
-      ...tokens,
+      verificationRequired: true,
+      email: user.email,
+      message: `Mã xác minh đã được gửi tới ${user.email}. Mã có hiệu lực ${EMAIL_CODE_TTL_MINUTES} phút.`,
     };
   }
 
@@ -92,6 +109,11 @@ export class AuthService {
       where: { email: normalizedEmail },
     });
 
+    if (user && !user.passwordHash && user.googleId) {
+      throw new UnauthorizedException(
+        'Tài khoản này đăng nhập bằng Google. Chọn "Tiếp tục với Google", hoặc dùng "Quên mật khẩu" để đặt mật khẩu.',
+      );
+    }
     if (!user || !user.passwordHash) {
       throw new UnauthorizedException('Email hoặc mật khẩu không chính xác.');
     }
@@ -99,6 +121,17 @@ export class AuthService {
     const isMatch = await bcrypt.compare(dto.password, user.passwordHash);
     if (!isMatch) {
       throw new UnauthorizedException('Email hoặc mật khẩu không chính xác.');
+    }
+    // Checked after the password, so only the owner can trigger the email.
+    if (!user.emailVerifiedAt) {
+      await this.emailCodes.send(user, EmailCodePurpose.EMAIL_VERIFICATION);
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: EMAIL_NOT_VERIFIED,
+        email: user.email,
+        message:
+          'Email chưa được xác minh. Mã xác minh đã được gửi tới hộp thư của bạn.',
+      });
     }
 
     const tokens = await this.issueTokens(user.id, user.email, user.role);
@@ -114,8 +147,105 @@ export class AuthService {
     };
   }
 
+  // Signs in, links, or creates an account from a Google ID token. Linking by
+  // email is safe because Google verified it; if this email was never verified
+  // here, its password could belong to whoever registered it first, so the
+  // password and its sessions are dropped (the owner can set one again with
+  // "forgot password").
+  async loginWithGoogle(dto: GoogleLoginDto) {
+    if (!this.google.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Đăng nhập bằng Google tạm thời chưa hoạt động. Vui lòng dùng email và mật khẩu.',
+      );
+    }
+    const identity = await this.google.verify(dto.idToken);
+    if (!identity) {
+      throw new UnauthorizedException(
+        'Không xác thực được tài khoản Google. Vui lòng thử lại.',
+      );
+    }
+    if (!identity.emailVerified) {
+      throw new BadRequestException(
+        'Email của tài khoản Google này chưa được xác minh.',
+      );
+    }
+    const email = identity.email.trim().toLowerCase();
+    const inactive = new UnauthorizedException(
+      'Tài khoản này đã bị khoá hoặc đã xoá.',
+    );
+
+    let user = await this.prisma.user.findUnique({
+      where: { googleId: identity.googleId },
+    });
+    let isNewUser = false;
+    if (user) {
+      if (!user.isActive || user.deletedAt) throw inactive;
+    } else {
+      const existing = await this.prisma.user.findUnique({ where: { email } });
+      if (existing) {
+        if (!existing.isActive || existing.deletedAt) throw inactive;
+        if (existing.googleId) {
+          throw new ConflictException(
+            'Email này đã liên kết với một tài khoản Google khác.',
+          );
+        }
+        const now = this.currentSecond();
+        const unverifiedPassword =
+          !existing.emailVerifiedAt && existing.passwordHash !== null;
+        user = await this.prisma.user.update({
+          where: { id: existing.id },
+          data: {
+            googleId: identity.googleId,
+            emailVerifiedAt: existing.emailVerifiedAt ?? now,
+            ...(unverifiedPassword && {
+              passwordHash: null,
+              hashedRefreshToken: null,
+              passwordChangedAt: now,
+            }),
+          },
+        });
+      } else {
+        const role =
+          dto.role === UserRole.SHOP_OWNER
+            ? UserRole.SHOP_OWNER
+            : UserRole.USER;
+        user = await this.prisma.user.create({
+          data: {
+            email,
+            passwordHash: null,
+            fullName: (identity.name?.trim() || email.split('@')[0]).slice(
+              0,
+              150,
+            ),
+            role,
+            authProvider: AuthProvider.GOOGLE,
+            googleId: identity.googleId,
+            emailVerifiedAt: this.currentSecond(),
+            businessName:
+              role === UserRole.SHOP_OWNER
+                ? dto.businessName?.trim() || null
+                : null,
+          },
+        });
+        isNewUser = true;
+      }
+    }
+
+    const tokens = await this.issueTokens(user.id, user.email, user.role);
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+      },
+      isNewUser,
+      ...tokens,
+    };
+  }
+
   async getMyProfile(userId: string) {
-    return this.prisma.user.findUnique({
+    const profile = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -123,12 +253,18 @@ export class AuthService {
         fullName: true,
         avatarUrl: true,
         role: true,
+        authProvider: true,
         businessName: true,
         isVerifiedOwner: true,
         tasteProfile: true,
         createdAt: true,
+        passwordHash: true,
       },
     });
+    if (!profile) return null;
+    // The app hides password fields for Google-only accounts.
+    const { passwordHash, ...rest } = profile;
+    return { ...rest, hasPassword: passwordHash !== null };
   }
 
   // Save preferences used for personalized recommendations.
@@ -184,7 +320,12 @@ export class AuthService {
         where: { id: payload.sub },
       });
 
-      if (!user || !user.isActive || !user.hashedRefreshToken) {
+      if (
+        !user ||
+        !user.isActive ||
+        !user.emailVerifiedAt ||
+        !user.hashedRefreshToken
+      ) {
         throw new UnauthorizedException(
           'Phiên đăng nhập đã hết hạn hoặc đã đăng xuất.',
         );
@@ -230,6 +371,7 @@ export class AuthService {
   // Signs out every other session: their refresh token no longer matches and
   // JwtStrategy rejects access tokens issued before passwordChangedAt.
   async changePassword(userId: string, dto: ChangePasswordDto) {
+    await this.assertHasPassword(userId);
     const user = await this.verifyPasswordOrThrow(userId, dto.currentPassword);
     if (dto.currentPassword === dto.newPassword) {
       throw new BadRequestException(
@@ -254,10 +396,144 @@ export class AuthService {
     };
   }
 
+  // Same answer whether or not the email is registered, so the endpoint can't
+  // be used to find out who has an account.
+  async requestPasswordReset(dto: ForgotPasswordDto) {
+    if (!this.emailCodes.isAvailable()) {
+      throw new ServiceUnavailableException(
+        'Chức năng quên mật khẩu tạm thời chưa hoạt động. Vui lòng thử lại sau.',
+      );
+    }
+    const user = await this.findActiveUserByEmail(dto.email);
+    if (user) await this.emailCodes.send(user, EmailCodePurpose.PASSWORD_RESET);
+
+    return {
+      success: true,
+      message: `Nếu email này đã đăng ký, mã xác nhận sẽ được gửi tới hộp thư trong ít phút. Mã có hiệu lực ${EMAIL_CODE_TTL_MINUTES} phút.`,
+    };
+  }
+
+  // Signs the user in with the new password and signs out every other session,
+  // like changePassword. Errors are 400s (a 401 would make the app refresh).
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.findActiveUserByEmail(dto.email);
+    if (!user) throw invalidCodeError();
+    const codeId = await this.emailCodes.check(
+      user.id,
+      EmailCodePurpose.PASSWORD_RESET,
+      dto.code,
+    );
+
+    const now = this.currentSecond();
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.$transaction(async (tx) => {
+      await this.emailCodes.markUsed(tx, codeId);
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          passwordChangedAt: now,
+          hashedRefreshToken: null,
+          // The code reached this inbox, so the user owns the email.
+          emailVerifiedAt: user.emailVerifiedAt ?? now,
+        },
+      });
+    });
+
+    return {
+      success: true,
+      message:
+        'Đặt lại mật khẩu thành công. Các thiết bị khác đã được đăng xuất.',
+      ...(await this.signIn(user)),
+    };
+  }
+
+  // The code sent at signup (or at a login before verification); answers
+  // like login.
+  async verifyEmail(dto: VerifyEmailDto) {
+    const user = await this.findActiveUserByEmail(dto.email);
+    if (!user) throw invalidCodeError();
+    if (user.emailVerifiedAt) {
+      throw new BadRequestException(
+        'Email này đã được xác minh. Vui lòng đăng nhập.',
+      );
+    }
+    const codeId = await this.emailCodes.check(
+      user.id,
+      EmailCodePurpose.EMAIL_VERIFICATION,
+      dto.code,
+    );
+    await this.prisma.$transaction(async (tx) => {
+      await this.emailCodes.markUsed(tx, codeId);
+      await tx.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: this.currentSecond() },
+      });
+    });
+
+    return {
+      success: true,
+      message: 'Xác minh email thành công. Chào mừng bạn đến với Gu Hà Nội!',
+      ...(await this.signIn(user)),
+    };
+  }
+
+  // Same answer for every email, like forgot-password.
+  async resendVerification(dto: ResendVerificationDto) {
+    const user = await this.findActiveUserByEmail(dto.email);
+    if (user && !user.emailVerifiedAt) {
+      await this.emailCodes.send(user, EmailCodePurpose.EMAIL_VERIFICATION);
+    }
+    return {
+      success: true,
+      message: `Nếu email này đang chờ xác minh, mã mới sẽ được gửi tới hộp thư trong ít phút. Mã có hiệu lực ${EMAIL_CODE_TTL_MINUTES} phút.`,
+    };
+  }
+
+  private async findActiveUserByEmail(email: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+    });
+    return user?.isActive && !user.deletedAt ? user : null;
+  }
+
+  private async signIn(user: {
+    id: string;
+    email: string;
+    fullName: string;
+    role: UserRole;
+  }) {
+    const tokens = await this.issueTokens(user.id, user.email, user.role);
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+      },
+      ...tokens,
+    };
+  }
+
   // Store requirement: users can delete their account from the app. The row is
   // kept (reviews and audit logs reference it) but personal data is removed.
+  // Google-only accounts have no password; the valid JWT is the confirmation.
   async deleteMyAccount(userId: string, dto: DeleteAccountDto) {
-    const user = await this.verifyPasswordOrThrow(userId, dto.password);
+    const account = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (account?.passwordHash && !dto.password) {
+      throw new BadRequestException(
+        'Vui lòng nhập mật khẩu để xác nhận xoá tài khoản',
+      );
+    }
+    const user = account?.passwordHash
+      ? await this.verifyPasswordOrThrow(userId, dto.password!)
+      : await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('Tài khoản không tồn tại.');
+    }
     if (user.role === UserRole.ADMIN) {
       throw new ForbiddenException(
         'Tài khoản Admin không thể tự xoá. Vui lòng liên hệ Admin khác.',
@@ -333,6 +609,18 @@ export class AuthService {
     });
   }
 
+  private async assertHasPassword(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+    if (user && !user.passwordHash) {
+      throw new BadRequestException(
+        'Tài khoản đăng nhập bằng Google chưa có mật khẩu. Dùng "Quên mật khẩu" ở màn đăng nhập để đặt mật khẩu.',
+      );
+    }
+  }
+
   // A wrong password is a 400, not a 401: the mobile client treats every 401
   // as an expired access token and would refresh and replay the request.
   private async verifyPasswordOrThrow(userId: string, password: string) {
@@ -400,8 +688,12 @@ export class AuthService {
   }
 
   private matchesRefreshTokenHash(token: string, storedHash: string): boolean {
-    const candidate = Buffer.from(this.hashRefreshToken(token), 'hex');
-    const stored = Buffer.from(storedHash, 'hex');
+    return this.matchesHash(this.hashRefreshToken(token), storedHash);
+  }
+
+  private matchesHash(candidateHex: string, storedHex: string): boolean {
+    const candidate = Buffer.from(candidateHex, 'hex');
+    const stored = Buffer.from(storedHex, 'hex');
     return (
       candidate.length === stored.length && timingSafeEqual(candidate, stored)
     );

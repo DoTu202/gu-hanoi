@@ -63,6 +63,8 @@ async function main() {
         passwordHash: await bcrypt.hash(password, 10),
         fullName,
         role: UserRole.ADMIN,
+        // Created by the operator, so the email counts as verified.
+        emailVerifiedAt: new Date(),
       },
     });
     console.log(`Đã tạo Admin ${email}.`);

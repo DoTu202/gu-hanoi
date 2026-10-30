@@ -16,6 +16,7 @@ import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { InsightsModule } from './modules/insights/insights.module.js';
 import { MerchantModule } from './modules/merchant/merchant.module.js';
+import { MailModule } from './modules/mail/mail.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -30,6 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     PrismaModule,
     CacheModule,
+    MailModule,
     AuthModule,
     ShopsModule,
     ModerationModule,

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { latestEmailCode, registerVerified } from './register.js';
 
 /**
  * Full flows that the first e2e file does not cover: token rotation, a shop
@@ -41,17 +42,12 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
     label: string,
     role: 'USER' | 'SHOP_OWNER',
   ): Promise<Account> => {
-    const email = `flow_${label}_${runId}@gmail.com`;
-    const res = await http()
-      .post('/api/v1/auth/register')
-      .send({ email, password: 'Test1234!', fullName: `Flow ${label}`, role })
-      .expect(201);
-    return {
-      id: res.body.user.id,
-      email,
-      accessToken: res.body.accessToken,
-      refreshToken: res.body.refreshToken,
-    };
+    return registerVerified(app, {
+      email: `flow_${label}_${runId}@gmail.com`,
+      password: 'Test1234!',
+      fullName: `Flow ${label}`,
+      role,
+    });
   };
 
   const notificationsOf = async (token: string, type: string) =>
@@ -351,6 +347,101 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
         .get(`/api/v1/merchant/shops/${shopId}/change-logs`)
         .set(bearer(otherOwner.accessToken))
         .expect(403);
+    });
+
+    it('hồ sơ quán: tiện nghi, cà phê, điểm mạnh, phong cách; hiện trên trang quán và lọc được', async () => {
+      const patch = (body: object) =>
+        http()
+          .patch(`/api/v1/merchant/shops/${shopId}`)
+          .set(bearer(owner.accessToken))
+          .send(body);
+
+      await patch({
+        strengths: ['FAST_WIFI', 'QUIET_SPACE', 'PASTRY_FOOD', 'OPEN_LATE'],
+      }).expect(400); // more than 3
+      await patch({ strengths: ['KHONG_CO'] }).expect(400);
+      await patch({ strengths: null }).expect(400);
+      await patch({ noiseLevel: 'SILENT' }).expect(400);
+      await patch({ brewMethods: ['POUR_OVER', 'POUR_OVER'] }).expect(400);
+      await patch({ tagCodes: [] }).expect(400);
+      await patch({
+        tagCodes: ['SPECIALTY', 'WORK_STUDY', 'MATCHA_TEA', 'CAFE_WINE'],
+      }).expect(400);
+      await patch({ tagCodes: ['KHONG_CO'] }).expect(400);
+
+      const strengths = ['ROASTS_IN_HOUSE', 'QUIET_SPACE', 'FAST_WIFI'];
+      const saved = await patch({
+        noiseLevel: 'QUIET',
+        powerOutlets: 'MANY',
+        hasAc: true,
+        brewMethods: ['POUR_OVER', 'PHIN'],
+        roastsInHouse: true,
+        beanOriginNote: '  Arabica Cầu Đất  ',
+        strengths,
+        tagCodes: ['WORK_STUDY', 'SPECIALTY'],
+      }).expect(200);
+      expect(saved.body).toMatchObject({
+        noiseLevel: 'QUIET',
+        beanOriginNote: 'Arabica Cầu Đất',
+        strengths,
+      });
+      expect(
+        saved.body.tags.map((t: { tag: { code: string } }) => t.tag.code),
+      ).toEqual(['WORK_STUDY', 'SPECIALTY']);
+      expect(saved.body.tags[0].isPrimaryStyle).toBe(true);
+      expect(saved.body.profileCompleteness.missing).not.toContain('STRENGTHS');
+
+      // The owner's shop list carries the same completeness.
+      const mine = await http()
+        .get('/api/v1/merchant/my-shops')
+        .set(bearer(owner.accessToken))
+        .expect(200);
+      expect(
+        mine.body.find((s: { id: string }) => s.id === shopId)
+          .profileCompleteness,
+      ).toEqual(saved.body.profileCompleteness);
+
+      const detail = await http().get(`/api/v1/shops/${slug}`).expect(200);
+      expect(detail.body).toMatchObject({
+        noiseLevel: 'QUIET',
+        brewMethods: ['POUR_OVER', 'PHIN'],
+        roastsInHouse: true,
+        strengths,
+      });
+
+      // Classification: nearby filters and the primary style (marker colour).
+      const nearbyIds = async (filters: object) =>
+        (
+          await http()
+            .get('/api/v1/shops/nearby')
+            .query({
+              lat: shopLat,
+              lng: shopLng,
+              radiusMeters: 500,
+              ...filters,
+            })
+            .expect(200)
+        ).body.items.map((s: { id: string }) => s.id);
+      expect(await nearbyIds({ brewMethod: 'POUR_OVER' })).toContain(shopId);
+      expect(await nearbyIds({ brewMethod: 'SIPHON' })).not.toContain(shopId);
+      expect(await nearbyIds({ quiet: true, roastsInHouse: true })).toContain(
+        shopId,
+      );
+      await http()
+        .get('/api/v1/shops/nearby')
+        .query({ lat: shopLat, lng: shopLng, brewMethod: 'XYZ' })
+        .expect(400);
+      const card = await nearbyShop();
+      expect(card).toMatchObject({ primaryStyleCode: 'WORK_STUDY', strengths });
+
+      const logs = await http()
+        .get(`/api/v1/merchant/shops/${shopId}/change-logs`)
+        .set(bearer(owner.accessToken))
+        .expect(200);
+      expect(logs.body.items[0].changes.tagCodes.to).toEqual([
+        'WORK_STUDY',
+        'SPECIALTY',
+      ]);
     });
 
     it('thực đơn: thêm → sửa → xoá, hiện ngay trên trang quán', async () => {
@@ -833,6 +924,91 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
     });
   });
 
+  describe('Quên mật khẩu', () => {
+    const xff = (ip: string) => ({ 'X-Forwarded-For': ip });
+    // Without Gmail config, MailService keeps the emails in its outbox.
+    const latestCode = (email: string) => latestEmailCode(app, email);
+    const otherCode = (code: string) =>
+      String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+
+    it('nhận mã qua email, đặt lại mật khẩu là vào app; phiên cũ và mã đã dùng hết hiệu lực', async () => {
+      const account = await register('reset', 'USER');
+      const known = await http()
+        .post('/api/v1/auth/forgot-password')
+        .set(xff('203.0.113.40'))
+        .send({ email: account.email.toUpperCase() })
+        .expect(200);
+      // Unknown emails get the same answer, so nobody can probe who has an account.
+      const unknown = await http()
+        .post('/api/v1/auth/forgot-password')
+        .set(xff('203.0.113.40'))
+        .send({ email: `khong_co_${runId}@gmail.com` })
+        .expect(200);
+      expect(unknown.body).toEqual(known.body);
+
+      const code = latestCode(account.email);
+      const reset = (body: Record<string, string>) =>
+        http()
+          .post('/api/v1/auth/reset-password')
+          .set(xff('203.0.113.41'))
+          .send({ email: account.email, newPassword: 'MatKhauMoi9', ...body });
+
+      await reset({ code: otherCode(code) }).expect(400);
+      await reset({ code, newPassword: '12345678' }).expect(400);
+      const done = await reset({ code }).expect(200);
+
+      await http()
+        .get('/api/v1/auth/me')
+        .set(bearer(done.body.accessToken))
+        .expect(200);
+      // Every other session is signed out.
+      await http()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: account.refreshToken })
+        .expect(401);
+      const login = (password: string) =>
+        http()
+          .post('/api/v1/auth/login')
+          .set(xff('203.0.113.42'))
+          .send({ email: account.email, password });
+      await login('Test1234!').expect(401);
+      await login('MatKhauMoi9').expect(200);
+      // A code works once.
+      await reset({ code, newPassword: 'MatKhauKhac9' }).expect(400);
+
+      const user = await prisma.user.findUnique({
+        where: { id: account.id },
+        select: { emailVerifiedAt: true },
+      });
+      expect(user!.emailVerifiedAt).not.toBeNull();
+    });
+
+    it('sai 5 lần thì mã bị khoá, kể cả khi sau đó nhập đúng', async () => {
+      const account = await register('reset_lock', 'USER');
+      await http()
+        .post('/api/v1/auth/forgot-password')
+        .set(xff('203.0.113.43'))
+        .send({ email: account.email })
+        .expect(200);
+      const code = latestCode(account.email);
+      const attempt = (value: string) =>
+        http()
+          .post('/api/v1/auth/reset-password')
+          .set(xff('203.0.113.44'))
+          .send({
+            email: account.email,
+            code: value,
+            newPassword: 'MatKhauMoi9',
+          });
+
+      for (let i = 0; i < 5; i += 1) {
+        await attempt(otherCode(code)).expect(400);
+      }
+      const locked = await attempt(code).expect(400);
+      expect(locked.body.message).toMatch(/quá nhiều lần/);
+    });
+  });
+
   describe('Bảo mật', () => {
     it('giới hạn đăng nhập tính theo IP thật của từng người (sau proxy)', async () => {
       const attempt = (ip: string) =>
@@ -922,6 +1098,38 @@ describe('Luồng đầy đủ: auth, duyệt quán, công cụ chủ quán, cha
         .send({ currentPassword: 'Test1234!', newPassword: 'chiCoChuThoi' })
         .expect(400);
       // Old, shorter passwords still log in: the rule only applies to new ones.
+    });
+
+    it('đăng nhập Google: token giả bị 401, thiếu token bị 400', async () => {
+      const res = await http()
+        .post('/api/v1/auth/google')
+        .set('X-Forwarded-For', '203.0.113.50')
+        .send({ idToken: 'not-a-google-token' })
+        .expect(401);
+      expect(res.body.message).toMatch(/Google/);
+      await http()
+        .post('/api/v1/auth/google')
+        .set('X-Forwarded-For', '203.0.113.50')
+        .send({})
+        .expect(400);
+      // Nobody can pick ADMIN through Google sign-up either.
+      await http()
+        .post('/api/v1/auth/google')
+        .set('X-Forwarded-For', '203.0.113.50')
+        .send({ idToken: 'a.b.c', role: 'ADMIN' })
+        .expect(400);
+    });
+
+    it('hồ sơ cho biết tài khoản có mật khẩu hay không, không lộ hash', async () => {
+      const me = await http()
+        .get('/api/v1/auth/me')
+        .set(bearer(customer.accessToken))
+        .expect(200);
+      expect(me.body).toMatchObject({
+        hasPassword: true,
+        authProvider: 'LOCAL',
+      });
+      expect(me.body).not.toHaveProperty('passwordHash');
     });
 
     it('access token sống 15 phút', () => {
