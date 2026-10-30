@@ -18,7 +18,7 @@ import {
 } from "../../hooks";
 import { UserTabParamList } from "../../navigation/types";
 import { NearbyShopItem } from "../../types/api.types";
-import { DEFAULT_HANOI_CENTER, LatLng } from "../../utils/location";
+import { DEFAULT_HANOI_CENTER, LatLng, resolveSearchCenter } from "../../utils/location";
 import { openDirectionsToShop } from "../../utils/mapDirections";
 
 const INITIAL_HANOI_REGION: Region = {
@@ -61,16 +61,22 @@ export const MapScreen: React.FC = () => {
     );
   }, []);
 
-  // Lấy GPS khi mở màn và tìm quán quanh vị trí thật.
-  useEffect(() => {
-    locate().then((coords) => {
-      if (coords) setSearchCenter(coords);
-    });
-  }, [locate, setSearchCenter]);
-
   // Mở từ Trang chủ với một quán cụ thể: bay camera tới quán đó.
   const focusLat = route.params?.focusLat;
   const focusLng = route.params?.focusLng;
+  const hasFocusShopRef = useRef(Boolean(focusLat && focusLng));
+  hasFocusShopRef.current = Boolean(focusLat && focusLng);
+
+  // Lấy GPS khi mở màn: nếu đang ở Hà Nội thì tìm quán quanh vị trí thật và đưa camera tới đó
+  // (trừ khi đang mở để xem một quán cụ thể). Ở ngoài Hà Nội thì giữ toàn cảnh Hà Nội.
+  useEffect(() => {
+    locate().then((coords) => {
+      const center = resolveSearchCenter(coords);
+      if (!center.isDeviceLocation) return;
+      setSearchCenter(center);
+      if (coords && !hasFocusShopRef.current) animateTo(coords, 0.024, 600);
+    });
+  }, [locate, setSearchCenter, animateTo]);
   useEffect(() => {
     if (focusLat && focusLng) animateTo({ lat: focusLat, lng: focusLng }, 0.018, 450);
   }, [focusLat, focusLng, animateTo]);
