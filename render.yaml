@@ -1,8 +1,9 @@
 # Render Blueprint for the backend (free plan, for the survey).
 # Dashboard → New → Blueprint → this repo.
 #
-# Migrations are not run here: run `npx prisma migrate deploy` against the Neon
-# direct URL from your machine before merging a change that adds one.
+# Migrations are not run here: the CI workflow (.github/workflows/ci.yml) runs
+# `prisma migrate deploy` on every push to main once the DATABASE_URL_DIRECT secret
+# (Neon direct URL) is set; without it, run the command by hand before merging.
 services:
   - type: web
     name: hanoi-coffee-api
