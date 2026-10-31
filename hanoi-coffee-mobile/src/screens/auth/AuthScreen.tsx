@@ -24,12 +24,7 @@ import { getPasswordProblem, PASSWORD_HINT } from "../../utils/password";
 import { isGoogleSignInAvailable, signInWithGoogle } from "../../auth/googleSignIn";
 import { GuLogo } from "../../components/brand/GuLogo";
 import { PrimaryButton, SegmentedControl, SegmentOption } from "../../components/ui";
-import {
-  AuthInputField,
-  DemoAccountsPanel,
-  RoleOptionCard,
-  WelcomeHero,
-} from "../../components/auth";
+import { AuthInputField, RoleOptionCard, WelcomeHero } from "../../components/auth";
 
 type AuthStep = "welcome" | "auth";
 type AuthMode = "LOGIN" | "REGISTER";
@@ -38,8 +33,6 @@ const MODE_OPTIONS: SegmentOption<AuthMode>[] = [
   { value: "LOGIN", label: "Đăng nhập", icon: "log-in-outline" },
   { value: "REGISTER", label: "Đăng ký", icon: "person-add-outline" },
 ];
-
-const DEMO_PASSWORD = "Password@123";
 
 /** Lỗi mạng: bản dev chỉ ra URL backend đang gọi; bản phát hành dùng lời nhắn cho người dùng. */
 function connectionErrorMessage(): string {
@@ -141,20 +134,6 @@ export const AuthScreen: React.FC = () => {
     }
   };
 
-  const handleQuickDemoLogin = async (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
-    setSubmitting(true);
-    try {
-      await login(demoEmail, DEMO_PASSWORD);
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || connectionErrorMessage();
-      Alert.alert("Lỗi kết nối Backend", String(msg));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   if (step === "welcome") {
     return <WelcomeHero onLogin={() => openAuth("LOGIN")} onRegister={() => openAuth("REGISTER")} />;
   }
@@ -173,7 +152,7 @@ export const AuthScreen: React.FC = () => {
           >
             <Ionicons name="chevron-back" size={20} color={COLORS.textMain} />
           </TouchableOpacity>
-          <GuLogo variant="lockup" size={rf(26)} />
+          <GuLogo variant="mark" size={rf(34)} />
         </View>
       </View>
 
@@ -313,11 +292,6 @@ export const AuthScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             </View>
-
-            {/* Tài khoản demo chỉ có trong DB dev (seed không tạo chúng trên production). */}
-            {__DEV__ ? (
-              <DemoAccountsPanel disabled={submitting} onPick={handleQuickDemoLogin} />
-            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -18,6 +18,7 @@ import {
 } from "../../components/chat";
 import {
   AppScreenHeader,
+  EmptyStateCard,
   QuickPromptChips,
   SegmentedControl,
   SegmentOption,
@@ -172,6 +173,18 @@ export const ChatScreen: React.FC = () => {
                 <View style={styles.loadingWrap}>
                   <ActivityIndicator size="small" color={COLORS.primary} />
                 </View>
+              ) : !direct.hasConversation ? (
+                <View style={[styles.flex, styles.listContent]}>
+                  <EmptyStateCard
+                    iconName="chatbubbles-outline"
+                    title="Chưa có cuộc trò chuyện nào"
+                    description="Chọn một quán để nhắn với chủ quán."
+                    steps={[
+                      "Mở trang quán và bấm \"Nhắn quán\"",
+                      "Hoặc hỏi Trợ lý gu rồi bấm \"Nhắn chủ quán\" ở quán được gợi ý",
+                    ]}
+                  />
+                </View>
               ) : (
                 <FlatList
                   ref={directListRef}
@@ -188,25 +201,29 @@ export const ChatScreen: React.FC = () => {
                 />
               )}
 
-              <QuickPromptChips
-                prompts={QUICK_DIRECT_PROMPTS}
-                icon="chatbubble-outline"
-                onPick={(q) => sendDirect(q, false)}
-              />
+              {direct.hasConversation ? (
+                <QuickPromptChips
+                  prompts={QUICK_DIRECT_PROMPTS}
+                  icon="chatbubble-outline"
+                  onPick={(q) => sendDirect(q, false)}
+                />
+              ) : null}
             </>
           )}
 
-          <ChatComposer
-            value={inputText}
-            onChangeText={setInputText}
-            onSend={() => (isAiTab ? sendAi(inputText, true) : sendDirect(inputText, true))}
-            placeholder={
-              isAiTab
-                ? "Hỏi AI: Quán Tây Hồ yên tĩnh có đỗ ô tô..."
-                : `Nhắn cho ${direct.activeShop?.name || "chủ quán"}...`
-            }
-            busy={ai.loading || direct.sending}
-          />
+          {isAiTab || direct.hasConversation ? (
+            <ChatComposer
+              value={inputText}
+              onChangeText={setInputText}
+              onSend={() => (isAiTab ? sendAi(inputText, true) : sendDirect(inputText, true))}
+              placeholder={
+                isAiTab
+                  ? "Hỏi AI: Quán Tây Hồ yên tĩnh có đỗ ô tô..."
+                  : `Nhắn cho ${direct.activeShop?.name || "chủ quán"}...`
+              }
+              busy={ai.loading || direct.sending}
+            />
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </View>

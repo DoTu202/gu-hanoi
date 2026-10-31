@@ -4,9 +4,6 @@ import { chatApi } from "../api/endpoints";
 import { queryKeys } from "../api/queryClient";
 import { ChatConversationDetailResponse, ChatMessageItem } from "../types/api.types";
 
-/** Quán demo dùng khi người dùng gửi tin mà chưa chọn hội thoại nào. */
-const DEMO_FALLBACK_SHOP_SLUG = "nomi-coffee-bar-vu-duc-than";
-
 /**
  * Custom Hook: Chat trực tiếp giữa Khách hàng và Chủ quán.
  * - Hội thoại đang mở: quán người dùng chọn → quán ưu tiên (từ màn Chi tiết) → hội thoại gần nhất.
@@ -81,13 +78,13 @@ export function useDirectChat() {
 
   const { mutateAsync, isPending: sending } = sendMutation;
 
-  /** Gửi tin nhắn; trả về `false` nếu bị bỏ qua (rỗng hoặc đang gửi). */
+  /** Gửi tin nhắn; trả về `false` nếu bị bỏ qua (rỗng, đang gửi hoặc chưa chọn quán). */
   const send = useCallback(
     async (rawText: string): Promise<boolean> => {
       const content = rawText.trim();
-      if (!content || sending) return false;
+      if (!content || sending || !activeKey) return false;
       try {
-        await mutateAsync({ shopKey: activeKey || DEMO_FALLBACK_SHOP_SLUG, content });
+        await mutateAsync({ shopKey: activeKey, content });
       } catch {
         // Đã giữ tin nhắn lạc quan; không chặn luồng gõ tiếp.
       }
@@ -98,6 +95,8 @@ export function useDirectChat() {
 
   return {
     conversations,
+    /** Đã có quán để nhắn (chọn từ danh sách, từ màn Chi tiết, hoặc hội thoại gần nhất). */
+    hasConversation: Boolean(activeKey),
     activeShop: detailQuery.data?.shop ?? null,
     messages: detailQuery.data?.messages ?? [],
     loading: listQuery.isPending || (Boolean(activeKey) && detailQuery.isPending),
