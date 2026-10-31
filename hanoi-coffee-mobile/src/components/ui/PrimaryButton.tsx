@@ -20,14 +20,14 @@ export interface PrimaryButtonProps {
   loading?: boolean;
   disabled?: boolean;
   icon?: IoniconsName;
-  /** `primary`: cam đậm; `secondary`: cam nhạt; `ghost`: viền; `danger`: đỏ. */
+  /** `primary`: nâu espresso; `secondary`: be nhạt; `ghost`: viền; `danger`: đỏ. */
   variant?: ButtonVariant;
   style?: StyleProp<ViewStyle>;
 }
 
 const VARIANT_STYLE: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: COLORS.primary, fg: COLORS.onPrimary },
-  secondary: { bg: COLORS.brandSoft, fg: COLORS.primaryDark },
+  secondary: { bg: COLORS.primarySoft, fg: COLORS.primaryDark },
   ghost: { bg: COLORS.card, fg: COLORS.textMain, border: COLORS.border },
   danger: { bg: COLORS.danger, fg: COLORS.white },
 };

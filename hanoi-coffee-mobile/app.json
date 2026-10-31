@@ -22,7 +22,7 @@
     "android": {
       "package": "vn.guhanoi.app",
       "adaptiveIcon": {
-        "backgroundColor": "#C2410C",
+        "backgroundColor": "#C8663A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -43,7 +43,7 @@
       [
         "expo-notifications",
         {
-          "color": "#C2410C"
+          "color": "#A94F26"
         }
       ],
       "expo-font",
@@ -53,7 +53,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#FFF8F1"
+          "backgroundColor": "#F7F0E6"
         }
       ],
       "expo-asset",

@@ -55,7 +55,7 @@ export const WelcomeHero: React.FC<WelcomeHeroProps> = ({ onLogin, onRegister })
         ]}
         onLayout={(e) => setContentHeight(e.nativeEvent.layout.height)}
       >
-        <GuLogo variant="lockup" size={rf(36)} />
+        <GuLogo variant="mark" size={rf(64)} />
         <Text style={[styles.headline, { fontSize: rf(26), lineHeight: rf(32) }]}>
           Tìm quán cà phê hợp gu giữa lòng Hà Nội
         </Text>
