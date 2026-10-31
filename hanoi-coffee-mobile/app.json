@@ -36,7 +36,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Gu Hà Nội cần truy cập thư viện ảnh để bạn đổi ảnh đại diện, thêm ảnh quán và ảnh đánh giá."
+          "photosPermission": "Gu Hà Nội cần truy cập thư viện ảnh để bạn đổi ảnh đại diện, thêm ảnh quán và ảnh đánh giá.",
+          "microphonePermission": false
         }
       ],
       [
@@ -57,6 +58,18 @@
       ],
       "expo-asset",
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8f4427d3-814d-40bf-aedf-dd561c379b1d"
+      }
+    },
+    "owner": "dotu202",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/8f4427d3-814d-40bf-aedf-dd561c379b1d"
+    }
   }
 }
