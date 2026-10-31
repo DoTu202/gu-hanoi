@@ -185,12 +185,9 @@ describe("AuthScreen", () => {
     });
   });
 
-  it("đăng nhập nhanh bằng tài khoản demo (chỉ bản dev)", async () => {
+  it("không có đăng nhập nhanh bằng tài khoản demo, kể cả bản dev", async () => {
     await openForm("Đăng nhập");
-    await fireEvent.press(screen.getByText("Dùng thử bằng tài khoản demo"));
-    await fireEvent.press(screen.getByText("Khách hàng"));
-
-    expect(login).toHaveBeenCalledWith("user@hanoicoffee.vn", "Password@123");
+    expect(screen.queryByText("Dùng thử bằng tài khoản demo")).toBeNull();
   });
 
   it("Quên mật khẩu: chỉ có ở form đăng nhập và mang theo email đã nhập", async () => {

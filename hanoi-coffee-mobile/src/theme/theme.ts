@@ -4,30 +4,32 @@ import type { MaterialCommunityIcons } from "@expo/vector-icons";
 export type MciIconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 /**
- * Bảng màu "Latte" (thoáng, sáng, nhấn nâu cà phê và caramel). Tương phản (WCAG) đã kiểm tra:
- * - `primary` (#2A1E17) với chữ trắng 16:1: nút chính, chip đang chọn.
- * - `accent` (#B4532A) trên `background` 4.7:1, trên trắng 5:1: link, icon và chữ nhấn nhỏ.
- * - `textMuted` trên `background` 4.9:1.
+ * Bảng màu "Espresso & Copper" (pour over: nâu espresso, đồng, kem). Tương phản (WCAG) đã kiểm tra:
+ * - `primary` (#3B2A20) với chữ trắng 13:1: nút chính, chip đang chọn, thanh tab.
+ * - `accent` (#A94F26) trên `background` 4,8:1: link, icon và chữ nhấn nhỏ.
+ * - `textMuted` (#7A5F4B) trên `background` 5,2:1.
  */
 export const COLORS = {
-  background: "#FBF8F4",
+  background: "#F7F0E6",
   card: "#FFFFFF",
   surface: "#FFFFFF",
-  subtle: "#F5EEE6",
-  textMain: "#2A1E17",
-  textMuted: "#7A6A5E",
-  textSecondary: "#7A6A5E",
-  primary: "#2A1E17",
-  primaryDark: "#140E0A",
+  subtle: "#EFE4D4",
+  textMain: "#2B1F18",
+  textMuted: "#7A5F4B",
+  textSecondary: "#7A5F4B",
+  primary: "#3B2A20",
+  primaryDark: "#1E140F",
+  /** Nền be nhạt cho nút phụ, trạng thái chọn. */
+  primarySoft: "#EBDCC6",
   onPrimary: "#FFFFFF",
-  /** Màu thương hiệu caramel: trang trí (logo, vạch chỉ báo), không dùng cho chữ. */
-  brand: "#E8B04B",
-  brandSoft: "#FBEFD6",
-  /** Tim latte trên nền caramel (icon logo). */
-  latte: "#F3E3D0",
+  /** Màu thương hiệu đồng: trang trí (logo, vạch chỉ báo), không dùng cho chữ nhỏ. */
+  brand: "#C8663A",
+  brandSoft: "#F6DFCB",
+  /** Kem của phễu pour over (logo). */
+  latte: "#FFF6EA",
   /** Chữ và icon nhấn (link, nhãn nhỏ). */
-  accent: "#B4532A",
-  border: "#EFE6DC",
+  accent: "#A94F26",
+  border: "#E8DAC6",
   success: "#15803D",
   successSoft: "#DCFCE7",
   warning: "#B45309",
@@ -36,11 +38,11 @@ export const COLORS = {
   dangerSoft: "#FFE4E6",
   info: "#4338CA",
   infoSoft: "#E0E7FF",
-  overlay: "rgba(42, 30, 23, 0.55)",
+  overlay: "rgba(43, 31, 24, 0.55)",
   /** Sao điểm số trên ảnh / marker. */
   star: "#FBBF24",
   /** Rãnh switch khi tắt, ô trống. */
-  track: "#E6DACE",
+  track: "#DCCDB8",
   white: "#FFFFFF",
 };
 
@@ -51,14 +53,14 @@ export const RADIUS = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 } as const;
 /** Bóng nhẹ, có `elevation` cho Android. */
 export const SHADOW = {
   card: {
-    shadowColor: "#2A1E17",
+    shadowColor: "#2B1F18",
     shadowOpacity: 0.06,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
   floating: {
-    shadowColor: "#2A1E17",
+    shadowColor: "#2B1F18",
     shadowOpacity: 0.14,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
@@ -100,7 +102,7 @@ export const STYLE_TAGS_META: StyleTagMeta[] = [
     code: "ALL",
     nameVi: "Tất cả",
     iconName: "star-four-points",
-    color: "#B4532A",
+    color: "#A94F26",
   },
   {
     code: "SPECIALTY",
