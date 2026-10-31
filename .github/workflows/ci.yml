@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same branch/PR cancels the run still in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, build, unit, e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: hanoi-coffee-backend
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hanoi_coffee_rcm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # e2e derives its own DB (hanoi_coffee_rcm_test) and Redis DB 1 from these.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hanoi_coffee_rcm?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-0123456789abcdef0123456789abcdef
+      JWT_REFRESH_SECRET: ci-refresh-secret-0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: hanoi-coffee-backend/.nvmrc
+          cache: npm
+          cache-dependency-path: hanoi-coffee-backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - run: npm run test:e2e
+
+  mobile:
+    name: Mobile (typecheck, jest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hanoi-coffee-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: hanoi-coffee-mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: hanoi-coffee-mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  # Applies pending migrations to production after the tests pass on main.
+  # Render deploys the same push in parallel: migrations only add structure, so the
+  # previous API build keeps working while the new one starts.
+  # Skipped until the repository secret DATABASE_URL_DIRECT (the Neon direct URL,
+  # not the -pooler one) is set.
+  migrate:
+    name: Migrate production database
+    needs: [backend, mobile]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: hanoi-coffee-backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        if: env.DATABASE_URL != ''
+        with:
+          node-version-file: hanoi-coffee-backend/.nvmrc
+          cache: npm
+          cache-dependency-path: hanoi-coffee-backend/package-lock.json
+      - if: env.DATABASE_URL != ''
+        run: npm ci
+      - if: env.DATABASE_URL != ''
+        run: npx prisma migrate deploy
+      - if: env.DATABASE_URL == ''
+        run: echo "DATABASE_URL_DIRECT is not set; skipping the production migration."
