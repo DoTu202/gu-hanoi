@@ -617,7 +617,8 @@ export interface AdminUserItem {
 
 export interface UpdateProfilePayload {
   fullName?: string;
-  avatarUrl?: string;
+  /** `null` = xoá ảnh đại diện. */
+  avatarUrl?: string | null;
 }
 
 export interface ChangePasswordResponse {

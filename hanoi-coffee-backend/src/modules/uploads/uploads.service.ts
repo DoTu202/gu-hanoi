@@ -4,6 +4,8 @@ import { getCloudinaryConfig } from '../../config/cloudinary.config.js';
 import { UploadPurpose } from './dto/upload-signature.dto.js';
 
 const ALLOWED_FORMATS = 'jpg,jpeg,png,webp,heic';
+// Avatar: cắt vuông 512px theo khuôn mặt ngay khi tải lên, ảnh gốc to không được lưu.
+const AVATAR_TRANSFORMATION = 'c_fill,g_face,w_512,h_512';
 const SIGNATURE_TTL_SECONDS = 60 * 60; // Cloudinary accepts a signature for 1 hour.
 
 // Cloudinary signed-upload signature: sort the signed params by name, join as
@@ -40,6 +42,7 @@ export class UploadsService {
       folder: `${config.baseFolder}/${purpose}`,
       public_id: `${userId}-${randomUUID()}`,
       timestamp,
+      ...(purpose === 'avatar' && { transformation: AVATAR_TRANSFORMATION }),
     };
 
     return {

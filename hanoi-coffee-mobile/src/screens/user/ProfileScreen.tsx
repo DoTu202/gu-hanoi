@@ -6,7 +6,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../../context/AuthContext";
 import { RootStackNavigation } from "../../navigation/types";
-import { useResponsive, useTasteProfile } from "../../hooks";
+import { useAvatarEditor, useResponsive, useTasteProfile } from "../../hooks";
 import { getApiErrorMessage } from "../../api/unwrap";
 import {
   AccountSettingsCard,
@@ -63,6 +63,7 @@ export const ProfileScreen: React.FC = () => {
   const { user, logout } = useAuth();
   const { rf, contentMaxWidth, horizontalPadding } = useResponsive();
   const taste = useTasteProfile();
+  const avatarEditor = useAvatarEditor();
   const [drinkDraft, setDrinkDraft] = useState<string>("");
 
   // Gợi ý cố định + các món người dùng tự thêm (để bỏ chọn được).
@@ -113,6 +114,8 @@ export const ProfileScreen: React.FC = () => {
         fullName={user?.fullName}
         email={user?.email}
         avatarUrl={user?.avatarUrl}
+        onPressAvatar={avatarEditor.openMenu}
+        avatarBusy={avatarEditor.busy}
       />
 
       <ScrollView

@@ -153,10 +153,11 @@ export class UpdateProfileDto {
   @MaxLength(150)
   fullName?: string;
 
+  // null = xoá ảnh đại diện; chuỗi = ảnh đã tải lên Cloudinary qua ứng dụng.
   @IsOptional()
   @IsCloudinaryImageUrl()
   @MaxLength(500)
-  avatarUrl?: string;
+  avatarUrl?: string | null;
 }
 
 export class ChangePasswordDto {
