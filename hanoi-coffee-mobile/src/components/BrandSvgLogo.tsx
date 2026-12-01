@@ -1,123 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, SvgUri } from "react-native-svg";
-import {
-  Coffee,
-  Compass,
-  Croissant,
-  CupSoda,
-  Laptop,
-  Sparkles,
-  Trees,
-  Wine,
-} from "lucide-react-native";
-import { COLORS, getStyleMeta } from "../theme/theme";
-
-interface ShopLogoSvgBadgeProps {
-  shopSlug?: string;
-  styleCode?: string | null;
-  remoteLogoSvgUrl?: string | null;
-  size?: number;
-}
-
-/** Render a shop's remote logo or a style-specific vector badge. */
-export const ShopLogoSvgBadge: React.FC<ShopLogoSvgBadgeProps> = ({
-  styleCode,
-  remoteLogoSvgUrl,
-  size = 44,
-}) => {
-  const [failedRemote, setFailedRemote] = useState(false);
-  const meta = getStyleMeta(styleCode);
-
-  if (remoteLogoSvgUrl && !failedRemote) {
-    return (
-      <View
-        style={[
-          styles.shopBadgeWrap,
-          {
-            width: size,
-            height: size,
-            borderRadius: size * 0.32,
-            backgroundColor: meta.color,
-          },
-        ]}
-      >
-        <SvgUri
-          width={size * 0.72}
-          height={size * 0.72}
-          uri={remoteLogoSvgUrl}
-          onError={() => setFailedRemote(true)}
-        />
-      </View>
-    );
-  }
-
-  const iconSize = Math.round(size * 0.5);
-  const renderLucideStyleIcon = () => {
-    switch (styleCode) {
-      case "SPECIALTY":
-        return (
-          <Coffee size={iconSize} color={COLORS.white} strokeWidth={2.2} />
-        );
-      case "MATCHA_TEA":
-        return (
-          <CupSoda size={iconSize} color={COLORS.white} strokeWidth={2.2} />
-        );
-      case "BAKERY_BRUNCH":
-        return (
-          <Croissant size={iconSize} color={COLORS.white} strokeWidth={2.2} />
-        );
-      case "WORK_STUDY":
-        return (
-          <Laptop size={iconSize} color={COLORS.white} strokeWidth={2.2} />
-        );
-      case "VILLA_GARDEN":
-        return <Trees size={iconSize} color={COLORS.white} strokeWidth={2.2} />;
-      case "HIDDEN_ALLEY":
-        return (
-          <Compass size={iconSize} color={COLORS.white} strokeWidth={2.2} />
-        );
-      case "CAFE_WINE":
-        return <Wine size={iconSize} color={COLORS.white} strokeWidth={2.2} />;
-      default:
-        return (
-          <Sparkles size={iconSize} color={COLORS.white} strokeWidth={2.2} />
-        );
-    }
-  };
-
-  return (
-    <View
-      style={[
-        styles.shopBadgeWrap,
-        {
-          width: size,
-          height: size,
-          borderRadius: size * 0.32,
-          backgroundColor: meta.color,
-        },
-      ]}
-    >
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 44 44"
-        style={StyleSheet.absoluteFill}
-      >
-        <Circle
-          cx="22"
-          cy="22"
-          r="18"
-          stroke={COLORS.white}
-          strokeOpacity="0.22"
-          strokeWidth="1.2"
-          fill="none"
-        />
-      </Svg>
-      {renderLucideStyleIcon()}
-    </View>
-  );
-};
+import { COLORS } from "../theme/theme";
 
 interface UserAvatarSvgProps {
   seedName?: string;
@@ -172,11 +56,6 @@ export const UserAvatarSvg: React.FC<UserAvatarSvgProps> = ({
 };
 
 const styles = StyleSheet.create({
-  shopBadgeWrap: {
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
   avatarWrap: {
     alignItems: "center",
     justifyContent: "center",
