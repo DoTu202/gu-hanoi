@@ -1,6 +1,6 @@
 # Gu Hà Nội
 
-[![CI](https://github.com/DoTu202/CoffeeShop_RCM_mobileApp/actions/workflows/ci.yml/badge.svg)](https://github.com/DoTu202/CoffeeShop_RCM_mobileApp/actions/workflows/ci.yml)
+[![CI](https://github.com/DoTu202/gu-hanoi/actions/workflows/ci.yml/badge.svg)](https://github.com/DoTu202/gu-hanoi/actions/workflows/ci.yml)
 
 Gu is a mobile app (iOS and Android) for finding coffee shops in Hanoi that match your taste: shops near you ranked by quality and distance, filtered by style, drinks, brew method or "open now", with reviews from people who were actually there. Shop owners claim their shop, keep its hours, menu and photos up to date and answer customers; admins moderate every change before it goes public.
 
@@ -89,8 +89,8 @@ More detail on the data model, auth, ranking, moderation, caching, the mobile ap
 Requirements: Node.js 22, Docker, and Xcode or Android Studio (or Expo Go).
 
 ```bash
-git clone https://github.com/DoTu202/CoffeeShop_RCM_mobileApp.git
-cd CoffeeShop_RCM_mobileApp
+git clone https://github.com/DoTu202/gu-hanoi.git
+cd gu-hanoi
 
 # API: PostGIS + Redis in Docker, API at http://localhost:3000/api/v1
 cd hanoi-coffee-backend
