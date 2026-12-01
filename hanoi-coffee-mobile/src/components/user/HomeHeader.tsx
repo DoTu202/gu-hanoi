@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text, TextInput } from "../ui/Text";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
@@ -8,6 +8,7 @@ import { NotificationBell } from "../ui/NotificationBell";
 
 export interface HomeHeaderProps {
   userName?: string | null;
+  avatarUrl?: string | null;
   keyword: string;
   onKeywordChange: (next: string) => void;
   activeStyle: string;
@@ -43,6 +44,7 @@ function greetingFor(hour: number): {
  */
 export const HomeHeader: React.FC<HomeHeaderProps> = ({
   userName,
+  avatarUrl,
   keyword,
   onKeywordChange,
   activeStyle,
@@ -80,7 +82,11 @@ export const HomeHeader: React.FC<HomeHeaderProps> = ({
             onPress={onOpenProfile}
             accessibilityLabel="Hồ sơ của tôi"
           >
-            <Ionicons name="person" size={rf(18)} color={COLORS.primaryDark} />
+            {avatarUrl ? (
+              <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+            ) : (
+              <Ionicons name="person" size={rf(18)} color={COLORS.primaryDark} />
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -230,7 +236,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.brandSoft,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
+  avatarImage: { width: "100%", height: "100%" },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",

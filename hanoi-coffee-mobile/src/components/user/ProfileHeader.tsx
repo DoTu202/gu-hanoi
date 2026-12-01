@@ -1,9 +1,9 @@
 import React from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "../ui/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useResponsive } from "../../hooks/useResponsive";
 import { COLORS } from "../../theme/theme";
 
@@ -11,6 +11,9 @@ export interface ProfileHeaderProps {
   fullName?: string | null;
   email?: string | null;
   avatarUrl?: string | null;
+  /** Có thì avatar bấm được (đổi ảnh đại diện) và hiện biểu tượng máy ảnh. */
+  onPressAvatar?: () => void;
+  avatarBusy?: boolean;
 }
 
 /** Chữ cái đầu của tên gọi (chữ cuối họ tên), "?" khi chưa có tên. */
@@ -24,6 +27,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   fullName,
   email,
   avatarUrl,
+  onPressAvatar,
+  avatarBusy,
 }) => {
   const insets = useSafeAreaInsets();
   const { rf, horizontalPadding } = useResponsive();
@@ -37,13 +42,31 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     >
       <StatusBar style="dark" />
       <View style={styles.topRow}>
-        <View style={styles.avatarBox}>
-          {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
-          ) : (
-            <Text style={[styles.initial, { fontSize: rf(26) }]}>{initialOf(fullName)}</Text>
-          )}
-        </View>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onPressAvatar}
+          disabled={!onPressAvatar || avatarBusy}
+          accessibilityRole="button"
+          accessibilityLabel="Đổi ảnh đại diện"
+        >
+          <View style={styles.avatarBox}>
+            {avatarUrl ? (
+              <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+            ) : (
+              <Text style={[styles.initial, { fontSize: rf(26) }]}>{initialOf(fullName)}</Text>
+            )}
+            {avatarBusy ? (
+              <View style={styles.busyOverlay}>
+                <ActivityIndicator color={COLORS.white} />
+              </View>
+            ) : null}
+          </View>
+          {onPressAvatar ? (
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera" size={12} color={COLORS.white} />
+            </View>
+          ) : null}
+        </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <View style={styles.kickerRow}>
             <MaterialCommunityIcons name="shield-check" size={13} color={COLORS.accent} />
@@ -82,6 +105,25 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   avatarImage: { width: "100%", height: "100%" },
+  busyOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cameraBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.brand,
+    borderWidth: 2,
+    borderColor: COLORS.card,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   initial: { fontWeight: "800", color: COLORS.primaryDark },
   kickerRow: {
     flexDirection: "row",

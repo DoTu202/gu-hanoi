@@ -65,6 +65,7 @@ export const HomeScreen: React.FC = () => {
           <>
             <HomeHeader
               userName={user?.fullName}
+              avatarUrl={user?.avatarUrl}
               keyword={feed.keyword}
               onKeywordChange={feed.setKeyword}
               activeStyle={feed.activeStyle}

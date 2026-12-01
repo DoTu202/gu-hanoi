@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { Text } from "../ui/Text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { UserAvatarSvg } from "../BrandSvgLogo";
@@ -8,6 +8,7 @@ import { COLORS, RADIUS, SHADOW, SPACING } from "../../theme/theme";
 export interface OwnerProfileCardProps {
   fullName?: string | null;
   email?: string | null;
+  avatarUrl?: string | null;
   /** Số quán đang quản lý. */
   shopCount: number;
   /** Số hội thoại khách đang chờ quán trả lời. */
@@ -18,12 +19,17 @@ export interface OwnerProfileCardProps {
 export const OwnerProfileCard: React.FC<OwnerProfileCardProps> = ({
   fullName,
   email,
+  avatarUrl,
   shopCount,
   unrepliedCount,
 }) => (
   <View style={styles.card}>
     <View style={styles.topRow}>
-      <UserAvatarSvg seedName={fullName || "MerchantOwner"} size={52} />
+      {avatarUrl ? (
+        <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+      ) : (
+        <UserAvatarSvg seedName={fullName || "MerchantOwner"} size={52} />
+      )}
       <View style={{ flex: 1, marginLeft: SPACING.sm }}>
         {shopCount > 0 ? (
           <View style={styles.roleTag}>
@@ -58,6 +64,7 @@ export const OwnerProfileCard: React.FC<OwnerProfileCardProps> = ({
 );
 
 const styles = StyleSheet.create({
+  avatarImage: { width: 52, height: 52, borderRadius: 26 },
   card: {
     backgroundColor: COLORS.card,
     borderRadius: RADIUS.lg,

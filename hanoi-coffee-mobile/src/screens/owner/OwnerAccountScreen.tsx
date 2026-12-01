@@ -41,6 +41,7 @@ export const OwnerAccountScreen: React.FC = () => {
           <OwnerProfileCard
             fullName={user?.fullName}
             email={user?.email}
+            avatarUrl={user?.avatarUrl}
             shopCount={merchant.ownedShops.length}
             unrepliedCount={inbox.unrepliedCount}
           />

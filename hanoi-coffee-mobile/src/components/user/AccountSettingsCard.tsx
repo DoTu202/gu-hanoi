@@ -11,7 +11,7 @@ import { Text } from "../ui/Text";
 import { Ionicons } from "@expo/vector-icons";
 import { getApiErrorMessage } from "../../api/unwrap";
 import { useAuth } from "../../context/AuthContext";
-import { useImageUpload } from "../../hooks/useImageUpload";
+import { ImageSource, useImageUpload } from "../../hooks/useImageUpload";
 import { COLORS } from "../../theme/theme";
 import { BottomSheetModal } from "../ui/BottomSheetModal";
 import { FormField } from "../ui/FormField";
@@ -104,12 +104,13 @@ interface ModalProps {
 const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
   const { user, updateProfile } = useAuth();
   const [fullName, setFullName] = useState(user?.fullName ?? "");
+  // "" = đã xoá ảnh; khác user.avatarUrl = ảnh mới chưa lưu.
   const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
   const [saving, setSaving] = useState(false);
   const avatarUpload = useImageUpload("avatar", { aspect: [1, 1] });
 
-  const handlePickAvatar = async () => {
-    const url = await avatarUpload.pickAndUpload();
+  const handlePickAvatar = async (source: ImageSource) => {
+    const url = await avatarUpload.pickAndUpload(source);
     if (url) setAvatarUrl(url);
   };
 
@@ -123,8 +124,8 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
     try {
       await updateProfile({
         fullName: name,
-        // Chỉ gửi khi đã đổi ảnh: backend chỉ nhận ảnh tải lên qua app (Cloudinary).
-        ...(avatarUrl && avatarUrl !== user?.avatarUrl ? { avatarUrl } : {}),
+        // Chỉ gửi khi đã đổi ảnh (backend chỉ nhận ảnh tải lên qua app); null = xoá ảnh.
+        ...(avatarUrl !== (user?.avatarUrl ?? "") ? { avatarUrl: avatarUrl || null } : {}),
       });
       onClose();
     } catch (error) {
@@ -145,20 +146,28 @@ const EditProfileModal: React.FC<ModalProps> = ({ visible, onClose }) => {
             <Ionicons name="person" size={28} color={COLORS.white} />
           )}
         </View>
-        <TouchableOpacity
-          style={styles.avatarBtn}
-          onPress={handlePickAvatar}
-          disabled={avatarUpload.uploading}
-        >
+        <View style={styles.avatarActions}>
           {avatarUpload.uploading ? (
             <ActivityIndicator color={COLORS.primary} />
           ) : (
             <>
-              <Ionicons name="image-outline" size={16} color={COLORS.primary} />
-              <Text style={styles.avatarBtnText}>Chọn ảnh từ thư viện</Text>
+              <TouchableOpacity style={styles.avatarBtn} onPress={() => handlePickAvatar("library")}>
+                <Ionicons name="image-outline" size={16} color={COLORS.primary} />
+                <Text style={styles.avatarBtnText}>Chọn ảnh từ thư viện</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.avatarBtn} onPress={() => handlePickAvatar("camera")}>
+                <Ionicons name="camera-outline" size={16} color={COLORS.primary} />
+                <Text style={styles.avatarBtnText}>Chụp ảnh mới</Text>
+              </TouchableOpacity>
+              {avatarUrl ? (
+                <TouchableOpacity style={styles.avatarBtn} onPress={() => setAvatarUrl("")}>
+                  <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
+                  <Text style={[styles.avatarBtnText, { color: COLORS.danger }]}>Xoá ảnh</Text>
+                </TouchableOpacity>
+              ) : null}
             </>
           )}
-        </TouchableOpacity>
+        </View>
       </View>
       <PrimaryButton
         label="Lưu hồ sơ"
@@ -333,6 +342,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   avatarImage: { width: "100%", height: "100%" },
+  avatarActions: { flex: 1, gap: 8 },
   avatarBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -342,7 +352,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
-    minWidth: 170,
     justifyContent: "center",
   },
   avatarBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.primary },

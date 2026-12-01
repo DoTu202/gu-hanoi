@@ -37,6 +37,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Gu Hà Nội cần truy cập thư viện ảnh để bạn đổi ảnh đại diện, thêm ảnh quán và ảnh đánh giá.",
+          "cameraPermission": "Gu Hà Nội cần dùng máy ảnh để bạn chụp ảnh đại diện, ảnh quán và ảnh đánh giá.",
           "microphonePermission": false
         }
       ],
