@@ -107,7 +107,7 @@ npm install
 npx expo start
 ```
 
-Demo accounts (password `Password@123`): `user@hanoicoffee.vn`, `owner@hanoicoffee.vn`, `admin@hanoicoffee.vn`. Email codes are printed to the server log when `MAIL_TRANSPORT=log` is set in `.env`.
+Demo accounts for local development only, created by `npm run seed` and never seeded in production (password `Password@123`): `user@hanoicoffee.vn`, `owner@hanoicoffee.vn`, `admin@hanoicoffee.vn`. Email codes are printed to the server log when `MAIL_TRANSPORT=log` is set in `.env`.
 
 ## Project structure
 
