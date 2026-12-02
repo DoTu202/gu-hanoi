@@ -308,7 +308,7 @@ export const ShopReviewList: React.FC<ShopReviewListProps> = ({
       ))
     ) : (
       <Text style={styles.emptyText}>
-        Chưa có đánh giá cộng đồng. Hãy là người đầu tiên chấm điểm GPS tại quán!
+        Chưa có đánh giá nào. Ghé quán và là người đầu tiên chia sẻ cảm nhận.
       </Text>
     )}
     {hasMore && onLoadMore ? (
